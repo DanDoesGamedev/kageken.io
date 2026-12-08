@@ -45,3 +45,4 @@ Newest at the bottom. Never edit an old entry; add a new one that supersedes it.
 | 2026-12-08 | #4 is keyboard only; touch controls are #5, so the 390 px view renders but cannot move yet | One issue per PR | |
 | 2026-12-08 | Fixed `house_north` door y (12→11) so the door sits in the wall ring | Door was outside the walls | |
 | 2026-12-08 | Controls: touch drag on left 60% moves (drag under 70 px walks, over runs); double-tap right side attacks; bottom bar tap icon then tap target. Desktop adds F/click attack and 1-9 slots. All thresholds are tunables | | |
+| 2026-12-08 | Civilians: 30 on routine waypoint loops (chunk waypoints plus road points), pause 1-4 s, skip a waypoint when stuck; flee 6 s on scare (kill, Clear Area with 0-2 s random delay); gather at lures. Built before #6 because fog needs other units. Adds world.js (entities) and render.js | | |

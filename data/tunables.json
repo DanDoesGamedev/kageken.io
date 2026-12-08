@@ -55,5 +55,23 @@
   "touch_run_px": 70,
   "double_tap_ms": 300,
   "double_tap_px": 50,
-  "attack_cooldown_s": 0.6
+  "attack_cooldown_s": 0.6,
+  "civilian_looks": 6,
+  "look_colors": [
+    "#7a6a55",
+    "#8a5a44",
+    "#5a6b5a",
+    "#6a5a7a",
+    "#9a8a5a",
+    "#5a7a8a"
+  ],
+  "civ_wait_s": [
+    1,
+    4
+  ],
+  "civ_flee_s": 6,
+  "civ_stuck_s": 1.2,
+  "civ_arrive": 1.2,
+  "civ_roam_cells": 1,
+  "lure_pause_s": 0.5
 }
