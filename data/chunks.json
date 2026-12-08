@@ -1,10 +1,152 @@
 [
-  { "id": "road_straight", "kind": "road", "size": [8, 8], "connects": ["n", "s"], "tiles": [], "props": [] },
-  { "id": "house_small", "kind": "building", "size": [8, 8], "connects": ["s"],
-    "roof": { "height": 1, "grapple": true },
-    "doors": [{ "x": 4, "y": 7, "open": false }],
-    "interior": { "rect": [1, 1, 6, 5] },
-    "ladders": [{ "x": 7, "y": 6 }],
-    "waypoints": [{ "x": 4, "y": 8 }] },
-  { "id": "well_square", "kind": "plaza", "size": [8, 8], "connects": ["n", "s", "e", "w"], "props": [{ "type": "well", "x": 4, "y": 4 }], "waypoints": [{ "x": 2, "y": 2 }, { "x": 6, "y": 6 }] }
+ {
+  "id": "house_north",
+  "kind": "building",
+  "side": "n",
+  "weight": 3,
+  "size": [
+   16,
+   16
+  ],
+  "roof": {
+   "height": 1,
+   "grapple": true
+  },
+  "walls": [
+   3,
+   3,
+   10,
+   9
+  ],
+  "doors": [
+   {
+    "x": 8,
+    "y": 12,
+    "open": false
+   }
+  ],
+  "interior": {
+   "rect": [
+    4,
+    4,
+    8,
+    7
+   ]
+  },
+  "ladders": [
+   {
+    "x": 13,
+    "y": 10
+   }
+  ],
+  "waypoints": [
+   {
+    "x": 8,
+    "y": 14
+   },
+   {
+    "x": 3,
+    "y": 14
+   }
+  ]
+ },
+ {
+  "id": "house_south",
+  "kind": "building",
+  "side": "s",
+  "weight": 3,
+  "size": [
+   16,
+   16
+  ],
+  "roof": {
+   "height": 1,
+   "grapple": true
+  },
+  "walls": [
+   3,
+   4,
+   10,
+   9
+  ],
+  "doors": [
+   {
+    "x": 8,
+    "y": 4,
+    "open": false
+   }
+  ],
+  "interior": {
+   "rect": [
+    4,
+    5,
+    8,
+    7
+   ]
+  },
+  "ladders": [
+   {
+    "x": 13,
+    "y": 6
+   }
+  ],
+  "waypoints": [
+   {
+    "x": 8,
+    "y": 2
+   },
+   {
+    "x": 3,
+    "y": 2
+   }
+  ]
+ },
+ {
+  "id": "well_square",
+  "kind": "filler",
+  "weight": 1,
+  "size": [
+   16,
+   16
+  ],
+  "props": [
+   {
+    "type": "well",
+    "x": 8,
+    "y": 8
+   }
+  ],
+  "waypoints": [
+   {
+    "x": 4,
+    "y": 4
+   },
+   {
+    "x": 12,
+    "y": 12
+   }
+  ]
+ },
+ {
+  "id": "grass",
+  "kind": "filler",
+  "weight": 4,
+  "size": [
+   16,
+   16
+  ],
+  "props": [
+   {
+    "type": "tree",
+    "x": 4,
+    "y": 4
+   },
+   {
+    "type": "tree",
+    "x": 11,
+    "y": 12
+   }
+  ],
+  "waypoints": []
+ }
 ]
