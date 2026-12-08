@@ -1,4 +1,5 @@
 import { canSee, insideBuilding } from './vision.js';
+import { noiseMarked } from './noise.js';
 // Drawing. Reads world state; never changes it.
 export function draw(ctx, canvas, world, cam, input) {
   const T = world.T, v = world.village, p = world.player, d = devicePixelRatio;
@@ -18,7 +19,10 @@ export function draw(ctx, canvas, world, cam, input) {
   }
   for (const e of shown) if (e.onRoof) drawEntity(ctx, world, e);
   drawFog(ctx, world, p);
+  const marks = world.entities.filter(e => e.alive && e !== p).map(e => [e, markKind(world, p, e)]).filter(m => m[1]);
+  for (const [e, k] of marks) drawRing(ctx, world, e, k);
   ctx.restore();
+  drawEdgeIndicators(ctx, canvas, world, cam, marks);
   if (input.joy) {
     const j = input.joy; ctx.strokeStyle = T.ink; ctx.lineWidth = 2 * d; ctx.globalAlpha = 0.5;
     ctx.beginPath(); ctx.arc(j.ox * d, j.oy * d, T.touch_run_px * d, 0, 7); ctx.stroke();
@@ -66,4 +70,32 @@ function drawFog(ctx, world, p) {
   ctx.beginPath(); ctx.rect(0, 0, v.width, v.height);
   ctx.moveTo(p.x, p.y); ctx.arc(p.x, p.y, u.view_range, a - half, a + half); ctx.closePath();
   ctx.fill('evenodd');
+}
+
+// What marks (if any) does `viewer` see on `e`? ping: visible to all; mark: yell, visible to samurai; noise: heard.
+export function markKind(world, viewer, e) {
+  if (e.pingUntil > world.time) return 'ping';
+  if (e.markedUntil > world.time && viewer.role === 'samurai') return 'mark';
+  if (noiseMarked(world, viewer, e)) return 'noise';
+  return null;
+}
+
+function drawRing(ctx, world, e, kind) {
+  const T = world.T; ctx.lineWidth = 0.2; ctx.strokeStyle = kind === 'noise' ? T.ink : T.accent;
+  ctx.setLineDash(kind === 'noise' ? [0.4, 0.4] : []);
+  ctx.beginPath(); ctx.arc(e.x, e.y, kind === 'noise' ? 1.3 : 1.1, 0, 7); ctx.stroke(); ctx.setLineDash([]);
+}
+
+// Off-screen marked people show as arrows on the screen edge.
+function drawEdgeIndicators(ctx, canvas, world, cam, marks) {
+  const m = world.T.edge_margin_px * devicePixelRatio, W = canvas.width, H = canvas.height;
+  for (const [e, kind] of marks) {
+    const sx = (e.x - cam.x) * cam.s + W / 2, sy = (e.y - cam.y) * cam.s + H / 2;
+    if (sx >= 0 && sx <= W && sy >= 0 && sy <= H) continue;
+    const dx = sx - W / 2, dy = sy - H / 2, k = Math.min((W / 2 - m) / Math.abs(dx || 1e-9), (H / 2 - m) / Math.abs(dy || 1e-9));
+    const x = W / 2 + dx * k, y = H / 2 + dy * k, a = Math.atan2(dy, dx), r = 9 * devicePixelRatio;
+    ctx.fillStyle = kind === 'noise' ? world.T.ink : world.T.accent;
+    ctx.beginPath(); ctx.moveTo(x + Math.cos(a) * r, y + Math.sin(a) * r);
+    ctx.lineTo(x + Math.cos(a + 2.5) * r, y + Math.sin(a + 2.5) * r); ctx.lineTo(x + Math.cos(a - 2.5) * r, y + Math.sin(a - 2.5) * r); ctx.fill();
+  }
 }

@@ -7,6 +7,7 @@ import { createInput } from './input.js';
 import { spawnCivilians, updateCivilian } from './civilians.js';
 import { draw } from './render.js';
 import { updateDoors } from './vision.js';
+import { updateNoise } from './noise.js';
 
 const canvas = document.getElementById('game');
 const ctx = canvas.getContext('2d');
@@ -35,8 +36,8 @@ function frame(now = last) {
   step(p, { x: i.x, y: i.y, run: i.run, climb: input.consumeClimb(), drop: input.consumeDrop() }, dt, village, data.tunables);
   input.consumeAttack(); input.consumeTap(); // handled from #10 and #11
   for (const e of world.entities) if (e.alive && e.ai) updateCivilian(world, e, dt);
+  updateNoise(world);
   updateDoors(world);
-  world.events.length = 0; p.events.length = 0;
   cam.x = p.x; cam.y = p.y;
   draw(ctx, canvas, world, cam, input);
   requestAnimationFrame(frame);
