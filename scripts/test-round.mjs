@@ -1,0 +1,23 @@
+// Usage: node scripts/test-round.mjs — team split, win conditions, spectate.
+import { readFileSync } from 'node:fs';
+import { resolve } from '../data.js';
+import { setupRound, checkWin, updateView } from '../round.js';
+import { kill } from '../combat.js';
+const read = n => JSON.parse(readFileSync(new URL(`../data/${n}.json`, import.meta.url)));
+const T = read('tunables'), by = rows => Object.fromEntries(rows.map(r => [r.id, resolve(r, T)]));
+const data = { tunables: T, units: by(read('units')), chunks: by(read('chunks')), consumables: by(read('consumables')), noise: by(read('noise')), abilities: by(read('abilities')) };
+const res = [], t = (n, r) => res.push([n, r]);
+const cnt = (w, r) => w.entities.filter(e => e.role === r).length;
+for (const [n, nn, ss] of [[4, 2, 2], [5, 3, 2], [6, 3, 3], [7, 4, 3], [8, 5, 3]]) { const w = setupRound(data, { seed: 's', role: 'random', players: n }); t(`${n} players = ${nn}N:${ss}S, never 2× ninja`, cnt(w, 'ninja') === nn && cnt(w, 'samurai') === ss && nn < 2 * ss + 1); }
+{ const w = setupRound(data, { seed: 's', role: 'samurai', players: 8 }); t('chosen role honoured, 1 human + bots', w.player.role === 'samurai' && w.entities.filter(e => e.bot).length === 7);
+  t('every ninja has a loadout', w.entities.filter(e => e.role === 'ninja').every(e => e.loadout?.length === 3)); t('30 civilians + target', cnt(w, 'civilian') === 30 && cnt(w, 'target') === 1);
+  t('no winner at start', !checkWin(w)); }
+{ const w = setupRound(data, { seed: 's', role: 'ninja', players: 6 }); kill(w, w.target, w.player); t('target dead = ninja win', checkWin(w)?.team === 'ninja'); }
+{ const w = setupRound(data, { seed: 's', role: 'ninja', players: 6 }); w.entities.filter(e => e.role === 'samurai').forEach(e => kill(w, e, null)); t('all samurai dead = ninja win', checkWin(w)?.team === 'ninja'); }
+{ const w = setupRound(data, { seed: 's', role: 'ninja', players: 6 }); w.entities.filter(e => e.role === 'ninja').forEach(e => kill(w, e, null)); t('all ninja dead = samurai win', checkWin(w)?.team === 'samurai'); }
+{ const w = setupRound(data, { seed: 's', role: 'ninja', players: 6 }); w.target.arrived = true; t('target at B = samurai win', checkWin(w)?.team === 'samurai'); }
+{ const w = setupRound(data, { seed: 's', role: 'ninja', players: 6 }); kill(w, w.player, null); updateView(w);
+  t('dead player spectates a living ninja', w.view !== w.player && w.view.alive && w.view.role === 'ninja'); const a = w.view; updateView(w, true); t('spectate cycles', w.view !== a);
+  t('feed has a death line', w.feed.length === 1 && /You died/.test(w.feed[0].text)); }
+for (const [n, r] of res) console.log(r ? 'PASS' : 'FAIL', n);
+process.exit(res.every(x => x[1]) ? 0 : 1);

@@ -1,0 +1,32 @@
+// Samurai abilities: Yell (mark), Direct target, Clear area. Pure (no DOM).
+import { canSee } from './vision.js';
+import { orderTarget } from './target.js';
+import { scare } from './civilians.js';
+
+const nearestTo = (world, x, y, r, pred) => world.entities.filter(e => e.alive && pred(e) && Math.hypot(e.x - x, e.y - y) <= r)
+  .sort((a, b) => Math.hypot(a.x - x, a.y - y) - Math.hypot(b.x - x, b.y - y))[0];
+
+export const cooldownLeft = (world, user, id) => Math.max(0, (user.cd[id] ?? 0) - world.time);
+
+// tap = {x, y} world point for targeted abilities. Returns 'hit' | 'miss' | 'ok' | false (not usable).
+export function useAbility(world, user, id, tap = null) {
+  const T = world.T, a = world.data.abilities[id];
+  if (!user.alive || !a || !user.unit.abilities.includes(id) || cooldownLeft(world, user, id) > 0) return false;
+  let result = 'ok';
+  if (a.effect === 'mark') {
+    if (!tap) return false;
+    const e = nearestTo(world, tap.x, tap.y, T.tap_pick_radius, x => x !== user && Math.hypot(x.x - user.x, x.y - user.y) <= T.yell_range && canSee(world, user, x));
+    if (e && e.role === 'ninja') { e.markedUntil = world.time + a.duration; result = 'hit'; } else result = 'miss'; // marking a civilian does nothing
+    if (result === 'miss' && !a.cooldown_on_miss) return result;
+  } else if (a.effect === 'order_target') {
+    if (!tap || !world.target?.alive) return false;
+    if (Math.hypot(tap.x - user.x, tap.y - user.y) > T.direct_range) return false;
+    const onTarget = Math.hypot(tap.x - world.target.x, tap.y - world.target.y) <= T.tap_pick_radius;
+    const order = onTarget ? (world.target.order?.type === 'stop' ? { type: 'go' } : { type: 'stop' }) : { type: 'move', x: tap.x, y: tap.y };
+    if (!orderTarget(world, order)) return false; // ignored while cowering
+  } else if (a.effect === 'flee') {
+    scare(world, user.x, user.y, a.radius, a.max_delay_s);
+  }
+  user.cd[id] = world.time + a.cooldown_s;
+  return result;
+}

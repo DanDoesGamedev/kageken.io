@@ -34,6 +34,7 @@ export function attack(world, a, aim = null) {
 export function damage(world, v, dmg, by) {
   if (!v.alive) return;
   v.hp -= dmg;
+  if (v.role === 'target') v.hurtAt = world.time;
   if (v.hp <= 0) kill(world, v, by);
 }
 

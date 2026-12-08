@@ -1,0 +1,6 @@
+// Usage: node scripts/test-all.mjs — runs every data check and logic test.
+import { spawnSync } from 'node:child_process';
+const list = ['validate-manifest', 'validate-data', 'test-village', 'test-movement', 'test-civilians', 'test-vision', 'test-noise', 'test-target', 'test-combat', 'test-abilities', 'test-consumables', 'test-round', 'test-bots'];
+let bad = 0;
+for (const s of list) { const r = spawnSync('node', [new URL(`./${s}.mjs`, import.meta.url).pathname], { encoding: 'utf8' }); console.log(r.status === 0 ? 'ok  ' : 'FAIL', s); if (r.status) { bad++; console.log(r.stdout + r.stderr); } }
+process.exit(bad ? 1 : 0);

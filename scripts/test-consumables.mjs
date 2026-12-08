@@ -1,0 +1,37 @@
+// Usage: node scripts/test-consumables.mjs
+import { readFileSync } from 'node:fs';
+import { resolve } from '../data.js';
+import { makeWorld, spawn } from '../world.js';
+import { assignLoadout, useConsumable, updateConsumables, inCloud } from '../consumables.js';
+import { updateNoise, noiseMarked, emitNoise } from '../noise.js';
+import { updateCivilian } from '../civilians.js';
+const read = n => JSON.parse(readFileSync(new URL(`../data/${n}.json`, import.meta.url)));
+const T = read('tunables'), by = rows => Object.fromEntries(rows.map(r => [r.id, resolve(r, T)]));
+const data = { tunables: T, units: by(read('units')), consumables: by(read('consumables')), noise: by(read('noise')) };
+const house = { walls: [100, 100, 10, 9], interior: [101, 101, 8, 7], doors: [], ladders: [], roof: { grapple: true } };
+const mk = () => makeWorld(data, { buildings: [house], waypoints: [], route: [], A: { x: 0, y: 0 }, width: 300, height: 300 }, 'c');
+const ninja = (w, x = 90, y = 104) => spawn(w, 'ninja', x, y, { dir: { x: 1, y: 0 } });
+const civ = (w, x, y) => spawn(w, 'civilian', x, y, { dir: { x: -1, y: 0 }, ai: { state: 'routine', wps: [{ x, y }], i: 0, wait: 99, delay: 0, stuckT: 0, lx: x, ly: y } });
+const res = [], t = (n, r) => res.push([n, r]);
+const run = (w, secs) => { for (let i = 0; i < secs * 30; i++) { w.time += 1 / 30; w.entities.forEach(e => e.ai && e.alive && updateCivilian(w, e, 1 / 30)); updateConsumables(w, 1 / 30); } };
+{ const w = mk(), n = ninja(w); assignLoadout(w, n); t('loadout: 3 distinct types x 3 charges', n.loadout.length === 3 && new Set(n.loadout.map(l => l.id)).size === 3 && n.loadout.every(l => l.charges === 3)); }
+const give = (e, ...ids) => { e.loadout = ids.map(id => ({ id, charges: 3 })); };
+{ const w = mk(), n = ninja(w), s = spawn(w, 'samurai', 92, 104); give(n, 'smoke'); n.noise = { id: 'run_soft', r: 8, t: 0 };
+  t('smoke cloud 5 s', useConsumable(w, n, 'smoke') && inCloud(w, n) && n.loadout[0].charges === 2);
+  t('smoke hides noise mark from samurai', !noiseMarked(w, s, n)); run(w, 5.5); t('smoke expires', !inCloud(w, n)); }
+{ const w = mk(), n = ninja(w, 97, 104); give(n, 'grapple'); t('grapple to roof', useConsumable(w, n, 'grapple') && n.onRoof);
+  const m = ninja(w, 105, 104); give(m, 'grapple'); t('no grapple under a roof', !useConsumable(w, m, 'grapple') && m.loadout[0].charges === 3); }
+{ const w = mk(), n = ninja(w), c = civ(w, 90, 115); give(n, 'noisemaker'); useConsumable(w, n, 'noisemaker', { x: 90, y: 108 }); run(w, 6);
+  t('noisemaker pulls civilians in', Math.hypot(c.x - 90, c.y - 108) < 4); run(w, 15); t('lure ends after 15 s', w.lures.length === 0); }
+{ const w = mk(), n = ninja(w), c = civ(w, 95, 104); give(n, 'kunai'); useConsumable(w, n, 'kunai', { x: 100, y: 104 }); run(w, 1);
+  t('kunai kills civilian (1 dmg)', !c.alive); }
+{ const w = mk(), n = ninja(w), s = spawn(w, 'samurai', 96, 104, { dir: { x: -1, y: 0 } }); give(n, 'kunai'); useConsumable(w, n, 'kunai', { x: 96, y: 104 }); run(w, 1);
+  t('still samurai blocks kunai', s.hp === 8);
+  s.speed = 4; useConsumable(w, n, 'kunai', { x: 96, y: 104 }); run(w, 1); t('moving samurai takes 1', s.hp === 7); }
+{ const w = mk(), n = ninja(w); give(n, 'kunai'); n.onRoof = true; useConsumable(w, n, 'kunai', { x: 100, y: 104 }); t('kunai from roof wasted', w.projectiles.length === 0 && n.loadout[0].charges === 2); }
+{ const w = mk(), n = ninja(w); give(n, 'disguise'); n.markedUntil = 99; n.pingUntil = 99; const look = n.look;
+  useConsumable(w, n, 'disguise'); run(w, 4.9); t('disguise: still channelling at 4.9 s', !!n.channel && n.markedUntil === 99);
+  run(w, 0.2); t('disguise: new look, clears mark and ping after 5 s', n.look !== look && n.markedUntil === 0 && n.pingUntil === 0 && !n.channel); }
+{ const w = mk(), n = ninja(w); give(n, 'smoke'); n.loadout[0].charges = 0; t('no charges, no use', !useConsumable(w, n, 'smoke')); }
+for (const [n, r] of res) console.log(r ? 'PASS' : 'FAIL', n);
+process.exit(res.every(x => x[1]) ? 0 : 1);

@@ -70,7 +70,9 @@ One issue = one thing. Order is a suggestion.
 
 | # | Issue | Status |
 |---|---|---|
-| | MVP | Active |
+| #1 | Stage 1: offline core loop (#2–#15) | Built, needs playtest |
+| #16 | Stage 2: online and voice | Planned |
+| #25 | Stage 3: content and polish | Planned |
 
 ## 7. Inspiration
 
