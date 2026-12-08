@@ -9,10 +9,15 @@ export function makeWorld(data, village, seed) {
 
 export function spawn(world, unitId, x, y, extra = {}) {
   const e = makePlayer(world.data.units[unitId], world.village);
-  Object.assign(e, { id: world.entities.length, role: unitId, x, y, alive: true, hp: e.unit.hp, look: 0,
+  Object.assign(e, { id: world.entities.length, role: unitId, x, y, alive: true, hp: e.unit.hp, maxHp: e.unit.hp, look: 0,
                      markedUntil: 0, pingUntil: 0, strikes: 0, cd: {}, name: unitId + world.entities.length, ...extra });
   world.entities.push(e);
   return e;
+}
+
+// HP regeneration for units with regen_per_s (samurai slowly, target 1 HP per 30 s).
+export function regen(world, dt) {
+  for (const e of world.entities) if (e.alive && e.unit.regen_per_s && e.hp < e.maxHp) e.hp = Math.min(e.maxHp, e.hp + e.unit.regen_per_s * dt);
 }
 
 export const living = (world, pred = () => true) => world.entities.filter(e => e.alive && pred(e));
