@@ -1,0 +1,10 @@
+[
+  { "id": "road_straight", "kind": "road", "size": [8, 8], "connects": ["n", "s"], "tiles": [], "props": [] },
+  { "id": "house_small", "kind": "building", "size": [8, 8], "connects": ["s"],
+    "roof": { "height": 1, "grapple": true },
+    "doors": [{ "x": 4, "y": 7, "open": false }],
+    "interior": { "rect": [1, 1, 6, 5] },
+    "ladders": [{ "x": 7, "y": 6 }],
+    "waypoints": [{ "x": 4, "y": 8 }] },
+  { "id": "well_square", "kind": "plaza", "size": [8, 8], "connects": ["n", "s", "e", "w"], "props": [{ "type": "well", "x": 4, "y": 4 }], "waypoints": [{ "x": 2, "y": 2 }, { "x": 6, "y": 6 }] }
+]

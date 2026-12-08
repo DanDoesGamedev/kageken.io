@@ -33,21 +33,22 @@ flowchart LR
 
 ## 3. Content as data
 
-Everything the player meets is a row in `data/*.json`. Logic reads rows; it never hard-codes them.
+Everything the player meets is a row in `data/*.json`. Logic reads rows; it never hard-codes them. Any number field may be a **tunables key** (string); `data.js` swaps it for the value on load.
 
 | File | One row is | Key fields |
 |---|---|---|
-| `data/things.json` | one thing | `id`, `name`, ... |
+| `data/units.json` | ninja / samurai / target / civilian | `hp`, `sword_dmg`, `walk_speed`, `run_noise`, `view_deg`, `abilities` |
+| `data/noise.json` | a noise source | `radius`, `pings_all`, `marks_to` |
+| `data/abilities.json` | a samurai ability | `cooldown_s`, `effect`, `duration` |
+| `data/consumables.json` | a ninja consumable | `effect`, `duration`, `damage` |
+| `data/chunks.json` | a placeable village chunk | `size`, `connects`, `roof`, `doors`, `ladders`, `waypoints` |
+| `data/tunables.json` | feel constants | flat key → value |
 
-```json
-{ "id": "example", "name": "Example" }
-```
+Check: `node scripts/validate-data.mjs` (unknown ids and unknown tunable references fail).
 
 ### Tunables (`data/tunables.json`)
 
-| Key | Meaning | Start value |
-|---|---|---|
-| `example_speed` | how fast things move | 1.0 |
+Every number from the README lives here (speeds, view cones, HP formula inputs, noise ranges, durations). Speeds are body-widths per second and are first guesses to tune by playtest.
 
 ## 4. Screens
 

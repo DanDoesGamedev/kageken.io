@@ -1,0 +1,11 @@
+[
+  { "id": "run_soft", "radius": 8, "note": "Ninja and civilian run" },
+  { "id": "landing", "radius": "landing_noise_radius", "note": "Roof or branch drop" },
+  { "id": "samurai_walk", "radius": 8 },
+  { "id": "underbrush", "radius": 12 },
+  { "id": "samurai_run", "radius": 20 },
+  { "id": "river", "radius": 20 },
+  { "id": "combat", "radius": 24, "pings_all": true },
+  { "id": "voice", "radius": "voice_range", "ninja_marks_to_samurai": false },
+  { "id": "samurai_voice", "radius": "samurai_voice_range", "marks_to": "ninja" }
+]
