@@ -78,5 +78,10 @@
   "fog_alpha": 0.2,
   "los_step": 0.5,
   "mark_ring_s": 1.0,
-  "edge_margin_px": 28
+  "edge_margin_px": 28,
+  "target_cower_s": 5,
+  "target_cower_radius": 24,
+  "target_return_dist": 2.5,
+  "target_lead": 2,
+  "target_arrive": 1.5
 }

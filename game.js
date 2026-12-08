@@ -1,7 +1,8 @@
 // Entry point. Convention: content lives in data/*.json, logic lives in modules beside this file.
 import { loadData } from './data.js';
 import { generateVillage } from './village.js';
-import { makeWorld, spawn } from './world.js';
+import { makeWorld, spawn, regen } from './world.js';
+import { spawnTarget, updateTarget } from './target.js';
 import { step } from './player.js';
 import { createInput } from './input.js';
 import { spawnCivilians, updateCivilian } from './civilians.js';
@@ -19,6 +20,7 @@ const village = generateVillage(seed, data);
 const world = makeWorld(data, village, seed);
 world.player = spawn(world, role, village.A.x + 2, village.A.y, { look: 1 });
 spawnCivilians(world);
+spawnTarget(world, 3);
 
 const cam = { x: 0, y: 0, s: 1 };
 const toWorld = (px, py) => ({ x: cam.x + (px * devicePixelRatio - canvas.width / 2) / cam.s, y: cam.y + (py * devicePixelRatio - canvas.height / 2) / cam.s });
@@ -36,6 +38,7 @@ function frame(now = last) {
   step(p, { x: i.x, y: i.y, run: i.run, climb: input.consumeClimb(), drop: input.consumeDrop() }, dt, village, data.tunables);
   input.consumeAttack(); input.consumeTap(); // handled from #10 and #11
   for (const e of world.entities) if (e.alive && e.ai) updateCivilian(world, e, dt);
+  updateTarget(world, dt); regen(world, dt);
   updateNoise(world);
   updateDoors(world);
   cam.x = p.x; cam.y = p.y;
