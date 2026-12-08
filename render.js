@@ -1,0 +1,49 @@
+// Drawing. Reads world state; never changes it.
+export function draw(ctx, canvas, world, cam, input) {
+  const T = world.T, v = world.village, p = world.player, d = devicePixelRatio;
+  ctx.fillStyle = T.background; ctx.fillRect(0, 0, canvas.width, canvas.height);
+  const s = cam.s = Math.min(canvas.width, canvas.height) / T.view_tiles;
+  ctx.save();
+  ctx.translate(canvas.width / 2 - cam.x * s, canvas.height / 2 - cam.y * s); ctx.scale(s, s);
+  drawMap(ctx, world);
+  for (const e of world.entities) if (e.alive) drawEntity(ctx, world, e);
+  ctx.restore();
+  if (input.joy) {
+    const j = input.joy; ctx.strokeStyle = T.ink; ctx.lineWidth = 2 * d; ctx.globalAlpha = 0.5;
+    ctx.beginPath(); ctx.arc(j.ox * d, j.oy * d, T.touch_run_px * d, 0, 7); ctx.stroke();
+    ctx.fillStyle = T.accent; ctx.beginPath(); ctx.arc(j.px * d, j.py * d, 16 * d, 0, 7); ctx.fill(); ctx.globalAlpha = 1;
+  }
+  ctx.fillStyle = T.ink; ctx.font = `${12 * d}px system-ui`; ctx.textAlign = 'right';
+  const st = p.sprinting ? 'sprint' : p.speed ? (p.speed > p.unit.walk_speed ? 'run' : 'walk') : 'idle';
+  ctx.fillText(`${p.role} · ${st} · seed ${v.seed}`, canvas.width - 12 * d, canvas.height - 12 * d);
+}
+
+function drawMap(ctx, world) {
+  const v = world.village, T = world.T, S = v.chunkSize, rw = T.road_width;
+  ctx.fillStyle = '#d9cfb4'; ctx.fillRect(0, 0, v.width, v.height);
+  ctx.fillStyle = '#c8bb98';
+  const road = new Set(v.cells.filter(c => c.kind === 'road').map(c => `${c.c},${c.r}`));
+  for (const c of v.cells) if (c.kind === 'road') {
+    ctx.fillRect(c.c * S, c.r * S + S / 2 - rw / 2, S, rw);
+    if (road.has(`${c.c},${c.r + 1}`)) ctx.fillRect(c.c * S + S / 2 - rw / 2, c.r * S + S / 2, rw, S);
+  }
+  for (const b of v.buildings) {
+    ctx.fillStyle = T.ink; ctx.fillRect(...b.walls);
+    ctx.fillStyle = '#6b5e4a'; ctx.fillRect(...b.interior);
+    ctx.fillStyle = T.accent; for (const dr of b.doors) ctx.fillRect(dr.x - 1, dr.y, 2, 1);
+    ctx.fillStyle = '#e8dfc8'; for (const l of b.ladders) ctx.fillRect(l.x, l.y, 1, 2);
+  }
+  ctx.strokeStyle = T.accent; ctx.lineWidth = 0.6; ctx.setLineDash([1.2, 1.2]);
+  ctx.beginPath(); v.route.forEach((p, i) => i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y)); ctx.stroke(); ctx.setLineDash([]);
+  ctx.fillStyle = T.accent; ctx.font = '5px system-ui'; ctx.textAlign = 'center';
+  ctx.fillText('A', v.A.x + 3, v.A.y - 3); ctx.fillText('B', v.B.x - 3, v.B.y - 3);
+  for (const l of world.lures) if (l.until > world.time) { ctx.strokeStyle = T.accent; ctx.lineWidth = 0.2; ctx.beginPath(); ctx.arc(l.x, l.y, 1, 0, 7); ctx.stroke(); }
+}
+
+export function drawEntity(ctx, world, e, outline = false) {
+  const T = world.T;
+  ctx.fillStyle = e.role === 'samurai' ? T.ink : e.role === 'target' ? T.accent : T.look_colors[e.look % T.look_colors.length];
+  ctx.strokeStyle = T.ink; ctx.lineWidth = 0.15;
+  ctx.beginPath(); ctx.arc(e.x, e.y, 0.5, 0, 7); outline ? ctx.stroke() : (ctx.fill(), ctx.stroke());
+  if (e === world.player) { ctx.strokeStyle = T.accent; ctx.beginPath(); ctx.moveTo(e.x, e.y); ctx.lineTo(e.x + e.dir.x, e.y + e.dir.y); ctx.stroke(); }
+}
