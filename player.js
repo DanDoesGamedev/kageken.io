@@ -1,0 +1,53 @@
+// Movement logic. Pure (no DOM): input in, state out, so it can be tested in Node.
+// input: { x, y } direction in -1..1, run: bool, climb: bool, drop: bool (edge-triggered by caller)
+
+export function makePlayer(unit, village) {
+  return { unit, x: village.A.x + 2, y: village.A.y, dir: { x: 1, y: 0 }, straightT: 0, sprinting: false,
+           onRoof: false, speed: 0, events: [] };
+}
+
+// Ground collision: building wall rings are solid except door gaps. Roof walking ignores walls.
+export function solidAt(x, y, village, T) {
+  for (const b of village.buildings) {
+    const [wx, wy, ww, wh] = b.walls;
+    if (x < wx || y < wy || x >= wx + ww || y >= wy + wh) continue;
+    const [ix, iy, iw, ih] = b.interior;
+    if (x >= ix && y >= iy && x < ix + iw && y < iy + ih) return false;
+    for (const d of b.doors) if (Math.abs(x - d.x) < T.door_width / 2 + 0.5 && y >= d.y && y < d.y + 1) return false;
+    return true;
+  }
+  return false;
+}
+
+export function step(p, input, dt, village, T) {
+  const len = Math.hypot(input.x, input.y);
+  const moving = len > 0;
+  const u = p.unit;
+  if (moving) {
+    const dx = input.x / len, dy = input.y / len;
+    // Samurai sprint: needs straight-line movement; any turn resets it. Ninja just keep their speed.
+    const turned = Math.acos(Math.max(-1, Math.min(1, dx * p.dir.x + dy * p.dir.y))) * 180 / Math.PI > T.samurai_sprint_turn_deg;
+    p.straightT = turned ? 0 : p.straightT + dt;
+    p.dir = { x: dx, y: dy };
+    p.sprinting = !!(input.run && u.sprint_speed && p.straightT >= T.samurai_sprint_delay_s);
+    p.speed = p.sprinting ? u.sprint_speed : input.run ? u.run_speed : u.walk_speed;
+    const nx = p.x + dx * p.speed * dt, ny = p.y + dy * p.speed * dt;
+    const free = (x, y) => p.onRoof || !solidAt(x, y, village, T);
+    if (free(nx, ny)) { p.x = nx; p.y = ny; }
+    else if (free(nx, p.y)) p.x = nx;      // slide along walls
+    else if (free(p.x, ny)) p.y = ny;
+  } else { p.straightT = 0; p.sprinting = false; p.speed = 0; }
+  p.x = Math.max(0, Math.min(village.width, p.x)); p.y = Math.max(0, Math.min(village.height, p.y));
+
+  if (input.climb && !p.onRoof) {
+    for (const b of village.buildings) for (const l of b.ladders) {
+      if (Math.hypot(p.x - l.x, p.y - l.y) <= T.ladder_reach) { p.onRoof = true; p.x = b.walls[0] + b.walls[2] / 2; p.y = b.walls[1] + b.walls[3] / 2; }
+    }
+  } else if (input.drop && p.onRoof) {
+    p.onRoof = false;
+    p.events.push({ type: 'noise', source: 'landing', x: p.x, y: p.y }); // consumed by the noise system (#7)
+    // Land outside the wall ring if we dropped onto solid ground.
+    if (solidAt(p.x, p.y, village, T)) p.y += 4;
+  }
+  return p;
+}

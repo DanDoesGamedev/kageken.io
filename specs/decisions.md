@@ -41,3 +41,6 @@ Newest at the bottom. Never edit an old entry; add a new one that supersedes it.
 | 2026-12-08 | Village = 28×8 grid of 16-tile chunks; road is a west→east staircase (A and B rows from seed); buildings only beside the road with doors toward it (two rows: `house_north`, `house_south`) | Simplest generator that meets "same seed, same village"; avoids chunk rotation | |
 | 2026-12-08 | Route 448–688 tiles ≈ 3.1–4.8 min at target speed 2.4 tiles/s (verified over 200 seeds) | Fits the 3–5 min intent | |
 | 2026-12-08 | #3 shows the whole village fitted to screen as a debug view, so it is tiny at 390 px wide; camera comes with #4 | Keeps one issue per PR | |
+| 2026-12-08 | Desktop keys: WASD/arrows walk, Shift run, E climb at a ladder, Space drop from a roof (drop emits a `landing` noise event for #7). Samurai sprint after 0.6 s straight; a >20° turn resets it; ninja never slow on turns | Meets #4; all values are tunables | |
+| 2026-12-08 | #4 is keyboard only; touch controls are #5, so the 390 px view renders but cannot move yet | One issue per PR | |
+| 2026-12-08 | Fixed `house_north` door y (12→11) so the door sits in the wall ring | Door was outside the walls | |
