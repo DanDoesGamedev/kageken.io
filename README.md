@@ -1,48 +1,132 @@
-# DDGD.io template
+# Kageken
 
-Template for browser games on [dandoesgamedev.github.io](https://dandoesgamedev.github.io/).
-Each game gets its own repo, its own page at `https://dandoesgamedev.github.io/<repo>/`, and a card on the hub automatically.
+Asymmetric online party game for the browser. **Ninja** hide among the villagers and try to kill the target. **Samurai** escort the target from A to B and must tell ninja apart from civilians.
 
-## New game checklist
+Inspired by *Hidden in Plain Sight* and *Splinter Cell: Pandora Tomorrow* (Spies vs Mercs).
 
-1. **Use this template** → owner **DanDoesGamedev**, name e.g. `giant-lob.io`, **Public**.
-2. **Settings → Pages → Source: GitHub Actions** (one-time; the workflow can't switch this on itself).
-3. Edit `ddgd.json` (title, tag, detail). Set `"status": "live"` when it's ready to show.
-4. Replace `REPO` in `index.html`'s Open Graph tags; add a 1200×630 `og.jpg`.
-5. Fill in `specs/design.md` (copy of the design template) and open issues from the **Epic** and **Feature** templates.
-6. Push to `main`. The **Check and deploy** workflow publishes the page.
-7. The hub lists the game on its next hourly **Sync games** run (or run it by hand in the hub repo's Actions tab).
+| Status | Players | Round | Stack | Platforms |
+|---|---|---|---|---|
+| wip · design | 4–8, bots fill gaps | 5–10 min | Vanilla JS + canvas, WebRTC | Desktop + mobile browser (landscape) |
 
-## How the hub finds games
+---
 
-The hub scans every **public, non-archived, non-template** DanDoesGamedev repo for a `ddgd.json` at the root.
+## The pitch
 
-| `status` | On the hub |
+- **Ninja** look like civilians. They see further (180° cone, far) and move silently when walking. Each ninja gets 3 random consumables.
+- **Samurai** are strong but have narrow sight (135° cone, medium) and sprint only in straight lines. A samurai who kills 2 innocents commits **seppuku**.
+- **Target** walks a set route at slow-to-medium pace. Both teams always know where it is.
+- **Vision and fog of war** are the core of the asymmetry.
+
+## Win conditions
+
+| Team | Wins when |
 |---|---|
-| `live` | Card shown |
-| `wip` | Card shown, tagged *in development* |
-| `hidden` | Not shown |
+| Ninja | The target dies, or every samurai is dead |
+| Samurai | The target reaches B, or every ninja is dead |
 
-## `ddgd.json`
+- No hard timer. An uninterrupted target reaches B in **3–5 min**, depending on level size.
+- The target **stops and cowers** while combat is happening nearby.
+- When a player dies they **spectate**, and everyone sees "X killed Y".
 
-| Field | Required | Meaning |
+## Teams (cap 8)
+
+Aim for 5:3. Each team needs at least 2. Never reach 2× ninja to samurai; if a split gets close, round towards samurai.
+
+| Players | 4 | 5 | 6 | 7 | 8 |
+|---|---|---|---|---|---|
+| Ninja | 2 | 3 | 3 | 4 | 5 |
+| Samurai | 2 | 2 | 3 | 3 | 3 |
+
+**Bots** fill empty slots at 3 difficulty levels:
+
+| Level | Bot knows |
+|---|---|
+| Easy | Only its own vision cone |
+| Normal | Also hears noise |
+| Hard | Also remembers recent ninja positions and uses abilities well |
+
+## Combat
+
+| | HP | Regen | Sword dmg | Notes |
+|---|---|---|---|---|
+| Ninja | 4 | none | 2 (short sweep) | Kunai 1 dmg |
+| Samurai | 8 | slow | 3 (wide sweep) | **+1 vs marked ninja** (one-hit kill). Auto-blocks when standing still and facing the attack |
+| Target | 4 + 2×ninja | 1 HP / 30 s | — | — |
+| Civilian | 1 | — | — | — |
+
+- **Backstab:** +1 damage, for everyone.
+- **Friendly fire:** on, for everyone.
+- **Balance intent:** a samurai beats a ninja 1v1, and two ninja working together beat a samurai.
+
+## Movement and noise
+
+| | Walk | Run |
 |---|---|---|
-| `title` | yes | Card title |
-| `tag` | yes | Short line under the card, e.g. `Walker puzzle · browser` |
-| `detail` | yes | One sentence, max 140 characters |
-| `status` | yes | `live`, `wip` or `hidden` |
-| `version` | yes | e.g. `"1.0"` (no leading v). Shown as tiny `Title v1.0` text bottom-right while playing. Convention: `0.1` new, `0.2` in development, `1.0` live |
-| `order` | no | Lower numbers come first (default 100) |
-| `url` | no | Play link if not this repo's Pages URL (e.g. itch.io) |
+| Ninja | Silent | Soft footsteps. No speed lost when turning |
+| Samurai | Soft footsteps | Loud footsteps. Sprints after a moment of straight-line movement; turning stops the sprint |
 
-## Version badge
+- Anyone who makes noise shows as an off-screen indicator or highlight to players within hearing range.
 
-`index.html` loads `/ddgd-version.js` from the hub. It reads `title` and `version` from this game's `ddgd.json` and shows them in very small text at the bottom right. Bump `version` when you ship a notable update.
+## Abilities
 
-If it covers something of yours:
+### Samurai
 
-- **Fixed element in the corner** (e.g. a Quit button): `:root { --ddgd-version-bottom: 40px; }`
-- **Bottom bar that changes height**: add `data-ddgd-bottom-bar` to it; the badge stays above it
+| # | Ability | Cooldown | Effect |
+|---|---|---|---|
+| 1 | **Yell (mark)** | 2 min, used on a hit or a miss | Marked ninja is visible to all samurai for 30 s. Marking a civilian does nothing |
+| 2 | **Direct target** | none | Order the target to stop or move. Off-route, it must return to the route before continuing. Ignored while it cowers |
+| 3 | **Clear area** | 30 s | Nearby civilians flee (each reacts after a random delay of up to 2 s). Ninja who stay are exposed |
+
+**Seppuku:** killing a civilian or another samurai counts as 1 strike; the 2nd strike triggers seppuku.
+
+### Ninja consumables (3 random from 5)
+
+| Item | Effect |
+|---|---|
+| **Smoke bomb** | Stationary cloud for 5 s. Inside it, everyone sees outlines only. Off-screen indicators and target sense don't work on anyone in the cloud |
+| **Grapple** | Climb to the nearest roof or tree branch. Can't be used while under a roof |
+| **Noisemaker** | Civilians (not the target) gather around it. Everyone can see it. Lasts 15 s |
+| **Kunai** | Thrown in a straight horizontal line at slow-to-medium speed, 1 dmg. Samurai can swipe it out of the air or block it. Thrown from a roof, it is wasted. Hits civilians |
+| **Disguise** | Switch to another random civilian look. Takes 5 s, during which the ninja can't move and a progress bar is visible to everyone. Clears an active mark or ping |
+
+**Killing a civilian** pings that ninja to everyone for 10 s and makes nearby civilians flee.
+
+## Levels (procedural)
+
+| Biome | Features | Status |
+|---|---|---|
+| **Village** | Rooftops (ninja grapple), ladders at fixed points (both teams), interiors with doors that hide the outside behind fog | **MVP** |
+| City | Crowded, few roof routes, narrow alleys, so ambushes come fast for both sides | Later |
+| Wilderness | Road route. Trees block sight; rivers are loud to cross; bridges, ditches and banks give hiding spots; underbrush is noisy; bushes hide ninja; scattered houses | Later |
+
+## Controls
+
+| | Desktop | Mobile (landscape) |
+|---|---|---|
+| Move | Keyboard (walk by default, hold to run) | Drag (a slow drag walks) |
+| Attack | Hotkey or mouse | Double-tap |
+| Abilities | Hotkeys | Tap the icon in the bottom bar, then tap the target |
+| Chat | Text chat | Proximity voice |
+
+- **Voice** is proximity-based, not team-based, on both platforms.
+
+## Menus
+
+- **Tutorial** slides
+- **Bible:** samurai stats and abilities, ninja stats and consumables
+- **Settings:** SFX volume, music volume, controls
+
+Art style: simple vector.
+
+---
+
+## Run locally
+
+Static site, no build step. You need a local server because `game.js` fetches JSON:
+
+```bash
+npx serve .
+```
 
 ## Layout
 
@@ -50,33 +134,10 @@ If it covers something of yours:
 |---|---|
 | `index.html` | Page shell with the **Quit** button back to the hub |
 | `game.js` | Entry point |
-| `specs/design.md` | Design plan: loop, rules, data schemas, MVP, roadmap (template to fill in) |
+| `data/` | Content as JSON. Feel constants live in `tunables.json` |
+| `specs/design.md` | Full design: loop, rules, data schemas, MVP, roadmap |
 | `specs/decisions.md` | Append-only decisions log |
-| `.github/ISSUE_TEMPLATE/` | **Epic** (one per game) and **Feature** (one thing per issue) |
-| `data/` | Content as JSON (cards, units, levels) and `tunables.json` for feel constants |
-| `scripts/validate-manifest.mjs` | Manifest check, run in CI |
-| `.github/workflows/deploy.yml` | Check on PRs; check and deploy on `main` |
+| `ddgd.json` | Hub card. Check it with `node scripts/validate-manifest.mjs` |
+| `.github/` | Issue templates; deploy workflow |
 
-## Gameplay screenshots
-
-The hub carousel shows 2-3 gameplay frames per live game, crossfading while its card is focused. They are captured by the hub's **Capture gameplay shots** workflow from the deployed game, using the `shots` block in `ddgd.json`. It re-captures whenever this repo gets a new commit (about 10 minutes later, once Pages has deployed).
-
-```json
-"shots": {
-  "steps":   [ { "click": "#btnPlay" }, { "text": "Level 1" }, { "wait": 3000 } ],
-  "count":   3,
-  "every":   2500,
-  "between": [ { "down": "KeyD" } ],
-  "clip":    "canvas"
-}
-```
-
-| Field | Meaning |
-|---|---|
-| `steps` | Run once after load to get into gameplay: `click` (CSS selector), `text` (click visible text), `wait` (ms), `down` / `up` / `press` (key), `mouse` ([x, y]) |
-| `count` | Frames to save (default 3) |
-| `every` | Ms between frames (default 2500) |
-| `between` | Steps run between frames, e.g. move the player |
-| `clip` | Capture only this element (usually `canvas`) instead of the whole page |
-
-Without a `shots` block a live game falls back to a single `assets/games/<slug>.jpg` on the hub, or a plain colour.
+Built from the [DDGD.io](https://github.com/DanDoesGamedev/DDGD.io) template. The template README explains how hub listing, versions and screenshots work.
