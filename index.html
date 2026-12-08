@@ -14,7 +14,15 @@
   <meta name="twitter:card" content="summary_large_image">
   <style>
     html, body { margin: 0; height: 100%; background: #e8dfc8; color: #2b2b2b; font-family: system-ui, sans-serif; }
-    canvas { display: block; width: 100%; height: 100%; }
+    canvas { display: block; width: 100%; height: 100%; touch-action: none; user-select: none; -webkit-user-select: none; }
+    body { overflow: hidden; overscroll-behavior: none; }
+    #bar { position: fixed; left: 50%; bottom: max(8px, env(safe-area-inset-bottom)); transform: translateX(-50%); display: flex; gap: 8px; max-width: 96vw; }
+    #bar button { position: relative; width: 56px; height: 56px; border: 2px solid #2b2b2b; border-radius: 10px; background: #e8dfc8ee; color: #2b2b2b; font: inherit; padding: 0; touch-action: manipulation; }
+    #bar button.sel { border-color: #b3262b; background: #f3d9d0; }
+    #bar button.off { opacity: .45; }
+    #bar .ico { font-size: 22px; display: block; line-height: 30px; } #bar .lbl { font-size: 9px; display: block; }
+    #bar .key { position: absolute; top: 1px; right: 4px; font-size: 9px; opacity: .6; }
+    #bar .cd { position: absolute; inset: 0; display: grid; place-items: center; font-weight: 700; color: #b3262b; }
     .quit { position: fixed; top: 12px; left: 12px; padding: 6px 12px; border: 1px solid #b3262b;
             color: #b3262b; text-decoration: none; border-radius: 6px; background: #e8dfc8cc; }
   </style>
@@ -23,6 +31,7 @@
   <!-- Every DDGD game keeps a Quit button back to the hub -->
   <a class="quit" href="/">Quit</a>
   <canvas id="game"></canvas>
+  <div id="bar"></div>
   <script type="module" src="game.js"></script>
   <script src="/ddgd-version.js" defer></script>
 </body>

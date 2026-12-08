@@ -44,3 +44,4 @@ Newest at the bottom. Never edit an old entry; add a new one that supersedes it.
 | 2026-12-08 | Desktop keys: WASD/arrows walk, Shift run, E climb at a ladder, Space drop from a roof (drop emits a `landing` noise event for #7). Samurai sprint after 0.6 s straight; a >20° turn resets it; ninja never slow on turns | Meets #4; all values are tunables | |
 | 2026-12-08 | #4 is keyboard only; touch controls are #5, so the 390 px view renders but cannot move yet | One issue per PR | |
 | 2026-12-08 | Fixed `house_north` door y (12→11) so the door sits in the wall ring | Door was outside the walls | |
+| 2026-12-08 | Controls: touch drag on left 60% moves (drag under 70 px walks, over runs); double-tap right side attacks; bottom bar tap icon then tap target. Desktop adds F/click attack and 1-9 slots. All thresholds are tunables | | |
