@@ -83,5 +83,8 @@
   "target_cower_radius": 24,
   "target_return_dist": 2.5,
   "target_lead": 2,
-  "target_arrive": 1.5
+  "target_arrive": 1.5,
+  "backstab_deg": 120,
+  "block_deg": 60,
+  "attack_flash_s": 0.2
 }

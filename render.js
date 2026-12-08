@@ -60,6 +60,14 @@ export function drawEntity(ctx, world, e, outline = false) {
   ctx.fillStyle = e.role === 'samurai' ? T.ink : e.role === 'target' ? T.accent : T.look_colors[e.look % T.look_colors.length];
   ctx.strokeStyle = T.ink; ctx.lineWidth = 0.15;
   ctx.beginPath(); ctx.arc(e.x, e.y, 0.5, 0, 7); outline ? ctx.stroke() : (ctx.fill(), ctx.stroke());
+  if (e.attackUntil > world.time) { // sword swing flash
+    const a = Math.atan2(e.dir.y, e.dir.x), h = e.unit.sword_arc_deg * Math.PI / 360;
+    ctx.fillStyle = 'rgba(179,38,43,0.35)'; ctx.beginPath(); ctx.moveTo(e.x, e.y); ctx.arc(e.x, e.y, e.unit.sword_range, a - h, a + h); ctx.fill();
+  }
+  if (e.hp < e.maxHp && e.role !== 'civilian') { // hp bar
+    ctx.fillStyle = T.ink; ctx.fillRect(e.x - 0.8, e.y - 1.1, 1.6, 0.25);
+    ctx.fillStyle = T.accent; ctx.fillRect(e.x - 0.8, e.y - 1.1, 1.6 * Math.max(0, e.hp / e.maxHp), 0.25);
+  }
   if (e === world.player) { ctx.strokeStyle = T.accent; ctx.beginPath(); ctx.moveTo(e.x, e.y); ctx.lineTo(e.x + e.dir.x, e.y + e.dir.y); ctx.stroke(); }
 }
 

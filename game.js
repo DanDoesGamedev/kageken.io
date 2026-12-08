@@ -9,6 +9,7 @@ import { spawnCivilians, updateCivilian } from './civilians.js';
 import { draw } from './render.js';
 import { updateDoors } from './vision.js';
 import { updateNoise } from './noise.js';
+import { attack } from './combat.js';
 
 const canvas = document.getElementById('game');
 const ctx = canvas.getContext('2d');
@@ -18,7 +19,7 @@ const seed = q.get('seed') ?? 'kageken';
 const role = q.get('role') === 'samurai' ? 'samurai' : 'ninja';
 const village = generateVillage(seed, data);
 const world = makeWorld(data, village, seed);
-world.player = spawn(world, role, village.A.x + 2, village.A.y, { look: 1 });
+world.player = spawn(world, role, village.A.x + 2, village.A.y, { look: 1, name: 'You' });
 spawnCivilians(world);
 spawnTarget(world, 3);
 
@@ -35,8 +36,9 @@ let last = performance.now();
 function frame(now = last) {
   const dt = Math.min((now - last) / 1000, 0.1); last = now; world.time += dt;
   const p = world.player, i = input.poll();
-  step(p, { x: i.x, y: i.y, run: i.run, climb: input.consumeClimb(), drop: input.consumeDrop() }, dt, village, data.tunables);
-  input.consumeAttack(); input.consumeTap(); // handled from #10 and #11
+  if (p.alive) step(p, { x: i.x, y: i.y, run: i.run, climb: input.consumeClimb(), drop: input.consumeDrop() }, dt, village, data.tunables);
+  const atk = input.consumeAttack(); if (atk && p.alive) attack(world, p, atk.aim);
+  input.consumeTap(); // ability targets: #11
   for (const e of world.entities) if (e.alive && e.ai) updateCivilian(world, e, dt);
   updateTarget(world, dt); regen(world, dt);
   updateNoise(world);
