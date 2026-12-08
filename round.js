@@ -13,8 +13,12 @@ export function setupRound(data, cfg) {
   const roles = [...Array(ninjas).fill('ninja'), ...Array(samurai).fill('samurai')];
   const mine = cfg.role === 'ninja' || cfg.role === 'samurai' ? cfg.role : roles[Math.floor(world.rand() * roles.length)];
   roles.splice(roles.indexOf(mine), 1); roles.unshift(mine);
+  // Samurai start with the target at A; ninja start spread along the route ahead, blending into the crowd.
+  const ninjaAt = f => { let s = f * routeLength(village), r = village.route; for (let k = 1; k < r.length; k++) { const l = Math.hypot(r[k].x - r[k - 1].x, r[k].y - r[k - 1].y); if (s <= l) return { x: r[k - 1].x + (r[k].x - r[k - 1].x) * s / l, y: r[k - 1].y + (r[k].y - r[k - 1].y) * s / l }; s -= l; } return r[r.length - 1]; };
+  let ni = 0; const [f0, f1] = T.ninja_spawn_range, nn = roles.filter(x => x === 'ninja').length;
   roles.forEach((r, i) => {
-    const e = spawn(world, r, village.A.x + 2 + i * T.spawn_spacing, village.A.y + (i % 2 ? 1.5 : -1.5),
+    const at = r === 'ninja' ? ninjaAt(f0 + (f1 - f0) * (ni++ + world.rand() * 0.5) / nn) : { x: village.A.x + 2 + i * T.spawn_spacing, y: village.A.y + (i % 2 ? 1.5 : -1.5) };
+    const e = spawn(world, r, at.x, at.y,
       { name: i === 0 ? 'You' : `Bot ${i + 1}`, bot: i > 0, look: Math.floor(world.rand() * T.civilian_looks) });
     if (r === 'ninja') assignLoadout(world, e);
     if (i === 0) world.player = e;
@@ -24,6 +28,8 @@ export function setupRound(data, cfg) {
   const t = spawnTarget(world, ninjas); t.name = 'the target';
   return world;
 }
+
+const routeLength = v => v.routeLength;
 
 export function checkWin(world) {
   if (world.winner) return world.winner;
