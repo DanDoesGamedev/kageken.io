@@ -2,6 +2,7 @@
 import { loadData } from './data.js';
 import { generateVillage } from './village.js';
 import { makePlayer, step } from './player.js';
+import { createInput } from './input.js';
 const canvas = document.getElementById('game');
 const ctx = canvas.getContext('2d');
 
@@ -12,17 +13,13 @@ const village = generateVillage(seed, data);
 const role = new URLSearchParams(location.search).get('role') === 'samurai' ? 'samurai' : 'ninja';
 const player = makePlayer(data.units[role], village);
 
-// Desktop keys: WASD/arrows move (walk), Shift runs, E climbs a ladder, Space drops from a roof.
-const keys = new Set(); let climb = false, drop = false;
-addEventListener('keydown', e => {
-  if (e.repeat) return;
-  const k = e.key.toLowerCase();
-  if (k === 'e') climb = true; if (k === ' ') { drop = true; e.preventDefault(); }
-  keys.add(k);
-});
-addEventListener('keyup', e => keys.delete(e.key.toLowerCase()));
-addEventListener('blur', () => keys.clear());
-const axis = (neg, pos) => (neg.some(k => keys.has(k)) ? -1 : 0) + (pos.some(k => keys.has(k)) ? 1 : 0);
+// Camera: view_tiles tiles span the short screen side, centred on the player.
+const cam = { s: 1 };
+const toWorld = (px, py) => ({ x: player.x + (px * devicePixelRatio - canvas.width / 2) / cam.s, y: player.y + (py * devicePixelRatio - canvas.height / 2) / cam.s });
+const input = createInput(canvas, tunables, toWorld);
+// Bar slots come from the role's abilities (#11) and loadout (#12); until then show the role's list as placeholders.
+input.setSlots((data.units[role].abilities ?? []).map(id => ({ id, label: data.abilities[id].name, needsTarget: id !== 'clear_area' })));
+input.onSlot(s => console.debug('slot', s.id));
 window.__kk = { player, village }; // debug/test hook
 
 function resize() {
@@ -34,7 +31,7 @@ resize();
 
 // Camera follows the player; view_tiles tiles span the short screen side.
 function drawVillage(v) {
-  const s = Math.min(canvas.width, canvas.height) / tunables.view_tiles;
+  const s = cam.s = Math.min(canvas.width, canvas.height) / tunables.view_tiles;
   ctx.save();
   ctx.translate(canvas.width / 2 - player.x * s, canvas.height / 2 - player.y * s);
   ctx.scale(s, s);
@@ -67,12 +64,17 @@ function drawVillage(v) {
 let last = performance.now();
 function frame(now = last) {
   const dt = Math.min((now - last) / 1000, 0.1); last = now;
-  step(player, { x: axis(['a', 'arrowleft'], ['d', 'arrowright']), y: axis(['w', 'arrowup'], ['s', 'arrowdown']),
-                 run: keys.has('shift'), climb, drop }, dt, village, tunables);
-  climb = drop = false; player.events.length = 0;
+  const i = input.poll();
+  step(player, { x: i.x, y: i.y, run: i.run, climb: input.consumeClimb(), drop: input.consumeDrop() }, dt, village, tunables);
+  input.consumeAttack(); input.consumeTap(); player.events.length = 0; // attack and ability targets are handled from #10 and #11
   ctx.fillStyle = tunables.background;
   ctx.fillRect(0, 0, canvas.width, canvas.height);
   drawVillage(village);
+  if (input.joy) { // touch stick
+    const j = input.joy, d = devicePixelRatio; ctx.strokeStyle = tunables.ink; ctx.lineWidth = 2 * d; ctx.globalAlpha = 0.5;
+    ctx.beginPath(); ctx.arc(j.ox * d, j.oy * d, tunables.touch_run_px * d, 0, 7); ctx.stroke();
+    ctx.fillStyle = tunables.accent; ctx.beginPath(); ctx.arc(j.px * d, j.py * d, 16 * d, 0, 7); ctx.fill(); ctx.globalAlpha = 1;
+  }
   ctx.fillStyle = tunables.ink;
   ctx.font = `${12 * devicePixelRatio}px system-ui`;
   ctx.textAlign = 'right';

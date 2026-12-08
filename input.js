@@ -1,0 +1,99 @@
+// Input: keyboard + mouse (desktop) and touch (mobile). No game logic; game.js reads the state.
+// Touch: drag on the left 60% to move (short drag walks, long drag runs); double-tap the right side to attack;
+// tap a bottom-bar icon, then tap the target. Desktop: WASD/arrows, Shift run, F or click attack, 1-5 slots, E climb, Space drop.
+export function createInput(canvas, T, toWorld) {
+  const keys = new Set();
+  const inp = { x: 0, y: 0, run: false, joy: null, selected: null, slots: [], _attack: null, _tap: null, _climb: false, _drop: false, _slotCb: null, _lastTap: null };
+  const bar = document.getElementById('bar');
+
+  inp.setSlots = slots => {
+    inp.slots = slots; bar.innerHTML = '';
+    slots.forEach((s, i) => {
+      const b = document.createElement('button');
+      b.dataset.id = s.id; b.innerHTML = `<span class="ico">${s.icon ?? s.label[0]}</span><span class="lbl">${s.label}</span><span class="key">${i + 1}</span><span class="cd"></span>`;
+      b.addEventListener('pointerdown', e => { e.preventDefault(); inp.pick(s.id); });
+      bar.appendChild(b);
+    });
+  };
+  // Selecting a slot: abilities with no target fire instantly via callback; others wait for a target tap.
+  inp.pick = id => {
+    const s = inp.slots.find(x => x.id === id); if (!s) return;
+    if (!s.needsTarget) { inp.selected = null; inp._slotCb?.(s, null); }
+    else inp.selected = inp.selected === id ? null : id;
+    refresh();
+  };
+  inp.onSlot = cb => { inp._slotCb = cb; };
+  inp.slotState = (id, text, ready) => { const b = bar.querySelector(`[data-id="${id}"]`); if (b) { b.querySelector('.cd').textContent = text ?? ''; b.classList.toggle('off', !ready); } };
+  function refresh() { for (const b of bar.children) b.classList.toggle('sel', b.dataset.id === inp.selected); }
+
+  inp.consumeAttack = () => { const a = inp._attack; inp._attack = null; return a; };
+  inp.consumeTap = () => { const a = inp._tap; inp._tap = null; return a; };
+  inp.consumeClimb = () => { const a = inp._climb; inp._climb = false; return a; };
+  inp.consumeDrop = () => { const a = inp._drop; inp._drop = false; return a; };
+
+  // ---- keyboard ----
+  addEventListener('keydown', e => {
+    if (e.repeat) return;
+    const k = e.key.toLowerCase(); keys.add(k);
+    if (k === 'e') inp._climb = true;
+    if (k === ' ') { inp._drop = true; e.preventDefault(); }
+    if (k === 'f') inp._attack = { aim: null };
+    if (/^[1-9]$/.test(k) && inp.slots[+k - 1]) inp.pick(inp.slots[+k - 1].id);
+    if (k === 'escape') { inp.selected = null; refresh(); }
+  });
+  addEventListener('keyup', e => keys.delete(e.key.toLowerCase()));
+  addEventListener('blur', () => keys.clear());
+
+  // ---- mouse ----
+  canvas.addEventListener('mousedown', e => {
+    if (e.button !== 0) return;
+    const w = toWorld(e.clientX, e.clientY);
+    if (inp.selected) { inp._tap = { ...w, slot: inp.selected }; inp.selected = null; refresh(); }
+    else inp._attack = { aim: w };
+  });
+  canvas.addEventListener('contextmenu', e => e.preventDefault());
+
+  // ---- touch ----
+  let joyId = null, down = new Map();
+  canvas.addEventListener('touchstart', e => {
+    e.preventDefault();
+    for (const t of e.changedTouches) {
+      down.set(t.identifier, { x: t.clientX, y: t.clientY, t: performance.now() });
+      if (joyId === null && t.clientX < innerWidth * 0.6 && !inp.selected) { joyId = t.identifier; inp.joy = { ox: t.clientX, oy: t.clientY, px: t.clientX, py: t.clientY }; }
+    }
+  }, { passive: false });
+  canvas.addEventListener('touchmove', e => {
+    e.preventDefault();
+    for (const t of e.changedTouches) if (t.identifier === joyId && inp.joy) { inp.joy.px = t.clientX; inp.joy.py = t.clientY; }
+  }, { passive: false });
+  const end = e => {
+    e.preventDefault();
+    for (const t of e.changedTouches) {
+      const d = down.get(t.identifier); down.delete(t.identifier);
+      if (t.identifier === joyId) { joyId = null; inp.joy = null; }
+      if (!d) continue;
+      const now = performance.now(), moved = Math.hypot(t.clientX - d.x, t.clientY - d.y), isTap = moved < 14 && now - d.t < 250;
+      if (!isTap) continue;
+      const w = toWorld(t.clientX, t.clientY);
+      if (inp.selected) { inp._tap = { ...w, slot: inp.selected }; inp.selected = null; refresh(); inp._lastTap = null; continue; }
+      const l = inp._lastTap;
+      if (l && now - l.t < T.double_tap_ms && Math.hypot(t.clientX - l.x, t.clientY - l.y) < T.double_tap_px) { inp._attack = { aim: w }; inp._lastTap = null; }
+      else inp._lastTap = { x: t.clientX, y: t.clientY, t: now };
+    }
+  };
+  canvas.addEventListener('touchend', end, { passive: false });
+  canvas.addEventListener('touchcancel', end, { passive: false });
+
+  // Called once per frame: merges keyboard and joystick into x, y, run.
+  inp.poll = () => {
+    const kx = (keys.has('d') || keys.has('arrowright') ? 1 : 0) - (keys.has('a') || keys.has('arrowleft') ? 1 : 0);
+    const ky = (keys.has('s') || keys.has('arrowdown') ? 1 : 0) - (keys.has('w') || keys.has('arrowup') ? 1 : 0);
+    inp.x = kx; inp.y = ky; inp.run = keys.has('shift');
+    if (inp.joy) {
+      const dx = inp.joy.px - inp.joy.ox, dy = inp.joy.py - inp.joy.oy, m = Math.hypot(dx, dy);
+      if (m > T.touch_deadzone_px) { inp.x = dx / m; inp.y = dy / m; inp.run = m > T.touch_run_px; }
+    }
+    return inp;
+  };
+  return inp;
+}

@@ -50,5 +50,10 @@
   "filler_well_chance": 0.15,
   "view_tiles": 32,
   "ladder_reach": 1.5,
-  "door_width": 2
+  "door_width": 2,
+  "touch_deadzone_px": 10,
+  "touch_run_px": 70,
+  "double_tap_ms": 300,
+  "double_tap_px": 50,
+  "attack_cooldown_s": 0.6
 }
