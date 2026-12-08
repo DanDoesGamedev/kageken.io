@@ -10,7 +10,7 @@ export function draw(ctx, canvas, world, cam, input) {
   drawMap(ctx, world);
   const inside = insideBuilding(v, p.x, p.y);
   // Units: only what the viewer's cone and line of sight reveal (the target is always known to everyone).
-  const shown = world.entities.filter(e => e.alive && (e.role === 'target' || canSee(world, p, e)));
+  const shown = world.entities.filter(e => e.alive && (e.role === 'target' || canSee(world, p, e) || (p.role === 'samurai' && e.markedUntil > world.time)));
   for (const e of shown) if (!e.onRoof) drawEntity(ctx, world, e);
   for (const b of v.buildings) { // roofs hide interiors unless the viewer is inside or a door is open
     if (b === inside || b.doors.some(dr => dr.open)) continue;
