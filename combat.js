@@ -1,0 +1,50 @@
+// Combat: sword sweeps, backstab, marked-ninja bonus, samurai auto-block, friendly fire, deaths, strikes. Pure (no DOM).
+import { emitNoise } from './noise.js';
+import { scare } from './civilians.js';
+
+const deg = r => r * 180 / Math.PI;
+const angleBetween = (ax, ay, bx, by) => { const m = Math.hypot(ax, ay) * Math.hypot(bx, by); return m ? deg(Math.acos(Math.max(-1, Math.min(1, (ax * bx + ay * by) / m)))) : 0; };
+
+// Is the attacker behind the victim (outside its back 120° ... i.e. more than backstab_deg from its facing)?
+export const isBackstab = (T, attacker, victim) => angleBetween(victim.dir.x, victim.dir.y, attacker.x - victim.x, attacker.y - victim.y) >= T.backstab_deg;
+
+// Samurai block while standing still and facing the incoming attack.
+export const isBlocking = (T, victim, fromX, fromY) =>
+  victim.alive && victim.unit.can_block && victim.speed === 0 && angleBetween(victim.dir.x, victim.dir.y, fromX - victim.x, fromY - victim.y) <= T.block_deg;
+
+export function attack(world, a, aim = null) {
+  const T = world.T, u = a.unit;
+  if (!a.alive || !u.sword_dmg || world.time < (a.cd.attack ?? 0)) return false;
+  if (aim) { const d = Math.hypot(aim.x - a.x, aim.y - a.y); if (d > 0.01) a.dir = { x: (aim.x - a.x) / d, y: (aim.y - a.y) / d }; }
+  a.cd.attack = world.time + T.attack_cooldown_s; a.attackUntil = world.time + T.attack_flash_s;
+  emitNoise(world, a, 'combat');
+  for (const v of world.entities) {
+    if (v === a || !v.alive || v.onRoof !== a.onRoof) continue;
+    const dx = v.x - a.x, dy = v.y - a.y;
+    if (Math.hypot(dx, dy) > u.sword_range || angleBetween(a.dir.x, a.dir.y, dx, dy) > u.sword_arc_deg / 2) continue;
+    let dmg = u.sword_dmg;
+    if (isBackstab(T, a, v)) dmg += T.backstab_bonus;
+    if (a.role === 'samurai' && v.role === 'ninja' && v.markedUntil > world.time) dmg += T.marked_ninja_bonus;
+    if (isBlocking(T, v, a.x, a.y)) { v.blockedAt = world.time; continue; }
+    damage(world, v, dmg, a);
+  }
+  return true;
+}
+
+export function damage(world, v, dmg, by) {
+  if (!v.alive) return;
+  v.hp -= dmg;
+  if (v.hp <= 0) kill(world, v, by);
+}
+
+export function kill(world, v, by) {
+  const T = world.T; v.alive = false; v.hp = 0;
+  world.feed.push({ t: world.time, text: by ? `${by.name} killed ${v.name}` : `${v.name} died`, killer: by?.id, victim: v.id });
+  if (v.role === 'civilian') scare(world, v.x, v.y, T.civilian_kill_flee_radius, 0.5);
+  if (!by) return;
+  if (by.role === 'ninja' && v.role === 'civilian') by.pingUntil = Math.max(by.pingUntil, world.time + T.civilian_kill_ping_s);
+  if (by.role === 'samurai' && (v.role === 'civilian' || v.role === 'samurai') && by !== v) {
+    by.strikes++;
+    if (by.strikes >= T.samurai_strike_limit) { by.alive = false; by.hp = 0; world.feed.push({ t: world.time, text: `${by.name} committed seppuku`, victim: by.id }); }
+  }
+}

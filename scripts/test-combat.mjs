@@ -1,0 +1,32 @@
+// Usage: node scripts/test-combat.mjs — damage table, backstab, mark, block, strikes, balance.
+import { readFileSync } from 'node:fs';
+import { resolve } from '../data.js';
+import { makeWorld, spawn } from '../world.js';
+import { attack } from '../combat.js';
+const read = n => JSON.parse(readFileSync(new URL(`../data/${n}.json`, import.meta.url)));
+const T = read('tunables'), by = rows => Object.fromEntries(rows.map(r => [r.id, resolve(r, T)]));
+const data = { tunables: T, units: by(read('units')), noise: by(read('noise')) };
+const mk = () => makeWorld(data, { buildings: [], waypoints: [], route: [], A: { x: 0, y: 0 } }, 's');
+const put = (w, u, x, y, dx = 1) => spawn(w, u, x, y, { dir: { x: dx, y: 0 }, ai: u === 'civilian' ? { state: 'routine', wps: [], i: 0, wait: 0 } : undefined });
+const res = [];
+const t = (n, r) => res.push([n, r]);
+{ const w = mk(), n = put(w, 'ninja', 0, 0), v = put(w, 'ninja', 1, 0, -1); attack(w, n); t('face to face ninja hit = 2', v.hp === 2); }
+{ const w = mk(), n = put(w, 'ninja', 0, 0), v = put(w, 'ninja', 1, 0, 1); attack(w, n); t('backstab +1 = 3', v.hp === 1); }
+{ const w = mk(), s = put(w, 'samurai', 0, 0), n = put(w, 'ninja', 1.5, 0, -1); attack(w, s); t('samurai 3 dmg', n.hp === 1); }
+{ const w = mk(), s = put(w, 'samurai', 0, 0), n = put(w, 'ninja', 1.5, 0, -1); n.markedUntil = 99; attack(w, s); t('marked ninja dies in one hit (3+1)', !n.alive); }
+{ const w = mk(), n = put(w, 'ninja', 0, 0), s = put(w, 'samurai', 1.5, 0, -1); attack(w, n); t('samurai blocks frontal attack when still', s.hp === 8);
+  s.speed = 4; w.time = 5; attack(w, n); t('moving samurai cannot block', s.hp === 6); }
+{ const w = mk(), s = put(w, 'samurai', 0, 0), c = put(w, 'civilian', 1, 0, -1); attack(w, s); t('civilian dies, 1 strike', !c.alive && s.strikes === 1);
+  const c2 = put(w, 'civilian', 1, 0, -1); w.time = 5; attack(w, s); t('2nd strike = seppuku', !s.alive && w.feed.some(f => /seppuku/.test(f.text))); }
+{ const w = mk(), n = put(w, 'ninja', 0, 0), c = put(w, 'civilian', 1, 0, -1); attack(w, n); t('ninja civilian kill pings 10 s', n.pingUntil === 10); }
+{ const w = mk(), a = put(w, 'ninja', 0, 0), b = put(w, 'ninja', 1, 0, -1); attack(w, a); t('friendly fire on', b.hp < 4); }
+{ // Samurai (faces the nearest ninja, blocks it) vs ninja that attack from front and back.
+  const duel = flank => { const w = mk(); const s = put(w, 'samurai', 0, 0), n = [put(w, 'ninja', 1.4, 0, -1)];
+    if (flank) n.push(put(w, 'ninja', -1.4, 0, 1));
+    for (let k = 0; k < 60 && s.alive && n.some(x => x.alive); k++) { w.time = k * T.attack_cooldown_s + 0.01;
+      n.forEach(x => { if (x.alive) { x.dir = { x: Math.sign(s.x - x.x), y: 0 }; attack(w, x); } });
+      const tgt = n.filter(x => x.alive).sort((p, q) => Math.abs(p.x) - Math.abs(q.x))[0]; if (s.alive && tgt) { s.dir = { x: Math.sign(tgt.x), y: 0 }; attack(w, s); } }
+    return s.alive; };
+  t('samurai beats 1 ninja', duel(false) === true); t('2 flanking ninja beat 1 samurai', duel(true) === false); }
+for (const [n, r] of res) console.log(r ? 'PASS' : 'FAIL', n);
+process.exit(res.every(x => x[1]) ? 0 : 1);
