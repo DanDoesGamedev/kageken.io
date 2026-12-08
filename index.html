@@ -18,6 +18,15 @@
     body { overflow: hidden; overscroll-behavior: none; }
     #bar { position: fixed; left: 50%; bottom: max(8px, env(safe-area-inset-bottom)); transform: translateX(-50%); display: flex; gap: 8px; max-width: 96vw; }
     #bar button { position: relative; width: 56px; height: 56px; border: 2px solid #2b2b2b; border-radius: 10px; background: #e8dfc8ee; color: #2b2b2b; font: inherit; padding: 0; touch-action: manipulation; }
+    #feed { position: fixed; top: 12px; right: 12px; text-align: right; font-size: 13px; pointer-events: none; max-width: 55vw; }
+    #feed div { background: #e8dfc8cc; margin-bottom: 3px; padding: 2px 8px; border-radius: 6px; }
+    #overlay { position: fixed; inset: 0; display: grid; place-items: center; background: #e8dfc8d9; overflow: auto; }
+    #overlay[hidden] { display: none; }
+    .card { background: #e8dfc8; border: 2px solid #2b2b2b; border-radius: 12px; padding: 16px 20px; max-width: min(380px, 90vw); display: grid; gap: 10px; }
+    .card h1 { margin: 0; color: #b3262b; } .card p { margin: 0; } .card .mini { font-size: 12px; opacity: .8; } .card small { opacity: .7; font-size: 11px; }
+    .card label { display: flex; justify-content: space-between; gap: 10px; align-items: center; } .card select, .card input { font: inherit; padding: 6px; min-width: 110px; }
+    .card button { font: inherit; padding: 12px; border: 2px solid #2b2b2b; border-radius: 10px; background: #b3262b; color: #fff; }
+    .card button.alt { background: #e8dfc8; color: #2b2b2b; }
     #bar button.sel { border-color: #b3262b; background: #f3d9d0; }
     #bar button.off { opacity: .45; }
     #bar .ico { font-size: 22px; display: block; line-height: 30px; } #bar .lbl { font-size: 9px; display: block; }
@@ -32,6 +41,8 @@
   <a class="quit" href="/">Quit</a>
   <canvas id="game"></canvas>
   <div id="bar"></div>
+  <div id="feed"></div>
+  <div id="overlay" hidden></div>
   <script type="module" src="game.js"></script>
   <script src="/ddgd-version.js" defer></script>
 </body>
