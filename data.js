@@ -1,0 +1,57 @@
+// Data layer: loads data/*.json, resolves tunable references, validates.
+// Pure functions (no DOM) so scripts/validate-data.mjs can import this file in Node.
+export const FILES = ['units', 'noise', 'abilities', 'consumables', 'chunks'];
+
+// Any string value that names a tunables key is replaced by that value.
+export function resolve(value, tunables) {
+  if (typeof value === 'string') return value in tunables ? tunables[value] : value;
+  if (Array.isArray(value)) return value.map(v => resolve(v, tunables));
+  if (value && typeof value === 'object') {
+    return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, resolve(v, tunables)]));
+  }
+  return value;
+}
+
+export function validate(raw, tunables) {
+  const errors = [];
+  const ids = {};
+  for (const f of FILES) {
+    if (!Array.isArray(raw[f])) { errors.push(`${f}.json must be an array`); continue; }
+    ids[f] = new Set();
+    for (const row of raw[f]) {
+      if (!row.id) errors.push(`${f}.json: row without id`);
+      else if (ids[f].has(row.id)) errors.push(`${f}.json: duplicate id ${row.id}`);
+      else ids[f].add(row.id);
+    }
+  }
+  const has = (f, id) => ids[f]?.has(id);
+  for (const u of raw.units ?? []) {
+    for (const k of ['walk_noise', 'run_noise']) if (u[k] && !has('noise', u[k])) errors.push(`unit ${u.id}: unknown noise ${u[k]}`);
+    for (const a of u.abilities ?? []) if (!has('abilities', a)) errors.push(`unit ${u.id}: unknown ability ${a}`);
+  }
+  // Fields that hold a number or a tunables key: a string here must exist in tunables.
+  const NUM = new Set(['hp', 'regen_per_s', 'walk_speed', 'run_speed', 'sprint_speed', 'speed_mult', 'view_deg',
+    'view_range', 'radius', 'duration', 'channel_s', 'base', 'per_ninja', 'cooldown_s']);
+  const walk = (v, where, key) => {
+    if (typeof v === 'string' && NUM.has(key) && !(v in tunables)) errors.push(`${where}: unknown tunable ${v}`);
+    else if (Array.isArray(v)) v.forEach(x => walk(x, where, key));
+    else if (v && typeof v === 'object') Object.entries(v).forEach(([k, x]) => walk(x, `${where}.${k}`, k));
+  };
+  for (const f of FILES) for (const row of raw[f] ?? []) walk(row, `${f}.${row.id}`, '');
+  for (const c of raw.chunks ?? []) {
+    if (!Array.isArray(c.size) || c.size.length !== 2) errors.push(`chunk ${c.id}: size must be [w,h]`);
+  }
+  return errors;
+}
+
+export async function loadData(base = 'data/') {
+  const get = async n => (await fetch(`${base}${n}.json`)).json();
+  const tunables = await get('tunables');
+  const raw = {};
+  for (const f of FILES) raw[f] = await get(f);
+  const errors = validate(raw, tunables);
+  if (errors.length) throw new Error('Data errors:\n' + errors.join('\n'));
+  const byId = rows => Object.fromEntries(rows.map(r => [r.id, resolve(r, tunables)]));
+  return { tunables, units: byId(raw.units), noise: byId(raw.noise), abilities: byId(raw.abilities),
+           consumables: byId(raw.consumables), chunks: byId(raw.chunks) };
+}

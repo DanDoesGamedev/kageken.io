@@ -1,0 +1,7 @@
+[
+  { "id": "smoke", "name": "Smoke bomb", "effect": "cloud", "duration": "smoke_duration_s", "radius": 4 },
+  { "id": "grapple", "name": "Grapple", "effect": "climb", "blocked_under_roof": true },
+  { "id": "noisemaker", "name": "Noisemaker", "effect": "lure", "duration": "noisemaker_duration_s", "radius": 15, "excludes": ["target"] },
+  { "id": "kunai", "name": "Kunai", "effect": "projectile", "damage": 1, "speed": 12, "range": 18, "wasted_from_roof": true },
+  { "id": "disguise", "name": "Disguise", "effect": "disguise", "channel_s": "disguise_channel_s", "clears": ["mark", "ping"] }
+]

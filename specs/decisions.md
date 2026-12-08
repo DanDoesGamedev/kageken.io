@@ -36,3 +36,5 @@ Newest at the bottom. Never edit an old entry; add a new one that supersedes it.
 | 2026-12-08 | Text chat is proximity-based like voice; a sent message counts as speech-noise for 2 s; typing is silent | Keeps parity with voice | |
 | 2026-12-08 | Target speed 0.6× ninja walk; route length tuned for a 3–5 min walk | | |
 | 2026-12-08 | Look: ink-wash muted (paper beige, charcoal, one red accent) | | |
+| 2026-12-08 | Data layer: `data.js` loads and validates `data/*.json`; strings naming a tunables key resolve to its value; `scripts/validate-data.mjs` checks it | Changing a number needs no code edit | |
+| 2026-12-08 | Speeds (walk 4, run 7, samurai run 6 / sprint 9 body-widths per s) and view ranges (20 / 14) are placeholders | README gives none; tune in playtest | |

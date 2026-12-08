@@ -1,4 +1,47 @@
 {
-  "background": "#070b18",
-  "accent": "#22d3ee"
+  "background": "#e8dfc8",
+  "ink": "#2b2b2b",
+  "accent": "#b3262b",
+
+  "lobby_cap": 8,
+  "min_per_team": 2,
+  "target_speed_mult": 0.6,
+  "route_walk_minutes": [3, 5],
+
+  "ninja_walk_speed": 4,
+  "ninja_run_speed": 7,
+  "samurai_walk_speed": 4,
+  "samurai_run_speed": 6,
+  "samurai_sprint_speed": 9,
+  "samurai_sprint_delay_s": 0.6,
+  "samurai_sprint_turn_deg": 20,
+
+  "backstab_bonus": 1,
+  "marked_ninja_bonus": 1,
+  "friendly_fire": true,
+  "samurai_strike_limit": 2,
+  "civilian_kill_ping_s": 10,
+  "civilian_kill_flee_radius": 12,
+
+  "mark_duration_s": 30,
+  "noise_mark_fade_s": 1,
+  "chat_noise_s": 2,
+  "voice_range": 12,
+  "samurai_voice_range": 24,
+  "landing_noise_radius": 8,
+
+  "ninja_view_deg": 180,
+  "ninja_view_range": 20,
+  "samurai_view_deg": 135,
+  "samurai_view_range": 14,
+
+  "loadout_types": 3,
+  "loadout_charges": 3,
+  "civilian_count": 30,
+  "target_hp_base": 4,
+  "target_hp_per_ninja": 2,
+  "target_regen_per_s": 0.0333,
+  "disguise_channel_s": 5,
+  "smoke_duration_s": 5,
+  "noisemaker_duration_s": 15
 }
