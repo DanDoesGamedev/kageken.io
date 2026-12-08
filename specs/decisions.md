@@ -38,3 +38,6 @@ Newest at the bottom. Never edit an old entry; add a new one that supersedes it.
 | 2026-12-08 | Look: ink-wash muted (paper beige, charcoal, one red accent) | | |
 | 2026-12-08 | Data layer: `data.js` loads and validates `data/*.json`; strings naming a tunables key resolve to its value; `scripts/validate-data.mjs` checks it | Changing a number needs no code edit | |
 | 2026-12-08 | Speeds (walk 4, run 7, samurai run 6 / sprint 9 body-widths per s) and view ranges (20 / 14) are placeholders | README gives none; tune in playtest | |
+| 2026-12-08 | Village = 28×8 grid of 16-tile chunks; road is a west→east staircase (A and B rows from seed); buildings only beside the road with doors toward it (two rows: `house_north`, `house_south`) | Simplest generator that meets "same seed, same village"; avoids chunk rotation | |
+| 2026-12-08 | Route 448–688 tiles ≈ 3.1–4.8 min at target speed 2.4 tiles/s (verified over 200 seeds) | Fits the 3–5 min intent | |
+| 2026-12-08 | #3 shows the whole village fitted to screen as a debug view, so it is tiny at 390 px wide; camera comes with #4 | Keeps one issue per PR | |

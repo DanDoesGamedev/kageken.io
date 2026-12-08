@@ -44,6 +44,8 @@ Everything the player meets is a row in `data/*.json`. Logic reads rows; it neve
 | `data/chunks.json` | a placeable village chunk | `size`, `connects`, `roof`, `doors`, `ladders`, `waypoints` |
 | `data/tunables.json` | feel constants | flat key → value |
 
+Village: `village.js` `generateVillage(seed, data)` is pure and deterministic. A monotone west→east road staircase of 16-tile chunks (`village_cols` × `village_rows`); buildings sit N/S of road cells with doors facing it; `?seed=` in the URL picks the seed. Check: `node scripts/test-village.mjs` (determinism + route time over 200 seeds).
+
 Check: `node scripts/validate-data.mjs` (unknown ids and unknown tunable references fail).
 
 ### Tunables (`data/tunables.json`)

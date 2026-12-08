@@ -39,7 +39,8 @@ export function validate(raw, tunables) {
   };
   for (const f of FILES) for (const row of raw[f] ?? []) walk(row, `${f}.${row.id}`, '');
   for (const c of raw.chunks ?? []) {
-    if (!Array.isArray(c.size) || c.size.length !== 2) errors.push(`chunk ${c.id}: size must be [w,h]`);
+    if (!Array.isArray(c.size) || c.size[0] !== tunables.chunk_size || c.size[1] !== tunables.chunk_size) errors.push(`chunk ${c.id}: size must be chunk_size square`);
+    for (const d of c.doors ?? []) if (d.x < 0 || d.y < 0 || d.x >= c.size[0] || d.y >= c.size[1]) errors.push(`chunk ${c.id}: door outside chunk`);
   }
   return errors;
 }
