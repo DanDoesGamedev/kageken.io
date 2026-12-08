@@ -11,6 +11,7 @@ import { regen } from './world.js';
 import { useAbility, cooldownLeft } from './abilities.js';
 import { useConsumable, updateConsumables } from './consumables.js';
 import { setupRound, checkWin, updateView } from './round.js';
+import { initBot, updateBot } from './bots.js';
 import { draw } from './render.js';
 import { showMenu, showResult, updateFeed } from './ui.js';
 
@@ -27,6 +28,7 @@ addEventListener('keydown', e => { if (e.key === 'Tab') { e.preventDefault(); cy
 
 function startRound(c) {
   cfg = c; world = setupRound(data, cfg);
+  world.entities.forEach(e => e.bot && initBot(world, e));
   const p = world.player;
   input.selected = null;
   input.setSlots(p.loadout
@@ -46,7 +48,7 @@ function update(dt) {
     const atk = input.consumeAttack(); if (atk) attack(world, p, atk.aim);
     const tap = input.consumeTap(); if (tap) useSlot(tap.slot, tap);
   } else { cycle = cycle || !!input.consumeAttack(); input.consumeTap(); }
-  for (const e of world.entities) if (e.alive && e.ai) updateCivilian(world, e, dt);
+  for (const e of world.entities) if (e.alive) { if (e.bot) updateBot(world, e, dt); else if (e.ai) updateCivilian(world, e, dt); }
   updateConsumables(world, dt); updateTarget(world, dt); regen(world, dt); updateNoise(world); updateDoors(world);
   updateView(world, cycle); cycle = false;
   checkWin(world);
