@@ -22,3 +22,8 @@ Newest at the bottom. Never edit an old entry; add a new one that supersedes it.
 | 2026-12-08 | Civilians make ninja-type noise and can be noise-marked; a noise mark fades 1 s after the sound stops | Noise alone can't separate ninja from civilians | |
 | 2026-12-08 | Procgen: seeded JSON chunks placed along a generated road | Data-driven and tunable | |
 | 2026-12-08 | Voice: proximity with falloff, and talking makes noise. Speak/hear range 12; samurai 24 | Ninja must stay quiet; samurai coordinate further | |
+| 2026-12-08 | Speaking never noise-marks a ninja to samurai (samurai still hear the voice) | Innate ninja trait; otherwise the samurai's 24-unit hearing would expose ninja too easily | Partly 2026-12-08 voice entry |
+| 2026-12-08 | Lobby: host shares a room code or link; no matchmaking server | No hosting to run | |
+| 2026-12-08 | Village: ~30 civilians looping routine waypoints between chunk points | Enough cover without overloading mobile | |
+| 2026-12-08 | Route: seed picks A and B; road links them; route visible to all | | |
+| 2026-12-08 | Interiors: outsiders see the roof and can't see in unless a door is open; insiders see the room plus outside through doors and windows | | |
