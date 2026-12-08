@@ -10,7 +10,7 @@ export function createInput(canvas, T, toWorld) {
     inp.slots = slots; bar.innerHTML = '';
     slots.forEach((s, i) => {
       const b = document.createElement('button');
-      b.dataset.id = s.id; b.innerHTML = `<span class="ico">${s.icon ?? s.label[0]}</span><span class="lbl">${s.label}</span><span class="key">${i + 1}</span><span class="cd"></span>`;
+      b.dataset.id = s.id; b.innerHTML = `<span class="ico">${s.icon ?? s.label[0]}</span><span class="lbl">${s.label}</span><span class="key">${i + 1}</span><span class="cd"></span><span class="fill"></span>`;
       b.addEventListener('pointerdown', e => { e.preventDefault(); inp.pick(s.id); });
       bar.appendChild(b);
     });
@@ -23,7 +23,7 @@ export function createInput(canvas, T, toWorld) {
     refresh();
   };
   inp.onSlot = cb => { inp._slotCb = cb; };
-  inp.slotState = (id, text, ready) => { const b = bar.querySelector(`[data-id="${id}"]`); if (b) { b.querySelector('.cd').textContent = text ?? ''; b.classList.toggle('off', !ready); } };
+  inp.slotState = (id, text, ready, frac = 0) => { const b = bar.querySelector(`[data-id="${id}"]`); if (b) { b.querySelector('.cd').textContent = text ?? ''; b.classList.toggle('off', !ready); b.style.setProperty('--f', frac); } };
   function refresh() { for (const b of bar.children) b.classList.toggle('sel', b.dataset.id === inp.selected); }
 
   inp.consumeAttack = () => { const a = inp._attack; inp._attack = null; return a; };

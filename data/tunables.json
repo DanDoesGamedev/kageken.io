@@ -129,5 +129,7 @@
     0.8
   ],
   "bot_alarm_s": 6,
-  "bot_alarm_radius": 6
+  "bot_alarm_radius": 6,
+  "sfx_default": 0.8,
+  "music_default": 0.6
 }

@@ -13,11 +13,15 @@ import { useConsumable, updateConsumables } from './consumables.js';
 import { setupRound, checkWin, updateView } from './round.js';
 import { initBot, updateBot } from './bots.js';
 import { draw } from './render.js';
-import { showMenu, showResult, updateFeed } from './ui.js';
+import { showMenu, showResult, updateFeed, showSettings, updateHud } from './ui.js';
+import { loadSettings, saveSettings } from './settings.js';
 
 const canvas = document.getElementById('game'), ctx = canvas.getContext('2d');
 const data = await loadData(), T = data.tunables;
 let world, cfg, cycle = false;
+const settings = loadSettings(T);
+document.getElementById('gear').onclick = () => showSettings(settings, ch => { Object.assign(settings, ch); saveSettings(settings); });
+addEventListener('keydown', e => { if (e.key === 'Escape') document.getElementById('overlay').hidden = document.getElementById('overlay').querySelector('#s-close') ? true : document.getElementById('overlay').hidden; });
 
 const cam = { x: 0, y: 0, s: 1 };
 const toWorld = (px, py) => ({ x: cam.x + (px * devicePixelRatio - canvas.width / 2) / cam.s, y: cam.y + (py * devicePixelRatio - canvas.height / 2) / cam.s });
@@ -63,10 +67,10 @@ function frame(now = last) {
     const p = world.player, v = world.view;
     for (const s of input.slots) {
       if (p.loadout) { const n = p.loadout.find(l => l.id === s.id).charges; input.slotState(s.id, '×' + n, n > 0 && p.alive); }
-      else { const cd = cooldownLeft(world, p, s.id); input.slotState(s.id, cd > 0 ? Math.ceil(cd) : '', cd <= 0 && p.alive); }
+      else { const cd = cooldownLeft(world, p, s.id); input.slotState(s.id, cd > 0 ? Math.ceil(cd) : '', cd <= 0 && p.alive, cd / (data.abilities[s.id].cooldown_s || 1)); }
     }
     cam.x = v.x; cam.y = v.y;
-    draw(ctx, canvas, world, cam, input); updateFeed(world);
+    draw(ctx, canvas, world, cam, input); updateFeed(world); updateHud(world);
   }
   requestAnimationFrame(frame);
 }
