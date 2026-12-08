@@ -1,5 +1,6 @@
 import { canSee, insideBuilding } from './vision.js';
 import { noiseMarked } from './noise.js';
+import { inCloud } from './consumables.js';
 // Drawing. Reads world state; never changes it.
 export function draw(ctx, canvas, world, cam, input) {
   const T = world.T, v = world.village, p = world.player, d = devicePixelRatio;
@@ -10,14 +11,16 @@ export function draw(ctx, canvas, world, cam, input) {
   drawMap(ctx, world);
   const inside = insideBuilding(v, p.x, p.y);
   // Units: only what the viewer's cone and line of sight reveal (the target is always known to everyone).
-  const shown = world.entities.filter(e => e.alive && (e.role === 'target' || canSee(world, p, e) || (p.role === 'samurai' && e.markedUntil > world.time)));
-  for (const e of shown) if (!e.onRoof) drawEntity(ctx, world, e);
+  const shown = world.entities.filter(e => e.alive && ((e.role === 'target' && !inCloud(world, e)) || canSee(world, p, e) || (p.role === 'samurai' && e.markedUntil > world.time)));
+  for (const e of shown) if (!e.onRoof) drawEntity(ctx, world, e, inCloud(world, e));
+  for (const k of world.projectiles) { ctx.strokeStyle = T.ink; ctx.lineWidth = 0.2; ctx.beginPath(); ctx.moveTo(k.x, k.y); ctx.lineTo(k.x - k.dx, k.y - k.dy); ctx.stroke(); }
   for (const b of v.buildings) { // roofs hide interiors unless the viewer is inside or a door is open
     if (b === inside || b.doors.some(dr => dr.open)) continue;
     ctx.fillStyle = '#7d6f5a'; ctx.fillRect(...b.walls);
     ctx.strokeStyle = T.ink; ctx.lineWidth = 0.25; ctx.strokeRect(b.walls[0], b.walls[1], b.walls[2], b.walls[3]);
   }
-  for (const e of shown) if (e.onRoof) drawEntity(ctx, world, e);
+  for (const e of shown) if (e.onRoof) drawEntity(ctx, world, e, inCloud(world, e));
+  for (const c of world.clouds) { ctx.fillStyle = 'rgba(120,120,120,0.55)'; ctx.beginPath(); ctx.arc(c.x, c.y, c.r, 0, 7); ctx.fill(); }
   drawFog(ctx, world, p);
   const marks = world.entities.filter(e => e.alive && e !== p).map(e => [e, markKind(world, p, e)]).filter(m => m[1]);
   for (const [e, k] of marks) drawRing(ctx, world, e, k);
@@ -64,6 +67,10 @@ export function drawEntity(ctx, world, e, outline = false) {
     const a = Math.atan2(e.dir.y, e.dir.x), h = e.unit.sword_arc_deg * Math.PI / 360;
     ctx.fillStyle = 'rgba(179,38,43,0.35)'; ctx.beginPath(); ctx.moveTo(e.x, e.y); ctx.arc(e.x, e.y, e.unit.sword_range, a - h, a + h); ctx.fill();
   }
+  if (e.channel) { // disguise progress, visible to everyone
+    const f = (world.time - e.channel.start) / (e.channel.until - e.channel.start);
+    ctx.fillStyle = T.ink; ctx.fillRect(e.x - 1, e.y - 1.7, 2, 0.3); ctx.fillStyle = T.accent; ctx.fillRect(e.x - 1, e.y - 1.7, 2 * Math.min(1, f), 0.3);
+  }
   if (e.hp < e.maxHp && e.role !== 'civilian') { // hp bar
     ctx.fillStyle = T.ink; ctx.fillRect(e.x - 0.8, e.y - 1.1, 1.6, 0.25);
     ctx.fillStyle = T.accent; ctx.fillRect(e.x - 0.8, e.y - 1.1, 1.6 * Math.max(0, e.hp / e.maxHp), 0.25);
@@ -82,6 +89,7 @@ function drawFog(ctx, world, p) {
 
 // What marks (if any) does `viewer` see on `e`? ping: visible to all; mark: yell, visible to samurai; noise: heard.
 export function markKind(world, viewer, e) {
+  if (inCloud(world, e)) return null; // smoke hides indicators
   if (e.pingUntil > world.time) return 'ping';
   if (e.markedUntil > world.time && viewer.role === 'samurai') return 'mark';
   if (noiseMarked(world, viewer, e)) return 'noise';

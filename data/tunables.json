@@ -89,5 +89,8 @@
   "attack_flash_s": 0.2,
   "tap_pick_radius": 2.5,
   "yell_range": 20,
-  "direct_range": 30
+  "direct_range": 30,
+  "grapple_range": 10,
+  "throw_range": 12,
+  "kunai_hit_radius": 0.7
 }
