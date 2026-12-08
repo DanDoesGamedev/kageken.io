@@ -47,5 +47,8 @@
   "road_width": 4,
   "road_step_chance": 0.2,
   "road_step_max": 2,
-  "filler_well_chance": 0.15
+  "filler_well_chance": 0.15,
+  "view_tiles": 32,
+  "ladder_reach": 1.5,
+  "door_width": 2
 }
