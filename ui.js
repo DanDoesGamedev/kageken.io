@@ -23,6 +23,29 @@ export function showResult(world, cfg, onAgain, onMenu) {
   $('r-menu').onclick = onMenu;
 }
 
+export const HOTKEYS = [['W A S D / arrows', 'Move (walk)'], ['Shift', 'Run'], ['F or click', 'Attack'], ['1 – 5', 'Select ability or item, then click the target'],
+  ['E', 'Climb a ladder'], ['Space', 'Drop from a roof'], ['Tab', 'Spectate: next player'], ['Esc', 'Cancel selection'],
+  ['Touch: drag', 'Move (short walks, long runs)'], ['Touch: double-tap', 'Attack'], ['Touch: icon, then tap', 'Use ability or item on a target']];
+
+export function showSettings(settings, onChange) {
+  const o = $('overlay'); o.hidden = false;
+  o.innerHTML = `<div class="card"><h1>Settings</h1>
+    <label>SFX volume <input id="s-sfx" type="range" min="0" max="1" step="0.05" value="${settings.sfx}"></label>
+    <label>Music volume <input id="s-music" type="range" min="0" max="1" step="0.05" value="${settings.music}"></label>
+    <table class="keys">${HOTKEYS.map(([k, d]) => `<tr><td><b>${k}</b></td><td>${d}</td></tr>`).join('')}</table>
+    <button id="s-close">Close</button></div>`;
+  $('s-sfx').oninput = e => onChange({ sfx: +e.target.value });
+  $('s-music').oninput = e => onChange({ music: +e.target.value });
+  $('s-close').onclick = () => { o.hidden = true; };
+}
+
+export function updateHud(world) {
+  const v = world.view, el = $('hp');
+  const frac = Math.max(0, v.hp / v.maxHp);
+  el.firstElementChild.style.width = (frac * 100) + '%';
+  el.lastElementChild.textContent = `${v.name === 'You' ? '' : v.name + ' · '}HP ${Math.ceil(v.hp)}/${v.maxHp}` + (v.role === 'samurai' ? ` · strikes ${v.strikes}/${world.T.samurai_strike_limit}` : '');
+}
+
 export function updateFeed(world) {
   const T = world.T, el = $('feed'), rows = world.feed.filter(f => world.time - f.t < T.feed_show_s).slice(-T.feed_max);
   const html = rows.map(f => `<div>${f.text}</div>`).join('');
