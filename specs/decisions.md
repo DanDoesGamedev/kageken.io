@@ -17,3 +17,8 @@ Newest at the bottom. Never edit an old entry; add a new one that supersedes it.
 | 2026-12-07 | Ninja killing a civilian (sword or kunai): 10 s ping plus nearby civilians flee | Stops ninja killing everything to find targets | |
 | 2026-12-08 | Samurai killing a samurai counts as a civilian strike (seppuku on the 2nd) | Friendly fire has a cost | |
 | 2026-12-07 | MVP biome: Village | Exercises every core system | |
+| 2026-12-08 | Fog: outside your cone you see the map only, no units | Terrain stays readable; people are revealed by sight or noise | |
+| 2026-12-08 | Noise radii (units = body widths): ninja/civilian run 8, samurai walk 8, samurai run 20, river 20, underbrush 12, combat 24. Combat also pings everyone | Original values doubled; all are tunables | |
+| 2026-12-08 | Civilians make ninja-type noise and can be noise-marked; a noise mark fades 1 s after the sound stops | Noise alone can't separate ninja from civilians | |
+| 2026-12-08 | Procgen: seeded JSON chunks placed along a generated road | Data-driven and tunable | |
+| 2026-12-08 | Voice: proximity with falloff, and talking makes noise. Speak/hear range 12; samurai 24 | Ninja must stay quiet; samurai coordinate further | |
