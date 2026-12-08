@@ -10,6 +10,7 @@ import { draw } from './render.js';
 import { updateDoors } from './vision.js';
 import { updateNoise } from './noise.js';
 import { attack } from './combat.js';
+import { useAbility, cooldownLeft } from './abilities.js';
 
 const canvas = document.getElementById('game');
 const ctx = canvas.getContext('2d');
@@ -28,6 +29,8 @@ const toWorld = (px, py) => ({ x: cam.x + (px * devicePixelRatio - canvas.width 
 const input = createInput(canvas, data.tunables, toWorld);
 input.setSlots((data.units[role].abilities ?? []).map(id => ({ id, label: data.abilities[id].name, needsTarget: id !== 'clear_area' })));
 
+input.onSlot(s => useAbility(world, world.player, s.id));
+
 function resize() { canvas.width = innerWidth * devicePixelRatio; canvas.height = innerHeight * devicePixelRatio; }
 addEventListener('resize', resize); resize();
 window.__kk = { world, player: world.player, village }; // debug/test hook
@@ -38,7 +41,8 @@ function frame(now = last) {
   const p = world.player, i = input.poll();
   if (p.alive) step(p, { x: i.x, y: i.y, run: i.run, climb: input.consumeClimb(), drop: input.consumeDrop() }, dt, village, data.tunables);
   const atk = input.consumeAttack(); if (atk && p.alive) attack(world, p, atk.aim);
-  input.consumeTap(); // ability targets: #11
+  const tap = input.consumeTap(); if (tap && p.alive) useAbility(world, p, tap.slot, tap);
+  for (const s of input.slots) { const cd = cooldownLeft(world, p, s.id); input.slotState(s.id, cd > 0 ? Math.ceil(cd) : '', cd <= 0); }
   for (const e of world.entities) if (e.alive && e.ai) updateCivilian(world, e, dt);
   updateTarget(world, dt); regen(world, dt);
   updateNoise(world);
