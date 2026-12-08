@@ -27,3 +27,7 @@ Newest at the bottom. Never edit an old entry; add a new one that supersedes it.
 | 2026-12-08 | Village: ~30 civilians looping routine waypoints between chunk points | Enough cover without overloading mobile | |
 | 2026-12-08 | Route: seed picks A and B; road links them; route visible to all | | |
 | 2026-12-08 | Interiors: outsiders see the roof and can't see in unless a door is open; insiders see the room plus outside through doors and windows | | |
+| 2026-12-08 | Loadout: 3 random types from 5, 3 charges each (both tunable) | Clarifies the brief's "3x of 3 types" | |
+| 2026-12-08 | Samurai speech noise-marks them to ninja | Costs them for their bigger voice range | |
+| 2026-12-08 | Ninja can drop from roofs and branches anywhere; landing makes noise (8) | | |
+| 2026-12-08 | MVP covers everything specced: bots, P2P online, mobile controls, proximity voice, Village | Dan's call | |

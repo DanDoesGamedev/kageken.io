@@ -65,7 +65,17 @@ Aim for 5:3. Each team needs at least 2. Never reach 2× ninja to samurai; if a 
 | Ninja | Silent | Soft footsteps. No speed lost when turning |
 | Samurai | Soft footsteps | Loud footsteps. Sprints after a moment of straight-line movement; turning stops the sprint |
 
-- Anyone who makes noise shows as an off-screen indicator or highlight to players within hearing range.
+- Anyone who makes noise shows as an off-screen indicator or highlight to players within hearing range. The mark fades 1 s after the noise stops.
+- **Civilians** make the same noise as ninja and can be noise-marked too.
+- **Fog:** outside your cone you see the map, but not units.
+
+| Noise source | Radius (body widths) |
+|---|---|
+| Ninja / civilian run, roof or branch landing | 8 |
+| Samurai walk | 8 |
+| Underbrush | 12 |
+| Samurai run, river | 20 |
+| Combat (also pings everyone) | 24 |
 
 ## Abilities
 
@@ -79,7 +89,7 @@ Aim for 5:3. Each team needs at least 2. Never reach 2× ninja to samurai; if a 
 
 **Seppuku:** killing a civilian or another samurai counts as 1 strike; the 2nd strike triggers seppuku.
 
-### Ninja consumables (3 random from 5)
+### Ninja consumables (3 random types from 5, 3 charges each; both tunable)
 
 | Item | Effect |
 |---|---|
@@ -93,9 +103,13 @@ Aim for 5:3. Each team needs at least 2. Never reach 2× ninja to samurai; if a 
 
 ## Levels (procedural)
 
+Seeded JSON chunks are placed along a generated road. The seed picks A and B, and everyone sees the route.
+
+**Interiors:** from outside you see the roof, and can't see in unless a door is open. From inside you see the room, plus outside through doors and windows.
+
 | Biome | Features | Status |
 |---|---|---|
-| **Village** | Rooftops (ninja grapple), ladders at fixed points (both teams), interiors with doors that hide the outside behind fog | **MVP** |
+| **Village** (~30 civilians on routine loops) | Rooftops (ninja grapple), ladders at fixed points (both teams), interiors with doors that hide the outside behind fog | **MVP** |
 | City | Crowded, few roof routes, narrow alleys, so ambushes come fast for both sides | Later |
 | Wilderness | Road route. Trees block sight; rivers are loud to cross; bridges, ditches and banks give hiding spots; underbrush is noisy; bushes hide ninja; scattered houses | Later |
 
@@ -106,9 +120,12 @@ Aim for 5:3. Each team needs at least 2. Never reach 2× ninja to samurai; if a 
 | Move | Keyboard (walk by default, hold to run) | Drag (a slow drag walks) |
 | Attack | Hotkey or mouse | Double-tap |
 | Abilities | Hotkeys | Tap the icon in the bottom bar, then tap the target |
+| Leave roof or branch | Drop anywhere (makes landing noise) | Same |
 | Chat | Text chat | Proximity voice |
 
-- **Voice** is proximity-based, not team-based, on both platforms.
+- **Voice** is proximity-based, not team-based, on both platforms. Range 12; samurai speak and hear at 24.
+- Samurai speech noise-marks them to ninja. **Ninja speech never marks them to samurai.**
+- **Lobby:** the host shares a room code or link (P2P).
 
 ## Menus
 
