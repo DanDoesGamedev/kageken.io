@@ -14,7 +14,7 @@ Inspired by *Hidden in Plain Sight* and *Splinter Cell: Pandora Tomorrow* (Spies
 
 - **Ninja** look like civilians. They see further (180° cone, far) and move silently when walking. Each ninja gets 3 random consumables.
 - **Samurai** are strong but have narrow sight (135° cone, medium) and sprint only in straight lines. A samurai who kills 2 innocents commits **seppuku**.
-- **Target** walks a set route at slow-to-medium pace. Both teams always know where it is.
+- **Target** walks a set route at 0.6× ninja walking speed. Both teams always know where it is.
 - **Vision and fog of war** are the core of the asymmetry.
 
 ## Win conditions
@@ -125,7 +125,8 @@ Seeded JSON chunks are placed along a generated road. The seed picks A and B, an
 
 - **Voice** is proximity-based, not team-based, on both platforms. Range 12; samurai speak and hear at 24.
 - Samurai speech noise-marks them to ninja. **Ninja speech never marks them to samurai.**
-- **Lobby:** the host shares a room code or link (P2P).
+- **Text chat:** proximity-based, same ranges as voice. Sending a message counts as speech-noise for 2 s; typing itself is silent.
+- **Lobby:** the host shares a room code or link (P2P). A Cloudflare Worker handles signalling.
 
 ## Menus
 
@@ -133,7 +134,7 @@ Seeded JSON chunks are placed along a generated road. The seed picks A and B, an
 - **Bible:** samurai stats and abilities, ninja stats and consumables
 - **Settings:** SFX volume, music volume, controls
 
-Art style: simple vector.
+Art style: simple vector, ink-wash and muted: paper beige, charcoal lines, one red accent for marks and blood.
 
 ---
 

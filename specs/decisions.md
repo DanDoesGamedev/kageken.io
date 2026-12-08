@@ -31,3 +31,8 @@ Newest at the bottom. Never edit an old entry; add a new one that supersedes it.
 | 2026-12-08 | Samurai speech noise-marks them to ninja | Costs them for their bigger voice range | |
 | 2026-12-08 | Ninja can drop from roofs and branches anywhere; landing makes noise (8) | | |
 | 2026-12-08 | MVP covers everything specced: bots, P2P online, mobile controls, proximity voice, Village | Dan's call | |
+| 2026-12-08 | Stage plan: 1 offline core (approved, #1), 2 online and voice (#16), 3 content and polish (#25) | Controls token cost per session | Single all-features MVP |
+| 2026-12-08 | Signalling: a Cloudflare Worker on the free tier | Own the uptime; no third-party broker limits | |
+| 2026-12-08 | Text chat is proximity-based like voice; a sent message counts as speech-noise for 2 s; typing is silent | Keeps parity with voice | |
+| 2026-12-08 | Target speed 0.6× ninja walk; route length tuned for a 3–5 min walk | | |
+| 2026-12-08 | Look: ink-wash muted (paper beige, charcoal, one red accent) | | |
