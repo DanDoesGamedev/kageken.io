@@ -73,5 +73,8 @@
   "civ_stuck_s": 1.2,
   "civ_arrive": 1.2,
   "civ_roam_cells": 1,
-  "lure_pause_s": 0.5
+  "lure_pause_s": 0.5,
+  "door_open_radius": 2.5,
+  "fog_alpha": 0.2,
+  "los_step": 0.5
 }

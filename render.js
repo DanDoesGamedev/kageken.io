@@ -1,3 +1,4 @@
+import { canSee, insideBuilding } from './vision.js';
 // Drawing. Reads world state; never changes it.
 export function draw(ctx, canvas, world, cam, input) {
   const T = world.T, v = world.village, p = world.player, d = devicePixelRatio;
@@ -6,7 +7,17 @@ export function draw(ctx, canvas, world, cam, input) {
   ctx.save();
   ctx.translate(canvas.width / 2 - cam.x * s, canvas.height / 2 - cam.y * s); ctx.scale(s, s);
   drawMap(ctx, world);
-  for (const e of world.entities) if (e.alive) drawEntity(ctx, world, e);
+  const inside = insideBuilding(v, p.x, p.y);
+  // Units: only what the viewer's cone and line of sight reveal (the target is always known to everyone).
+  const shown = world.entities.filter(e => e.alive && (e.role === 'target' || canSee(world, p, e)));
+  for (const e of shown) if (!e.onRoof) drawEntity(ctx, world, e);
+  for (const b of v.buildings) { // roofs hide interiors unless the viewer is inside or a door is open
+    if (b === inside || b.doors.some(dr => dr.open)) continue;
+    ctx.fillStyle = '#7d6f5a'; ctx.fillRect(...b.walls);
+    ctx.strokeStyle = T.ink; ctx.lineWidth = 0.25; ctx.strokeRect(b.walls[0], b.walls[1], b.walls[2], b.walls[3]);
+  }
+  for (const e of shown) if (e.onRoof) drawEntity(ctx, world, e);
+  drawFog(ctx, world, p);
   ctx.restore();
   if (input.joy) {
     const j = input.joy; ctx.strokeStyle = T.ink; ctx.lineWidth = 2 * d; ctx.globalAlpha = 0.5;
@@ -46,4 +57,13 @@ export function drawEntity(ctx, world, e, outline = false) {
   ctx.strokeStyle = T.ink; ctx.lineWidth = 0.15;
   ctx.beginPath(); ctx.arc(e.x, e.y, 0.5, 0, 7); outline ? ctx.stroke() : (ctx.fill(), ctx.stroke());
   if (e === world.player) { ctx.strokeStyle = T.accent; ctx.beginPath(); ctx.moveTo(e.x, e.y); ctx.lineTo(e.x + e.dir.x, e.y + e.dir.y); ctx.stroke(); }
+}
+
+// Dim everything outside the viewer's cone (map stays readable).
+function drawFog(ctx, world, p) {
+  const u = p.unit, v = world.village, a = Math.atan2(p.dir.y, p.dir.x), half = (u.view_deg / 2) * Math.PI / 180;
+  ctx.fillStyle = `rgba(43,43,43,${world.T.fog_alpha})`;
+  ctx.beginPath(); ctx.rect(0, 0, v.width, v.height);
+  ctx.moveTo(p.x, p.y); ctx.arc(p.x, p.y, u.view_range, a - half, a + half); ctx.closePath();
+  ctx.fill('evenodd');
 }
