@@ -1,8 +1,28 @@
 {
   "title": "Kageken",
-  "tag": "Asymmetric party · browser",
+  "tag": "Asymmetric party \u00b7 browser",
   "detail": "Ninja hide among villagers to strike the target; samurai escort it and must tell assassin from innocent.",
-  "status": "wip",
+  "status": "live",
   "version": "0.1",
-  "order": 100
+  "order": 100,
+  "shots": {
+    "steps": [
+      {
+        "wait": 1500
+      }
+    ],
+    "count": 3,
+    "every": 2000,
+    "between": [
+      {
+        "down": "ArrowRight"
+      },
+      {
+        "wait": 1500
+      },
+      {
+        "up": "ArrowRight"
+      }
+    ]
+  }
 }
