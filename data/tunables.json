@@ -92,5 +92,31 @@
   "direct_range": 30,
   "grapple_range": 10,
   "throw_range": 12,
-  "kunai_hit_radius": 0.7
+  "kunai_hit_radius": 0.7,
+  "team_split": {
+    "4": [
+      2,
+      2
+    ],
+    "5": [
+      3,
+      2
+    ],
+    "6": [
+      3,
+      3
+    ],
+    "7": [
+      4,
+      3
+    ],
+    "8": [
+      5,
+      3
+    ]
+  },
+  "min_players": 4,
+  "feed_show_s": 6,
+  "feed_max": 4,
+  "spawn_spacing": 1.6
 }

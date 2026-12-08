@@ -3,7 +3,7 @@ import { noiseMarked } from './noise.js';
 import { inCloud } from './consumables.js';
 // Drawing. Reads world state; never changes it.
 export function draw(ctx, canvas, world, cam, input) {
-  const T = world.T, v = world.village, p = world.player, d = devicePixelRatio;
+  const T = world.T, v = world.village, p = world.view, d = devicePixelRatio;
   ctx.fillStyle = T.background; ctx.fillRect(0, 0, canvas.width, canvas.height);
   const s = cam.s = Math.min(canvas.width, canvas.height) / T.view_tiles;
   ctx.save();
@@ -33,7 +33,7 @@ export function draw(ctx, canvas, world, cam, input) {
   }
   ctx.fillStyle = T.ink; ctx.font = `${12 * d}px system-ui`; ctx.textAlign = 'right';
   const st = p.sprinting ? 'sprint' : p.speed ? (p.speed > p.unit.walk_speed ? 'run' : 'walk') : 'idle';
-  ctx.fillText(`${p.role} · ${st} · seed ${v.seed}`, canvas.width - 12 * d, canvas.height - 12 * d);
+  ctx.fillText(`${world.player.alive ? '' : 'spectating · '}${p.role} · ${st} · seed ${v.seed}`, canvas.width - 12 * d, canvas.height - 12 * d);
 }
 
 function drawMap(ctx, world) {
@@ -75,7 +75,7 @@ export function drawEntity(ctx, world, e, outline = false) {
     ctx.fillStyle = T.ink; ctx.fillRect(e.x - 0.8, e.y - 1.1, 1.6, 0.25);
     ctx.fillStyle = T.accent; ctx.fillRect(e.x - 0.8, e.y - 1.1, 1.6 * Math.max(0, e.hp / e.maxHp), 0.25);
   }
-  if (e === world.player) { ctx.strokeStyle = T.accent; ctx.beginPath(); ctx.moveTo(e.x, e.y); ctx.lineTo(e.x + e.dir.x, e.y + e.dir.y); ctx.stroke(); }
+  if (e === world.view) { ctx.strokeStyle = T.accent; ctx.beginPath(); ctx.moveTo(e.x, e.y); ctx.lineTo(e.x + e.dir.x, e.y + e.dir.y); ctx.stroke(); }
 }
 
 // Dim everything outside the viewer's cone (map stays readable).
