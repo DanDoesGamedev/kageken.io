@@ -1,6 +1,6 @@
 // Entry point. Convention: content lives in data/*.json, logic lives in modules beside this file.
 import { loadData } from './data.js';
-import { step } from './player.js';
+import { step, availableInteract } from './player.js';
 import { createInput } from './input.js';
 import { updateCivilian } from './civilians.js';
 import { updateTarget } from './target.js';
@@ -48,8 +48,8 @@ function update(dt) {
   const p = world.player, i = input.poll();
   world.time += dt;
   if (p.alive) {
-    const climb = input.consumeClimb(), drop = input.consumeDrop(); // always consumed, so a press during a channel doesn't fire later
-    step(p, p.channel ? { x: 0, y: 0 } : { x: i.x, y: i.y, run: i.run, climb, drop }, dt, world.village, T);
+    const interact = input.consumeInteract(); // always consumed, so a press during a channel doesn't fire later
+    step(p, p.channel ? { x: 0, y: 0 } : { x: i.x, y: i.y, run: i.run, interact }, dt, world.village, T);
     const atk = input.consumeAttack(); if (atk) attack(world, p, atk.aim);
     const tap = input.consumeTap(); if (tap) useSlot(tap.slot, tap);
   } else { cycle = cycle || !!input.consumeAttack(); input.consumeTap(); }
@@ -70,6 +70,7 @@ function frame(now = last) {
       if (p.loadout) { const n = p.loadout.find(l => l.id === s.id).charges; input.slotState(s.id, '×' + n, n > 0 && p.alive); }
       else { const cd = cooldownLeft(world, p, s.id); input.slotState(s.id, cd > 0 ? Math.ceil(cd) : '', cd <= 0 && p.alive, cd / (data.abilities[s.id].cooldown_s || 1)); }
     }
+    input.setInteract(p.alive && !p.channel && !world.winner ? availableInteract(p, world.village, T) : null);
     cam.x = v.x; cam.y = v.y;
     draw(ctx, canvas, world, cam, input); updateFeed(world); updateHud(world);
   }

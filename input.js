@@ -1,9 +1,9 @@
 // Input: keyboard + mouse (desktop) and touch (mobile). No game logic; game.js reads the state.
 // Touch: drag on the left 60% to move (short drag walks, long drag runs); double-tap the right side to attack;
-// tap a bottom-bar icon, then tap the target. Desktop: WASD/arrows, Shift run, F or click attack, 1-5 slots, E climb, Space drop.
+// tap a bottom-bar icon, then tap the target. Desktop: WASD/arrows, Shift run, F or click attack, 1-5 slots, E interact (climb or drop; touch button).
 export function createInput(canvas, T, toWorld) {
   const keys = new Set();
-  const inp = { x: 0, y: 0, run: false, joy: null, selected: null, slots: [], _attack: null, _tap: null, _climb: false, _drop: false, _slotCb: null, _lastTap: null };
+  const inp = { x: 0, y: 0, run: false, joy: null, selected: null, slots: [], _attack: null, _tap: null, _interact: false, _slotCb: null, _lastTap: null };
   const bar = document.getElementById('bar');
 
   inp.setSlots = slots => {
@@ -28,8 +28,11 @@ export function createInput(canvas, T, toWorld) {
 
   inp.consumeAttack = () => { const a = inp._attack; inp._attack = null; return a; };
   inp.consumeTap = () => { const a = inp._tap; inp._tap = null; return a; };
-  inp.consumeClimb = () => { const a = inp._climb; inp._climb = false; return a; };
-  inp.consumeDrop = () => { const a = inp._drop; inp._drop = false; return a; };
+  inp.consumeInteract = () => { const a = inp._interact; inp._interact = false; return a; };
+  // Touch interact button: shown only while an action is available (game.js passes the action id or null).
+  const ib = document.getElementById('interact');
+  inp.setInteract = act => { ib.hidden = !act; ib.textContent = act === 'drop' ? 'Drop' : act === 'climb' ? 'Climb' : ''; };
+  ib.addEventListener('pointerdown', e => { e.preventDefault(); inp._interact = true; });
 
   // ---- keyboard ----
   // Physical keys (e.code) so Shift+1 and non-QWERTY layouts work. Ignored while typing in a field or while a menu/settings overlay is open.
@@ -41,8 +44,8 @@ export function createInput(canvas, T, toWorld) {
     const k = keyOf(e);
     if (e.repeat) { if (k === ' ') e.preventDefault(); return; }
     keys.add(k);
-    if (k === 'e') inp._climb = true;
-    if (k === ' ') { inp._drop = true; e.preventDefault(); }
+    if (k === 'e') inp._interact = true;
+    if (k === ' ') e.preventDefault(); // stop page scroll / focused-button click
     if (k === 'f') inp._attack = { aim: null };
     if (/^[1-9]$/.test(k) && inp.slots[+k - 1]) inp.pick(inp.slots[+k - 1].id);
     if (k === 'escape') { inp.selected = null; refresh(); }
