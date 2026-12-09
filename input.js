@@ -32,16 +32,22 @@ export function createInput(canvas, T, toWorld) {
   inp.consumeDrop = () => { const a = inp._drop; inp._drop = false; return a; };
 
   // ---- keyboard ----
+  // Physical keys (e.code) so Shift+1 and non-QWERTY layouts work. Ignored while typing in a field or while a menu/settings overlay is open.
+  const CODES = { KeyW: 'w', KeyA: 'a', KeyS: 's', KeyD: 'd', KeyE: 'e', KeyF: 'f', ArrowUp: 'arrowup', ArrowDown: 'arrowdown', ArrowLeft: 'arrowleft', ArrowRight: 'arrowright', ShiftLeft: 'shift', ShiftRight: 'shift', Space: ' ', Escape: 'escape' };
+  const keyOf = e => CODES[e.code] ?? (/^(Digit|Numpad)[1-9]$/.test(e.code) ? e.code.slice(-1) : e.key.toLowerCase());
+  const blocked = e => /^(INPUT|SELECT|TEXTAREA)$/.test(e.target?.tagName) || !document.getElementById('overlay')?.hidden;
   addEventListener('keydown', e => {
-    if (e.repeat) return;
-    const k = e.key.toLowerCase(); keys.add(k);
+    if (blocked(e)) return;
+    const k = keyOf(e);
+    if (e.repeat) { if (k === ' ') e.preventDefault(); return; }
+    keys.add(k);
     if (k === 'e') inp._climb = true;
     if (k === ' ') { inp._drop = true; e.preventDefault(); }
     if (k === 'f') inp._attack = { aim: null };
     if (/^[1-9]$/.test(k) && inp.slots[+k - 1]) inp.pick(inp.slots[+k - 1].id);
     if (k === 'escape') { inp.selected = null; refresh(); }
   });
-  addEventListener('keyup', e => keys.delete(e.key.toLowerCase()));
+  addEventListener('keyup', e => keys.delete(keyOf(e)));
   addEventListener('blur', () => keys.clear());
 
   // ---- mouse ----

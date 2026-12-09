@@ -48,7 +48,8 @@ function update(dt) {
   const p = world.player, i = input.poll();
   world.time += dt;
   if (p.alive) {
-    step(p, p.channel ? { x: 0, y: 0 } : { x: i.x, y: i.y, run: i.run, climb: input.consumeClimb(), drop: input.consumeDrop() }, dt, world.village, T);
+    const climb = input.consumeClimb(), drop = input.consumeDrop(); // always consumed, so a press during a channel doesn't fire later
+    step(p, p.channel ? { x: 0, y: 0 } : { x: i.x, y: i.y, run: i.run, climb, drop }, dt, world.village, T);
     const atk = input.consumeAttack(); if (atk) attack(world, p, atk.aim);
     const tap = input.consumeTap(); if (tap) useSlot(tap.slot, tap);
   } else { cycle = cycle || !!input.consumeAttack(); input.consumeTap(); }
