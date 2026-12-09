@@ -1,6 +1,6 @@
 // Input: keyboard + mouse (desktop) and touch (mobile). No game logic; game.js reads the state.
 // Touch: drag on the left 60% to move (short drag walks, long drag runs); double-tap the right side to attack;
-// tap a bottom-bar icon, then tap the target. Desktop: WASD/arrows, Shift run, F or click attack, 1-5 slots, E interact (climb or drop; touch button).
+// tap a bottom-bar icon, then tap the target. Desktop: WASD/arrows, Shift run, Space, F or click attack, 1-5 slots, E interact (climb or drop; touch button).
 export function createInput(canvas, T, toWorld) {
   const keys = new Set();
   const inp = { x: 0, y: 0, run: false, joy: null, selected: null, slots: [], _attack: null, _tap: null, _interact: false, _slotCb: null, _lastTap: null };
@@ -45,7 +45,7 @@ export function createInput(canvas, T, toWorld) {
     if (e.repeat) { if (k === ' ') e.preventDefault(); return; }
     keys.add(k);
     if (k === 'e') inp._interact = true;
-    if (k === ' ') e.preventDefault(); // stop page scroll / focused-button click
+    if (k === ' ') { inp._attack = { aim: null }; e.preventDefault(); } // Space attacks; preventDefault stops page scroll / focused-button click
     if (k === 'f') inp._attack = { aim: null };
     if (/^[1-9]$/.test(k) && inp.slots[+k - 1]) inp.pick(inp.slots[+k - 1].id);
     if (k === 'escape') { inp.selected = null; refresh(); }
