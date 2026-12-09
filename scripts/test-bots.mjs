@@ -18,6 +18,8 @@ const res = [], t = (n, r) => res.push([n, r]);
   for (let i = 0; i < 40; i++) tick(w); t('samurai bot leaves an unmarked civilian alone', civ.alive && nj.hp === 4);
   nj.markedUntil = 1e9; for (let i = 0; i < 100; i++) tick(w); t('samurai bot kills a visible marked ninja', !nj.alive);
   t('samurai bot stays within the leash of the target', Math.hypot(sm.x - tg.x, sm.y - tg.y) < T.bot_escort_leash + 3); }
+{ const w = make('b'); w.village.buildings = []; const n = w.entities.find(e => e.bot && e.role === 'ninja'); n.x = 50; n.y = 50; n.swingUntil = w.time + 1; n.ai.wait = 0;
+  for (let i = 0; i < 10; i++) tick(w); t('bot does not move while swinging', n.x === 50 && n.y === 50); for (let i = 0; i < 40; i++) tick(w); t('bot moves again after the swing', n.x !== 50 || n.y !== 50); }
 const outcomes = {}; let longest = 0;
 for (const seed of ['s1', 's2', 's3', 's4', 's5', 's6']) { const r = runRound(seed, 8); outcomes[r.team] = (outcomes[r.team] ?? 0) + 1; longest = Math.max(longest, r.time); }
 console.log('6 bot-only rounds (8 players):', JSON.stringify(outcomes), 'longest', longest.toFixed(0) + ' s');

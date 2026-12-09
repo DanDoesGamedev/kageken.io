@@ -87,6 +87,7 @@
   "backstab_deg": 120,
   "block_deg": 60,
   "attack_flash_s": 0.2,
+  "attack_root_s": 0.35,
   "tap_pick_radius": 2.5,
   "yell_range": 20,
   "direct_range": 30,

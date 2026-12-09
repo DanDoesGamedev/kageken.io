@@ -19,6 +19,7 @@ const hostile = (world, e) => e.role !== 'samurai' && e.role !== 'target' && (e.
 
 export function updateBot(world, b, dt) {
   const T = world.T, t = world.target;
+  if (world.time < (b.swingUntil ?? 0)) { step(b, { x: 0, y: 0 }, dt, world.village, T); return; } // rooted while swinging (#54)
   if (b.role === 'ninja') {
     if (t.alive && canSee(world, b, t)) { // hunt
       const d = toward(b, t), dist = Math.hypot(d.x, d.y);
