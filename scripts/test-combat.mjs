@@ -28,5 +28,7 @@ const t = (n, r) => res.push([n, r]);
       const tgt = n.filter(x => x.alive).sort((p, q) => Math.abs(p.x) - Math.abs(q.x))[0]; if (s.alive && tgt) { s.dir = { x: Math.sign(tgt.x), y: 0 }; attack(w, s); } }
     return s.alive; };
   t('samurai beats 1 ninja', duel(false) === true); t('2 flanking ninja beat 1 samurai', duel(true) === false); }
+{ const w = mk(), sm = put(w, 'samurai', 0, 0), tg = put(w, 'target', 1, 0, -1); tg.hp = tg.maxHp = 8; attack(w, sm); t('samurai sweep skips the target', tg.hp === tg.maxHp);
+  const w2 = mk(), n = put(w2, 'ninja', 0, 0), tg2 = put(w2, 'target', 1, 0, -1); tg2.hp = tg2.maxHp = 8; attack(w2, n); t('ninja sweep still hurts the target', tg2.hp === tg2.maxHp - 2); }
 for (const [n, r] of res) console.log(r ? 'PASS' : 'FAIL', n);
 process.exit(res.every(x => x[1]) ? 0 : 1);
