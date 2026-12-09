@@ -1,21 +1,5 @@
 // Usage: node scripts/test-bots.mjs — bot behaviours and a full bot-only simulation.
-import { readFileSync } from 'node:fs';
-import { resolve } from '../data.js';
-import { setupRound, checkWin } from '../round.js';
-import { initBot, updateBot } from '../bots.js';
-import { updateCivilian } from '../civilians.js';
-import { updateTarget } from '../target.js';
-import { updateNoise } from '../noise.js';
-import { updateDoors } from '../vision.js';
-import { updateConsumables } from '../consumables.js';
-import { regen } from '../world.js';
-const read = n => JSON.parse(readFileSync(new URL(`../data/${n}.json`, import.meta.url)));
-const T = read('tunables'), by = rows => Object.fromEntries(rows.map(r => [r.id, resolve(r, T)]));
-const data = { tunables: T, units: by(read('units')), chunks: by(read('chunks')), consumables: by(read('consumables')), noise: by(read('noise')), abilities: by(read('abilities')) };
-const make = (seed, players = 6) => { const w = setupRound(data, { seed, role: 'ninja', players }); w.entities.forEach(e => e.bot && initBot(w, e)); return w; };
-const tick = (w, dt = 1 / 20) => { w.time += dt;
-  for (const e of w.entities) if (e.alive && (e.bot || e.ai)) (e.bot ? updateBot : updateCivilian)(w, e, dt);
-  updateConsumables(w, dt); updateTarget(w, dt); regen(w, dt); updateNoise(w); updateDoors(w); return checkWin(w); };
+import { T, data, make, tick, runRound } from './sim.mjs';
 const res = [], t = (n, r) => res.push([n, r]);
 { const w = make('b'); w.village.buildings = []; const n = w.entities.find(e => e.bot && e.role === 'ninja'); const tg = w.target;
   n.x = 50; n.y = 50; n.dir = { x: 1, y: 0 }; tg.x = 58; tg.y = 50; tg.order = { type: 'stop' };
@@ -35,8 +19,7 @@ const res = [], t = (n, r) => res.push([n, r]);
   nj.markedUntil = 1e9; for (let i = 0; i < 100; i++) tick(w); t('samurai bot kills a visible marked ninja', !nj.alive);
   t('samurai bot stays within the leash of the target', Math.hypot(sm.x - tg.x, sm.y - tg.y) < T.bot_escort_leash + 3); }
 const outcomes = {}; let longest = 0;
-for (const seed of ['s1', 's2', 's3', 's4', 's5', 's6']) { const w = make(seed, 8); w.player.bot = true; initBot(w, w.player); let win = null, i = 0;
-  while (!win && w.time < 600) { win = tick(w); i++; } outcomes[win ? win.team : 'none'] = (outcomes[win ? win.team : 'none'] ?? 0) + 1; longest = Math.max(longest, w.time); }
+for (const seed of ['s1', 's2', 's3', 's4', 's5', 's6']) { const r = runRound(seed, 8); outcomes[r.team] = (outcomes[r.team] ?? 0) + 1; longest = Math.max(longest, r.time); }
 console.log('6 bot-only rounds (8 players):', JSON.stringify(outcomes), 'longest', longest.toFixed(0) + ' s');
 t('bot-only rounds finish without crashing and produce winners', Object.keys(outcomes).some(k => k !== 'none'));
 for (const [n, r] of res) console.log(r ? 'PASS' : 'FAIL', n);
