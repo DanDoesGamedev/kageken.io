@@ -89,6 +89,12 @@ Aim for 5:3. Each team needs at least 2. Never reach 2× ninja to samurai; if a 
 
 **Seppuku:** killing a civilian or another samurai counts as 1 strike; the 3rd strike triggers seppuku (`samurai_strike_limit`). Seppuku is permanent: that samurai never respawns.
 
+### Ninja
+
+| Key | Ability | Cooldown | Effect |
+|---|---|---|---|
+| Q | **Dodge roll** | 5 s | First slot. A quick roll of 4 tiles along your facing: slow, fast, slow. No invulnerability and no attacking mid-roll. Samurai who see it know you're a ninja for 5 s |
+
 ### Ninja consumables (fixed loadout, the `loadout` row on the ninja in `data/units.json`): kunai ×3, disguise, smoke bomb, grapple, noisemaker ×1 each. More via the shop later (#95)
 
 | Item | Effect |

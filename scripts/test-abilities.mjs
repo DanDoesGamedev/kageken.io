@@ -4,7 +4,9 @@ import { resolve } from '../data.js';
 import { generateVillage } from '../village.js';
 import { makeWorld, spawn } from '../world.js';
 import { spawnTarget } from '../target.js';
-import { cooldownArcs } from '../render.js';
+import { cooldownArcs, rollSquish } from '../render.js';
+import { step } from '../player.js';
+import { attack, updateReveals, revealedTo } from '../combat.js';
 import { useAbility } from '../abilities.js';
 const read = n => JSON.parse(readFileSync(new URL(`../data/${n}.json`, import.meta.url)));
 const T = read('tunables'), by = rows => Object.fromEntries(rows.map(r => [r.id, resolve(r, T)]));
@@ -32,5 +34,18 @@ const res = [], t = (n, r) => res.push([n, r]);
   const w = mk(), s = spawn(w, 'samurai', 100, 50, { dir: { x: 1, y: 0 } }); t('no arcs when everything is ready', cooldownArcs(w, s).length === 0);
   useAbility(w, s, 'clear_area'); s.cd.attack = w.time + T.attack_cooldown_s / 2;
   const a = cooldownArcs(w, s); t('attack + soonest ability arcs', a.length === 2 && Math.abs(a[0].frac - 0.5) < 1e-9 && a[1].secs === 30); }
+{ // #171 dodge roll
+  const w = mk(), n = spawn(w, 'ninja', 100, 50, { dir: { x: 1, y: 0 } }), see = spawn(w, 'samurai', 92, 50, { dir: { x: 1, y: 0 } }), away = spawn(w, 'samurai', 92, 52, { dir: { x: -1, y: 0 } });
+  const D = data.abilities.dodge, sam = spawn(w, 'samurai', 130, 50, {});
+  t('dodge: ninja-only ability, first slot, key Q', data.units.ninja.abilities.includes('dodge') && D.slot === 'first' && D.key === 'Q' && useAbility(w, sam, 'dodge') === false);
+  t('dodge: starts a roll along facing, 5 s cooldown', useAbility(w, n, 'dodge') === 'ok' && !!n.roll && n.cd.dodge === w.time + 5);
+  t('dodge: no attacks while rolling', attack(w, n) === false);
+  updateReveals(w); t('dodge: samurai that sees it gets a 5 s reveal, one facing away does not', revealedTo(w, see, n) && see && (n.nearTo[see.id] === D.reveal_s) && !revealedTo(w, away, n));
+  const speeds = []; for (let i = 0; i < 60 && n.roll; i++) { step(n, { x: 0, y: 1 }, 1 / 60, w.village, T); speeds.push(n.speed); }
+  const mid = speeds[Math.floor(speeds.length / 2)];
+  t('dodge: travels dodge_distance along facing, input ignored', Math.abs(n.x - 100 - D.distance) < 0.05 && Math.abs(n.y - 50) < 1e-9 && !n.roll);
+  t('dodge: slow, fast, slow (eased)', mid > speeds[0] * 2 && mid > speeds.at(-1) * 2);
+  t('dodge: on cooldown until 5 s', useAbility(w, n, 'dodge') === false && (w.time = 5, useAbility(w, n, 'dodge') === 'ok'));
+  t('dodge squish: squashed at take-off, stretched mid-roll, area kept', rollSquish(T, 0.02).along < 1 && rollSquish(T, 0.5).along > 1 && Math.abs(rollSquish(T, 0.5).along * rollSquish(T, 0.5).across - 1) < 1e-9); }
 for (const [n, r] of res) console.log(r ? 'PASS' : 'FAIL', n);
 process.exit(res.every(x => x[1]) ? 0 : 1);

@@ -37,7 +37,7 @@ export function createInput(canvas, T, toWorld) {
 
   // ---- keyboard ----
   // Physical keys (e.code) so Shift+1 and non-QWERTY layouts work. Ignored while typing in a field or while a menu/settings overlay is open.
-  const CODES = { KeyW: 'w', KeyA: 'a', KeyS: 's', KeyD: 'd', KeyE: 'e', KeyF: 'f', ArrowUp: 'arrowup', ArrowDown: 'arrowdown', ArrowLeft: 'arrowleft', ArrowRight: 'arrowright', ShiftLeft: 'shift', ShiftRight: 'shift', Space: ' ', Escape: 'escape' };
+  const CODES = { KeyW: 'w', KeyA: 'a', KeyS: 's', KeyD: 'd', KeyE: 'e', KeyF: 'f', KeyQ: 'q', ArrowUp: 'arrowup', ArrowDown: 'arrowdown', ArrowLeft: 'arrowleft', ArrowRight: 'arrowright', ShiftLeft: 'shift', ShiftRight: 'shift', Space: ' ', Escape: 'escape' };
   const keyOf = e => CODES[e.code] ?? (/^(Digit|Numpad)[1-9]$/.test(e.code) ? e.code.slice(-1) : e.key.toLowerCase());
   const blocked = e => /^(INPUT|SELECT|TEXTAREA)$/.test(e.target?.tagName) || !document.getElementById('overlay')?.hidden;
   addEventListener('keydown', e => {
@@ -48,6 +48,7 @@ export function createInput(canvas, T, toWorld) {
     if (k === 'e') inp._interact = true;
     if (k === ' ') { inp._attack = { aim: null }; e.preventDefault(); } // Space attacks; preventDefault stops page scroll / focused-button click
     if (k === 'f') inp._attack = { aim: null };
+    const keyed = inp.slots.find(s => s.key && s.id !== 'attack' && s.key.toLowerCase() === k); if (keyed) inp.pick(keyed.id); // e.g. Q = Dodge roll (#171)
     const numbered = inp.slots.filter(s => !s.key); // slots with their own key (Attack: Space) are not on the digits
     if (/^[1-9]$/.test(k) && numbered[+k - 1]) inp.pick(numbered[+k - 1].id);
     if (k === 'escape') { inp.selected = null; refresh(); }
