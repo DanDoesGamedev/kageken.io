@@ -54,6 +54,18 @@ export function updateRouteBar(world) {
   if (el.style.width !== w) el.style.width = w;
 }
 
+// #98 team banner at round start (team_banner_s), and a small team panel: names and alive / dead only, never positions.
+export function showTeamBanner(world) {
+  const el = $('banner'), r = world.player.role, n = world.entities.filter(e => e.role === r).length - 1;
+  el.innerHTML = `You are ${r === 'ninja' ? 'a Ninja' : 'a Samurai'}<small>${r === 'ninja' ? 'Kill the target. Blend in.' : 'Escort the target to B.'} ${n} teammate${n === 1 ? '' : 's'}</small>`;
+  el.classList.remove('gone'); clearTimeout(el._t); el._t = setTimeout(() => el.classList.add('gone'), world.T.team_banner_s * 1000);
+}
+export const teamRows = world => world.entities.filter(e => e.role === world.player.role).map(e => ({ name: e.name, alive: e.alive }));
+export function updateTeamPanel(world) {
+  const el = $('team'), html = `<b>${world.player.role === 'ninja' ? 'Ninja' : 'Samurai'}</b><br>` + teamRows(world).map(r => `<span class="${r.alive ? '' : 'dead'}">${r.name}</span>`).join('<br>');
+  if (el.dataset.h !== html) { el.innerHTML = html; el.dataset.h = html; }
+}
+
 export function updateFeed(world) {
   const T = world.T, el = $('feed'), rows = world.feed.filter(f => world.time - f.t < T.feed_show_s).slice(-T.feed_max);
   const html = rows.map(f => `<div>${f.text}</div>`).join('');

@@ -13,7 +13,7 @@ import { useConsumable, updateConsumables } from './consumables.js';
 import { setupRound, checkWin, updateView } from './round.js';
 import { initBot, updateBot } from './bots.js';
 import { draw } from './render.js';
-import { showMenu, showResult, updateFeed, showSettings, updateHud, updateRouteBar } from './ui.js';
+import { showMenu, showResult, updateFeed, showSettings, updateHud, updateRouteBar, showTeamBanner, updateTeamPanel } from './ui.js';
 import { loadSettings, saveSettings } from './settings.js';
 
 const canvas = document.getElementById('game'), ctx = canvas.getContext('2d');
@@ -39,6 +39,7 @@ function startRound(c) {
   input.setSlots([ATTACK_SLOT, ...(p.loadout
     ? p.loadout.map(l => ({ id: l.id, label: data.consumables[l.id].name, needsTarget: ['lure', 'projectile'].includes(data.consumables[l.id].effect) }))
     : p.unit.abilities.map(id => ({ id, label: data.abilities[id].name, needsTarget: id !== 'clear_area' })))]);
+  showTeamBanner(world);
   window.__kk = { world, player: p, village: world.village }; // debug/test hook
 }
 
@@ -74,7 +75,7 @@ function frame(now = last) {
     }
     input.setInteract(p.alive && !p.channel && !world.winner ? availableInteract(p, world.village, T) : null);
     cam.x = v.x; cam.y = v.y;
-    draw(ctx, canvas, world, cam, input); updateFeed(world); updateHud(world); updateRouteBar(world);
+    draw(ctx, canvas, world, cam, input); updateFeed(world); updateHud(world); updateRouteBar(world); updateTeamPanel(world);
   }
   requestAnimationFrame(frame);
 }
