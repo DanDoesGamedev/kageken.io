@@ -1,6 +1,7 @@
 import { canSee, insideBuilding } from './vision.js';
 import { noiseMarked } from './noise.js';
 import { inCloud } from './consumables.js';
+import { bodyR } from './world.js';
 // Drawing. Reads world state; never changes it.
 export function draw(ctx, canvas, world, cam, input) {
   const T = world.T, v = world.village, p = world.view, d = devicePixelRatio;
@@ -87,9 +88,13 @@ export function drawEntity(ctx, world, e, outline = false) {
   const T = world.T;
   ctx.fillStyle = e.role === 'samurai' ? T.ink : e.role === 'target' ? T.accent : T.look_colors[e.look % T.look_colors.length];
   ctx.strokeStyle = T.ink; ctx.lineWidth = 0.15;
-  ctx.beginPath(); ctx.arc(e.x, e.y, 0.5, 0, 7); outline ? ctx.stroke() : (ctx.fill(), ctx.stroke());
+  const r = bodyR(world, e);
+  ctx.beginPath(); ctx.arc(e.x, e.y, r, 0, 7); outline ? ctx.stroke() : (ctx.fill(), ctx.stroke());
+  if (e.role === 'samurai' && !outline) { // #65 silhouette: paper crest band, readable at a glance
+    ctx.strokeStyle = T.background; ctx.lineWidth = T.samurai_crest_w; ctx.beginPath(); ctx.arc(e.x, e.y, r * 0.55, 0, 7); ctx.stroke(); ctx.strokeStyle = T.ink; ctx.lineWidth = 0.15;
+  }
   { // facing arrow (#90): identical on every unit, so it is never a tell
-    const a = Math.atan2(e.dir.y, e.dir.x), o = T.facing_offset, z = T.facing_size, cx = e.x + Math.cos(a) * o, cy = e.y + Math.sin(a) * o;
+    const a = Math.atan2(e.dir.y, e.dir.x), o = T.facing_offset + r - T.body_r, z = T.facing_size, cx = e.x + Math.cos(a) * o, cy = e.y + Math.sin(a) * o;
     ctx.globalAlpha = T.facing_alpha; ctx.fillStyle = T.ink; ctx.beginPath();
     ctx.moveTo(cx + Math.cos(a) * z, cy + Math.sin(a) * z); ctx.lineTo(cx + Math.cos(a + 2.4) * z, cy + Math.sin(a + 2.4) * z); ctx.lineTo(cx + Math.cos(a - 2.4) * z, cy + Math.sin(a - 2.4) * z); ctx.fill(); ctx.globalAlpha = 1;
   }

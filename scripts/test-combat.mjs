@@ -57,5 +57,9 @@ const t = (n, r) => res.push([n, r]);
   t('samurai always show a sword; idle ninja and civilians do not', swordShown(w, s) && !swordShown(w, n) && !swordShown(w, c));
   attack(w, n); w.time = T.ninja_sword_show_s - 0.1; t('ninja shows a sword after swiping', swordShown(w, n));
   w.time = T.ninja_sword_show_s + 0.1; t('and hides it again after sword_show_s', !swordShown(w, n)); }
+{ // #65: samurai body is bigger and hit area grows with it
+  const w = mk(), n = put(w, 'ninja', 0, 0), s = put(w, 'samurai', data.units.ninja.sword_range + 0.1, 0, 1); s.speed = 1; attack(w, n);
+  t('samurai body bigger, so a ninja reaches it slightly further out', data.units.samurai.body_r > T.body_r && s.hp < 8);
+  const w2 = mk(), n2 = put(w2, 'ninja', 0, 0), m = put(w2, 'ninja', data.units.ninja.sword_range + 0.1, 0, 1); attack(w2, n2); t('normal body not hit at that range', m.hp === 4); }
 for (const [n, r] of res) console.log(r ? 'PASS' : 'FAIL', n);
 process.exit(res.every(x => x[1]) ? 0 : 1);

@@ -2,6 +2,7 @@
 import { emitNoise } from './noise.js';
 import { scare } from './civilians.js';
 import { canSee } from './vision.js';
+import { hitPad } from './world.js';
 
 const deg = r => r * 180 / Math.PI;
 const angleBetween = (ax, ay, bx, by) => { const m = Math.hypot(ax, ay) * Math.hypot(bx, by); return m ? deg(Math.acos(Math.max(-1, Math.min(1, (ax * bx + ay * by) / m)))) : 0; };
@@ -23,7 +24,7 @@ export function attack(world, a, aim = null) {
     if (v === a || !v.alive || v.onRoof !== a.onRoof) continue;
     const dx = v.x - a.x, dy = v.y - a.y;
     if (a.role === 'samurai' && v.unit.samurai_immune) continue; // data flag: the target they guard
-    if (Math.hypot(dx, dy) > u.sword_range || angleBetween(a.dir.x, a.dir.y, dx, dy) > u.sword_arc_deg / 2) continue;
+    if (Math.hypot(dx, dy) > u.sword_range + hitPad(world, v) || angleBetween(a.dir.x, a.dir.y, dx, dy) > u.sword_arc_deg / 2) continue;
     let dmg = u.sword_dmg;
     if (isBackstab(T, a, v)) dmg += T.backstab_bonus;
     if (a.role === 'samurai' && v.role === 'ninja' && v.markedUntil > world.time) dmg += T.marked_ninja_bonus;

@@ -20,5 +20,9 @@ export function regen(world, dt) {
   for (const e of world.entities) if (e.alive && e.unit.regen_per_s && e.hp < e.maxHp) e.hp = Math.min(e.maxHp, e.hp + e.unit.regen_per_s * dt);
 }
 
+// Body radius (#65): samurai are drawn and hit bigger. Hit tests add the size above the default body.
+export const bodyR = (world, e) => e.unit?.body_r ?? world.T.body_r;
+export const hitPad = (world, e) => bodyR(world, e) - world.T.body_r;
+
 export const living = (world, pred = () => true) => world.entities.filter(e => e.alive && pred(e));
 export const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);

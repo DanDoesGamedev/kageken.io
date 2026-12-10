@@ -2,6 +2,7 @@
 import { insideBuilding } from './vision.js';
 import { solidAt } from './player.js';
 import { isBlocking, damage } from './combat.js';
+import { hitPad } from './world.js';
 
 export function assignLoadout(world, e) {
   e.loadout = (e.unit.loadout ?? []).map(s => ({ id: s.id, charges: s.charges }));
@@ -52,7 +53,7 @@ export function updateConsumables(world, dt) {
     const move = k.speed * dt; k.x += k.dx * move; k.y += k.dy * move;
     if (Math.hypot(k.x - k.ox, k.y - k.oy) > k.range || solidAt(k.x, k.y, world.village, T)) return false;
     for (const v of world.entities) {
-      if (!v.alive || v === k.owner || v.onRoof || Math.hypot(v.x - k.x, v.y - k.y) > T.kunai_hit_radius) continue;
+      if (!v.alive || v === k.owner || v.onRoof || Math.hypot(v.x - k.x, v.y - k.y) > T.kunai_hit_radius + hitPad(world, v)) continue;
       if (isBlocking(T, v, k.ox, k.oy) || v.attackUntil > world.time) return false; // blocked, or swiped out of the air
       damage(world, v, k.damage, k.owner); return false;
     }
