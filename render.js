@@ -22,6 +22,7 @@ export function draw(ctx, canvas, world, cam, input) {
   for (const e of shown) if (e.onRoof) drawEntity(ctx, world, e, inCloud(world, e));
   for (const c of world.clouds) { ctx.fillStyle = 'rgba(120,120,120,0.55)'; ctx.beginPath(); ctx.arc(c.x, c.y, c.r, 0, 7); ctx.fill(); }
   drawFog(ctx, world, p);
+  drawRoute(ctx, world);
   const marks = world.entities.filter(e => e.alive && e !== p).map(e => [e, markKind(world, p, e)]).filter(m => m[1]);
   for (const [e, k] of marks) drawRing(ctx, world, e, k);
   ctx.restore();
@@ -51,11 +52,20 @@ function drawMap(ctx, world) {
     ctx.fillStyle = T.accent; for (const dr of b.doors) ctx.fillRect(dr.x - 1, dr.y, 2, 1);
     ctx.fillStyle = '#e8dfc8'; for (const l of b.ladders) ctx.fillRect(l.x, l.y, 1, 2);
   }
-  ctx.strokeStyle = T.accent; ctx.lineWidth = 0.6; ctx.setLineDash([1.2, 1.2]);
-  ctx.beginPath(); v.route.forEach((p, i) => i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y)); ctx.stroke(); ctx.setLineDash([]);
-  ctx.fillStyle = T.accent; ctx.font = '5px system-ui'; ctx.textAlign = 'center';
-  ctx.fillText('A', v.A.x + 3, v.A.y - 3); ctx.fillText('B', v.B.x - 3, v.B.y - 3);
   for (const l of world.lures) if (l.until > world.time) { ctx.strokeStyle = T.accent; ctx.lineWidth = 0.2; ctx.beginPath(); ctx.arc(l.x, l.y, 1, 0, 7); ctx.stroke(); }
+}
+
+// Target route, shown to everyone above roofs and fog (#102): travelled part faint, the rest dashed red, A and B labelled.
+function drawRoute(ctx, world) {
+  const v = world.village, T = world.T, t = world.target, r = v.route;
+  const path = pts => { ctx.beginPath(); pts.forEach((p, i) => i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y)); ctx.stroke(); };
+  const done = t ? t.route.cum.findIndex(c => c > t.routeS) : 0, cut = done < 0 ? r.length : Math.max(1, done);
+  const here = t ? { x: t.x, y: t.y } : r[0];
+  ctx.lineWidth = T.route_line_w; ctx.strokeStyle = T.accent;
+  ctx.globalAlpha = T.route_done_alpha; path([...r.slice(0, cut), here]);
+  ctx.globalAlpha = T.route_alpha; ctx.setLineDash(T.route_dash); path([here, ...r.slice(cut)]); ctx.setLineDash([]); ctx.globalAlpha = 1;
+  ctx.fillStyle = T.accent; ctx.font = 'bold 5px system-ui'; ctx.textAlign = 'center';
+  ctx.fillText('A', v.A.x + 3, v.A.y - 3); ctx.fillText('B', v.B.x - 3, v.B.y - 3);
 }
 
 export function drawEntity(ctx, world, e, outline = false) {

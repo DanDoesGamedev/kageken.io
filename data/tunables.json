@@ -143,5 +143,9 @@
   "gate_median_max_s": 240,
   "gate_early_s": 60,
   "gate_early_max": 0.1,
+  "route_line_w": 0.5,
+  "route_dash": [1.2, 1.2],
+  "route_alpha": 0.8,
+  "route_done_alpha": 0.25,
   "interact_priority": ["drop", "climb"]
 }
