@@ -41,5 +41,11 @@ const t = (n, r) => res.push([n, r]);
   t('reveal refreshes while a samurai sees the ninja', n3.revealedUntil === 1.5 + T.hit_reveal_s);
   watch.dir = { x: 1, y: 0 }; n3.revealedUntil = 2; updateReveals(w3); t('no refresh when unseen', n3.revealedUntil === 2);
   const w4 = mk(), n4 = put(w4, 'ninja', 0, 0), s4 = put(w4, 'samurai', 1.5, 0, -1); attack(w4, n4); t('blocked hit does not reveal', n4.revealedUntil === 0); }
+{ // #111 proximity reveal
+  const w = mk(), n = put(w, 'ninja', 0, 0), s = put(w, 'samurai', 0.9, 0, 1); updateReveals(w);
+  t('ninja within 1 tile of a samurai is revealed', n.nearUntil === w.time + T.noise_mark_fade_s);
+  n.x = -3; w.time = 0.5; updateReveals(w); t('still shown just after leaving (fade)', n.nearUntil > w.time);
+  w.time = 2; updateReveals(w); t('gone after the fade', n.nearUntil < w.time);
+  const c = put(w, 'civilian', 0.5, 0, 1); updateReveals(w); t('civilians are never revealed', !c.nearUntil); }
 for (const [n, r] of res) console.log(r ? 'PASS' : 'FAIL', n);
 process.exit(res.every(x => x[1]) ? 0 : 1);

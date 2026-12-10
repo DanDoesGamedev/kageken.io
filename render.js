@@ -11,7 +11,7 @@ export function draw(ctx, canvas, world, cam, input) {
   drawMap(ctx, world);
   const inside = insideBuilding(v, p.x, p.y);
   // Units: only what the viewer's cone and line of sight reveal (the target is always known to everyone).
-  const shown = world.entities.filter(e => e.alive && ((e.role === 'target' && !inCloud(world, e)) || canSee(world, p, e) || (p.role === 'samurai' && (e.markedUntil > world.time || e.revealedUntil > world.time))));
+  const shown = world.entities.filter(e => e.alive && ((e.role === 'target' && !inCloud(world, e)) || canSee(world, p, e) || (p.role === 'samurai' && (e.markedUntil > world.time || e.revealedUntil > world.time || e.nearUntil > world.time))));
   for (const e of shown) if (!e.onRoof) drawEntity(ctx, world, e, inCloud(world, e));
   for (const k of world.projectiles) { ctx.strokeStyle = T.ink; ctx.lineWidth = 0.2; ctx.beginPath(); ctx.moveTo(k.x, k.y); ctx.lineTo(k.x - k.dx, k.y - k.dy); ctx.stroke(); }
   for (const b of v.buildings) { // roofs hide interiors unless the viewer is inside or a door is open
@@ -102,7 +102,7 @@ export function markKind(world, viewer, e) {
   if (inCloud(world, e)) return null; // smoke hides indicators
   if (e.pingUntil > world.time) return 'ping';
   if (e.markedUntil > world.time && viewer.role === 'samurai') return 'mark';
-  if (e.revealedUntil > world.time && viewer.role === 'samurai') return 'reveal'; // #83, distinct from a Yell mark
+  if ((e.revealedUntil > world.time || e.nearUntil > world.time) && viewer.role === 'samurai') return 'reveal'; // #83 hit, #111 too close; distinct from a Yell mark
   if (noiseMarked(world, viewer, e)) return 'noise';
   return null;
 }
