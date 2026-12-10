@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from '../data.js';
 import { setupRound, checkWin, updateView } from '../round.js';
 import { kill } from '../combat.js';
+import { useConsumable } from '../consumables.js';
 const read = n => JSON.parse(readFileSync(new URL(`../data/${n}.json`, import.meta.url)));
 const T = read('tunables'), by = rows => Object.fromEntries(rows.map(r => [r.id, resolve(r, T)]));
 const data = { tunables: T, units: by(read('units')), chunks: by(read('chunks')), consumables: by(read('consumables')), noise: by(read('noise')), abilities: by(read('abilities')) };
@@ -30,5 +31,9 @@ for (const [n, nn, ss] of [[4, 2, 2], [5, 3, 2], [6, 3, 3], [7, 4, 3], [8, 5, 3]
     t(`${seed}: samurai within samurai_spawn_range`, w.entities.filter(e => e.role === 'samurai').every(e => inR(routeF(w, e), T.samurai_spawn_range)));
     t(`${seed}: ninja within ninja_spawn_range`, w.entities.filter(e => e.role === 'ninja').every(e => inR(routeF(w, e), T.ninja_spawn_range)));
     const w2 = setupRound(data, { seed, role: 'random', players: 8 }); t(`${seed}: deterministic`, w.entities.every((e, i) => e.x === w2.entities[i].x && e.y === w2.entities[i].y)); } }
+{ // #113: charges spent in one round are back at the start of the next
+  const cfg = { seed: 's', role: 'ninja', players: 6 }, w = setupRound(data, cfg), p = w.player, full = JSON.stringify(p.loadout);
+  useConsumable(w, p, 'smoke'); const spent = p.loadout.find(l => l.id === 'smoke').charges;
+  const w2 = setupRound(data, { ...cfg, seed: 'next' }); t('loadout refreshes each round', spent === 0 && JSON.stringify(w2.player.loadout) === full); }
 for (const [n, r] of res) console.log(r ? 'PASS' : 'FAIL', n);
 process.exit(res.every(x => x[1]) ? 0 : 1);
