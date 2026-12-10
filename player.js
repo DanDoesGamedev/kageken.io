@@ -1,5 +1,5 @@
 // Movement logic. Pure (no DOM): input in, state out, so it can be tested in Node.
-// input: { x, y } direction in -1..1, run: bool, climb: bool, drop: bool (edge-triggered by caller)
+// input: { x, y } direction in -1..1, run: bool, interact: bool (edge-triggered by caller; runs the best available context action)
 
 export function makePlayer(unit, village) {
   return { unit, x: village.A.x + 2, y: village.A.y, dir: { x: 1, y: 0 }, straightT: 0, sprinting: false,
@@ -39,15 +39,21 @@ export function step(p, input, dt, village, T) {
   } else { p.straightT = 0; p.sprinting = false; p.speed = 0; }
   p.x = Math.max(0, Math.min(village.width, p.x)); p.y = Math.max(0, Math.min(village.height, p.y));
 
-  if (input.climb && !p.onRoof) {
-    for (const b of village.buildings) for (const l of b.ladders) {
+  if (input.interact) {
+    const act = availableInteract(p, village, T);
+    if (act === 'climb') for (const b of village.buildings) for (const l of b.ladders) {
       if (Math.hypot(p.x - l.x, p.y - l.y) <= T.ladder_reach) { p.onRoof = true; p.x = b.walls[0] + b.walls[2] / 2; p.y = b.walls[1] + b.walls[3] / 2; }
     }
-  } else if (input.drop && p.onRoof) {
-    p.onRoof = false;
-    p.events.push({ type: 'noise', source: 'landing', x: p.x, y: p.y }); // consumed by the noise system (#7)
-    // Land outside the wall ring if we dropped onto solid ground.
-    if (solidAt(p.x, p.y, village, T)) p.y += 4;
+    else if (act === 'drop') {
+      p.onRoof = false;
+      p.events.push({ type: 'noise', source: 'landing', x: p.x, y: p.y }); // consumed by the noise system (#7)
+      // Land outside the wall ring if we dropped onto solid ground.
+      if (solidAt(p.x, p.y, village, T)) p.y += 4;
+    }
   }
   return p;
 }
+
+// Context actions the unit can do right now. Highest-priority one (order in tunables `interact_priority`) is what the interact key does.
+const CAN = { climb: (p, v, T) => !p.onRoof && v.buildings.some(b => b.ladders.some(l => Math.hypot(p.x - l.x, p.y - l.y) <= T.ladder_reach)), drop: p => p.onRoof };
+export const availableInteract = (p, village, T) => T.interact_priority.find(id => CAN[id]?.(p, village, T)) ?? null;

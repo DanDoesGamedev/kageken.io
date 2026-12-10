@@ -137,5 +137,6 @@
   "gate_median_min_s": 180,
   "gate_median_max_s": 240,
   "gate_early_s": 60,
-  "gate_early_max": 0.1
+  "gate_early_max": 0.1,
+  "interact_priority": ["drop", "climb"]
 }
