@@ -126,8 +126,12 @@
   "bot_scan_speed": 0.7,
   "bot_engage_ratio": 0.85,
   "ninja_spawn_range": [
-    0.2,
+    0.6,
     0.8
+  ],
+  "samurai_spawn_range": [
+    0.05,
+    0.15
   ],
   "bot_alarm_s": 6,
   "bot_alarm_radius": 6,
