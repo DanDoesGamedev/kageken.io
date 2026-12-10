@@ -35,5 +35,6 @@ const give = (e, ...ids) => { e.loadout = ids.map(id => ({ id, charges: 3 })); }
   useConsumable(w, n, 'disguise'); run(w, 4.9); t('disguise: still channelling at 4.9 s', !!n.channel && n.markedUntil === 99);
   run(w, 0.2); t('disguise: new look, clears mark and ping after 5 s', n.look !== look && n.markedUntil === 0 && n.pingUntil === 0 && !n.channel); }
 { const w = mk(), n = ninja(w); give(n, 'smoke'); n.loadout[0].charges = 0; t('no charges, no use', !useConsumable(w, n, 'smoke')); }
+{ const w = mk(), n = ninja(w); give(n, 'smoke'); useConsumable(w, n, 'smoke'); t('smoke queues its data animation (#61)', w.fx.some(f => f.kind === 'ring' && f.r === 4)); }
 for (const [n, r] of res) console.log(r ? 'PASS' : 'FAIL', n);
 process.exit(res.every(x => x[1]) ? 0 : 1);

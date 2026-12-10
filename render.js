@@ -28,6 +28,7 @@ export function draw(ctx, canvas, world, cam, input) {
   const marks = world.entities.filter(e => e.alive && e !== p).map(e => [e, markKind(world, p, e)]).filter(m => m[1]);
   for (const e of world.entities) if (e.alive && world.time - (e.yellAt ?? -99) < T.yell_anim_s && (e === p || canSee(world, p, e))) drawYell(ctx, world, e);
   if (p.role === 'samurai' && world.target?.alive) drawOrder(ctx, world, p);
+  for (const f of world.fx) if (world.time - f.at < f.s && (canSee(world, p, f) || Math.hypot(f.x - p.x, f.y - p.y) < 1)) drawFx(ctx, world, f);
   for (const [e, k] of marks) drawRing(ctx, world, e, k);
   for (const [e, k] of marks) if (k === 'mark') drawMarkTimer(ctx, world, e);
   if (p.markedUntil > world.time && p.role === 'ninja') drawMarkTimer(ctx, world, p); // #59: a ninja sees its own mark
@@ -211,6 +212,18 @@ function drawOrder(ctx, world, viewer) {
   else if (cur === 'go') { ctx.moveTo(bx - z * 0.5, by - z * 0.7); ctx.lineTo(bx + z * 0.7, by); ctx.lineTo(bx - z * 0.5, by + z * 0.7); }
   else { const a = Math.atan2(t.order.y - t.y, t.order.x - t.x); for (const [r, da] of [[z, 0], [z * 0.8, 2.5], [z * 0.8, -2.5]]) ctx.lineTo(bx + Math.cos(a + da) * r, by + Math.sin(a + da) * r); }
   ctx.fill();
+}
+
+// #61 generic ability / consumable animations from each row's `anim` (kind, s). Radius comes from the row, so the area shown is the real one.
+function drawFx(ctx, world, f) {
+  const T = world.T, g = (world.time - f.at) / f.s; ctx.save(); ctx.strokeStyle = T.accent; ctx.fillStyle = T.accent; ctx.globalAlpha = 1 - g;
+  if (f.kind === 'ring') { ctx.lineWidth = 0.25; ctx.beginPath(); ctx.arc(f.x, f.y, f.r * Math.min(1, g * 1.6), 0, 7); ctx.stroke();
+    ctx.globalAlpha = 0.15 * (1 - g); ctx.beginPath(); ctx.arc(f.x, f.y, f.r, 0, 7); ctx.fill(); }
+  else if (f.kind === 'line' || f.kind === 'throw') { const k = Math.min(1, g * 2); ctx.lineWidth = 0.15; ctx.setLineDash([0.4, 0.3]);
+    ctx.beginPath(); ctx.moveTo(f.fx, f.fy); ctx.lineTo(f.fx + (f.x - f.fx) * k, f.fy + (f.y - f.fy) * k); ctx.stroke(); ctx.setLineDash([]);
+    if (f.kind === 'throw' && g > 0.4) { ctx.lineWidth = 0.2; ctx.beginPath(); ctx.arc(f.x, f.y, f.r * (g - 0.4) / 0.6, 0, 7); ctx.stroke(); } }
+  else if (f.kind === 'puff') for (let i = 0; i < 6; i++) { const a = i * Math.PI / 3, d = 0.6 + g * 1.2; ctx.beginPath(); ctx.arc(f.x + Math.cos(a) * d, f.y + Math.sin(a) * d, 0.25 * (1 - g) + 0.08, 0, 7); ctx.fill(); }
+  ctx.restore();
 }
 
 function drawRing(ctx, world, e, kind) {

@@ -2,7 +2,7 @@
 import { insideBuilding } from './vision.js';
 import { solidAt } from './player.js';
 import { isBlocking, damage, blocked } from './combat.js';
-import { hitPad } from './world.js';
+import { hitPad, playFx } from './world.js';
 
 export function assignLoadout(world, e) {
   e.loadout = (e.unit.loadout ?? []).map(s => ({ id: s.id, charges: s.charges }));
@@ -17,22 +17,25 @@ export function useConsumable(world, user, id, tap = null) {
   const dirTo = p => { const d = Math.hypot(p.x - user.x, p.y - user.y) || 1; return { x: (p.x - user.x) / d, y: (p.y - user.y) / d }; };
   const aim = tap ? dirTo(tap) : null;
   switch (c.effect) {
-    case 'cloud': world.clouds.push({ x: user.x, y: user.y, r: c.radius, until: world.time + c.duration }); break;
+    case 'cloud': world.clouds.push({ x: user.x, y: user.y, r: c.radius, until: world.time + c.duration }); playFx(world, c, user.x, user.y); break;
     case 'climb': {
       if (user.onRoof || insideBuilding(world.village, user.x, user.y)) return false; // can't grapple under a roof
       const b = world.village.buildings.filter(b => b.roof?.grapple).map(b => [b, Math.hypot(b.walls[0] + b.walls[2] / 2 - user.x, b.walls[1] + b.walls[3] / 2 - user.y)])
         .filter(x => x[1] <= T.grapple_range).sort((p, q) => p[1] - q[1])[0];
       if (!b) return false;
-      user.onRoof = true; user.x = b[0].walls[0] + b[0].walls[2] / 2; user.y = b[0].walls[1] + b[0].walls[3] / 2; break;
+      const from = { fx: user.x, fy: user.y };
+      user.onRoof = true; user.x = b[0].walls[0] + b[0].walls[2] / 2; user.y = b[0].walls[1] + b[0].walls[3] / 2; playFx(world, c, user.x, user.y, from); break;
     }
     case 'lure': {
       if (!tap) return false;
       const d = Math.hypot(tap.x - user.x, tap.y - user.y), k = d > T.throw_range ? T.throw_range / d : 1;
-      world.lures.push({ x: user.x + (tap.x - user.x) * k, y: user.y + (tap.y - user.y) * k, radius: c.radius, until: world.time + c.duration }); break;
+      const lx = user.x + (tap.x - user.x) * k, ly = user.y + (tap.y - user.y) * k;
+      world.lures.push({ x: lx, y: ly, radius: c.radius, until: world.time + c.duration }); playFx(world, c, lx, ly, { fx: user.x, fy: user.y }); break;
     }
     case 'projectile':
       if (!tap) return false;
       user.armedAt = world.time; // kunai throw shows the sword (#84)
+      playFx(world, c, user.x, user.y);
       if (!user.onRoof) world.projectiles.push({ x: user.x, y: user.y, ox: user.x, oy: user.y, dx: aim.x, dy: aim.y, speed: c.speed, range: c.range, damage: c.damage, owner: user });
       break; // thrown from a roof: charge spent, kunai wasted
     case 'disguise': user.channel = { id, start: world.time, until: world.time + c.channel_s }; break;
@@ -47,6 +50,7 @@ export function updateConsumables(world, dt) {
   world.lures = world.lures.filter(l => l.until > world.time);
   for (const e of world.entities) if (e.channel && e.alive && world.time >= e.channel.until) { // disguise done
     e.look = (e.look + 1 + Math.floor(world.rand() * (T.civilian_looks - 1))) % T.civilian_looks;
+    playFx(world, world.data.consumables[e.channel.id], e.x, e.y);
     e.markedUntil = 0; e.pingUntil = 0; e.channel = null;
   } else if (e.channel && !e.alive) e.channel = null;
   world.projectiles = world.projectiles.filter(k => {
