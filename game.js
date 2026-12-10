@@ -13,7 +13,7 @@ import { useConsumable, updateConsumables } from './consumables.js';
 import { setupRound, checkWin, updateView } from './round.js';
 import { initBot, updateBot } from './bots.js';
 import { draw } from './render.js';
-import { showMenu, showResult, updateFeed, showSettings, updateHud, updateRouteBar, showTeamBanner, updateTeamPanel } from './ui.js';
+import { showMenu, showResult, updateFeed, showSettings, updateHud, updateRouteBar, showTeamBanner, updateTeamPanel, tipLines } from './ui.js';
 import { loadSettings, saveSettings } from './settings.js';
 
 const canvas = document.getElementById('game'), ctx = canvas.getContext('2d');
@@ -31,6 +31,7 @@ const toWorld = (px, py) => ({ x: cam.x + (px * devicePixelRatio - canvas.width 
 const input = createInput(canvas, T, toWorld);
 const useSlot = (id, tap) => { const p = world.player; if (id === 'attack') return p.alive && world.time >= (p.swingUntil ?? 0) && attack(world, p, null); return data.abilities[id] ? useAbility(world, p, id, tap) : useConsumable(world, p, id, tap); };
 const ATTACK_SLOT = { id: 'attack', label: 'Attack', icon: '⚔', key: 'Spc', needsTarget: false }; // #53: attack on the bar, both teams
+const ATTACK_ROW = { name: 'Attack', desc: 'Sword swipe in front of you. Samurai block hits from the front.', use: 'Space, F, click, or tap the slot.', cooldown_s: T.attack_cooldown_s };
 input.onSlot(s => useSlot(s.id, null));
 addEventListener('keydown', e => { if (e.key === 'Tab') { e.preventDefault(); cycle = true; } });
 
@@ -40,9 +41,9 @@ function startRound(c) {
   const p = world.player;
   input.selected = null;
   // Bar: abilities marked slot "first" (ninja Dodge roll, #171), Attack, other abilities, then consumables. All from data.
-  const ab = p.unit.abilities.map(id => data.abilities[id]).map(a => ({ id: a.id, label: a.name, key: a.key, first: a.slot === 'first', needsTarget: ['mark', 'order_target'].includes(a.effect) }));
-  input.setSlots([...ab.filter(s => s.first), ATTACK_SLOT, ...ab.filter(s => !s.first),
-    ...(p.loadout ?? []).map(l => ({ id: l.id, label: data.consumables[l.id].name, needsTarget: ['lure', 'projectile'].includes(data.consumables[l.id].effect) }))]);
+  const ab = p.unit.abilities.map(id => data.abilities[id]).map(a => ({ id: a.id, label: a.name, key: a.key, first: a.slot === 'first', needsTarget: ['mark', 'order_target'].includes(a.effect), tip: () => tipLines(a, T) }));
+  input.setSlots([...ab.filter(s => s.first), { ...ATTACK_SLOT, tip: () => tipLines(ATTACK_ROW, T, { attack: true }) }, ...ab.filter(s => !s.first),
+    ...(p.loadout ?? []).map(l => ({ id: l.id, label: data.consumables[l.id].name, needsTarget: ['lure', 'projectile'].includes(data.consumables[l.id].effect), tip: () => tipLines(data.consumables[l.id], T, { charges: l.charges }) }))]);
   showTeamBanner(world);
   window.__kk = { world, player: p, village: world.village }; // debug/test hook
 }

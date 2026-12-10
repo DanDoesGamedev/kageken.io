@@ -1,7 +1,7 @@
 [
-  { "id": "smoke", "name": "Smoke bomb", "effect": "cloud", "duration": "smoke_duration_s", "radius": 4, "anim": { "kind": "ring", "s": 0.5 } },
-  { "id": "grapple", "name": "Grapple", "effect": "climb", "blocked_under_roof": true, "anim": { "kind": "line", "s": 0.6 } },
-  { "id": "noisemaker", "name": "Noisemaker", "effect": "lure", "duration": "noisemaker_duration_s", "radius": 15, "excludes": ["target"], "anim": { "kind": "throw", "s": 0.9 } },
-  { "id": "kunai", "name": "Kunai", "effect": "projectile", "damage": 1, "speed": 12, "range": 18, "wasted_from_roof": true, "anim": { "kind": "puff", "s": 0.3 } },
-  { "id": "disguise", "name": "Disguise", "effect": "disguise", "channel_s": "disguise_channel_s", "clears": ["mark", "ping", "reveal"], "anim": { "kind": "puff", "s": 0.6, "on": "done" } }
+  { "id": "smoke", "desc": "Cloud for 5 s. Inside it everyone is an outline; marks, arrows and target sense don't work.", "use": "Tap the slot. Drops at your feet.", "name": "Smoke bomb", "effect": "cloud", "duration": "smoke_duration_s", "radius": 4, "anim": { "kind": "ring", "s": 0.5 } },
+  { "id": "grapple", "desc": "Climb to the nearest roof or branch within 10 tiles.", "use": "Tap the slot. Not under a roof.", "name": "Grapple", "effect": "climb", "blocked_under_roof": true, "anim": { "kind": "line", "s": 0.6 } },
+  { "id": "noisemaker", "desc": "Civilians (not the target) gather around it for 15 s. Everyone can see it.", "use": "Tap the slot, then tap where to throw (up to 12 tiles).", "name": "Noisemaker", "effect": "lure", "duration": "noisemaker_duration_s", "radius": 15, "excludes": ["target"], "anim": { "kind": "throw", "s": 0.9 } },
+  { "id": "kunai", "desc": "Thrown knife, 1 damage, straight line. Samurai can block or swipe it. Wasted from a roof.", "use": "Tap the slot, then tap the direction.", "name": "Kunai", "effect": "projectile", "damage": 1, "speed": 12, "range": 18, "wasted_from_roof": true, "anim": { "kind": "puff", "s": 0.3 } },
+  { "id": "disguise", "desc": "Clothes change: switch to a new civilian look. Clears a mark, ping or hit reveal.", "use": "Tap the slot. You can't move for 5 s and a bar shows over you.", "name": "Disguise", "effect": "disguise", "channel_s": "disguise_channel_s", "clears": ["mark", "ping", "reveal"], "anim": { "kind": "puff", "s": 0.6, "on": "done" } }
 ]

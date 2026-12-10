@@ -8,6 +8,7 @@ import { cooldownArcs, rollSquish } from '../render.js';
 import { step } from '../player.js';
 import { attack, updateReveals, revealedTo } from '../combat.js';
 import { useAbility } from '../abilities.js';
+import { tipLines } from '../ui.js';
 const read = n => JSON.parse(readFileSync(new URL(`../data/${n}.json`, import.meta.url)));
 const T = read('tunables'), by = rows => Object.fromEntries(rows.map(r => [r.id, resolve(r, T)]));
 const data = { tunables: T, units: by(read('units')), abilities: by(read('abilities')), chunks: by(read('chunks')) };
@@ -47,5 +48,11 @@ const res = [], t = (n, r) => res.push([n, r]);
   t('dodge: slow, fast, slow (eased)', mid > speeds[0] * 2 && mid > speeds.at(-1) * 2);
   t('dodge: on cooldown until 5 s', useAbility(w, n, 'dodge') === false && (w.time = 5, useAbility(w, n, 'dodge') === 'ok'));
   t('dodge squish: squashed at take-off, stretched mid-roll, area kept', rollSquish(T, 0.02).along < 1 && rollSquish(T, 0.5).along > 1 && Math.abs(rollSquish(T, 0.5).along * rollSquish(T, 0.5).across - 1) < 1e-9); }
+{ // #166 tooltips come from data: name, what, how, cooldown / charges / duration
+  const cons = by(read('consumables')), d = tipLines(data.abilities.dodge, T), g = tipLines(cons.disguise, T, { charges: 1 }), di = tipLines(data.abilities.direct_target, T);
+  t('tooltip: ability shows name, desc, use and cooldown', d[0] === 'Dodge roll' && d.length === 4 && d.at(-1) === 'Cooldown 5 s');
+  t('tooltip: disguise says Clothes change, charges and channel time', g[0] === 'Disguise' && /Clothes change/.test(g[1]) && g.includes('Charges ×1') && g.includes(`Takes ${T.disguise_channel_s} s`));
+  t('tooltip: no-cooldown ability says so', di.includes('No cooldown'));
+  t('every ability and consumable row has desc and use', [...Object.values(data.abilities), ...Object.values(cons)].every(r => r.desc && r.use)); }
 for (const [n, r] of res) console.log(r ? 'PASS' : 'FAIL', n);
 process.exit(res.every(x => x[1]) ? 0 : 1);
