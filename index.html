@@ -49,6 +49,9 @@
     #banner small { display: block; font-size: 12px; font-weight: 400; color: #2b2b2b; }
     #banner.gone { opacity: 0; }
     @media (prefers-reduced-motion: reduce) { #banner { transition: none; } }
+    /* #114: the corner Quit sits under the menu / result / settings overlay, so hide it there; the cards carry their own Quit */
+    body:has(#overlay:not([hidden])) > .quit { display: none; }
+    .card a.cardquit { display: block; text-align: center; padding: 10px; border: 2px solid #b3262b; border-radius: 10px; color: #b3262b; text-decoration: none; font-weight: 600; }
     .quit { position: fixed; top: 12px; left: 12px; padding: 6px 12px; border: 1px solid #b3262b;
             color: #b3262b; text-decoration: none; border-radius: 6px; background: #e8dfc8cc; }
   </style>
