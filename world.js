@@ -4,7 +4,7 @@ import { rng } from './village.js';
 
 export function makeWorld(data, village, seed) {
   return { data, T: data.tunables, village, rand: rng(seed + ':world'), time: 0, entities: [], player: null,
-           feed: [], lures: [], clouds: [], projectiles: [], events: [], winner: null };
+           feed: [], lures: [], clouds: [], projectiles: [], events: [], sfx: [], winner: null };
 }
 
 export function spawn(world, unitId, x, y, extra = {}) {

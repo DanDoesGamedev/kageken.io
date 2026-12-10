@@ -1,7 +1,7 @@
 // Ninja consumables: smoke, grapple, noisemaker, kunai, disguise (shown as Clothes change). Loadout = the unit's fixed `loadout` data row (#112). Pure (no DOM).
 import { insideBuilding } from './vision.js';
 import { solidAt } from './player.js';
-import { isBlocking, damage } from './combat.js';
+import { isBlocking, damage, blocked } from './combat.js';
 import { hitPad } from './world.js';
 
 export function assignLoadout(world, e) {
@@ -54,7 +54,8 @@ export function updateConsumables(world, dt) {
     if (Math.hypot(k.x - k.ox, k.y - k.oy) > k.range || solidAt(k.x, k.y, world.village, T)) return false;
     for (const v of world.entities) {
       if (!v.alive || v === k.owner || v.onRoof || Math.hypot(v.x - k.x, v.y - k.y) > T.kunai_hit_radius + hitPad(world, v)) continue;
-      if (isBlocking(T, v, k.ox, k.oy) || v.attackUntil > world.time) return false; // blocked, or swiped out of the air
+      if (isBlocking(T, v, k.ox, k.oy)) { blocked(world, v, k.ox, k.oy); return false; }
+      if (v.attackUntil > world.time) return false; // swiped out of the air
       damage(world, v, k.damage, k.owner); return false;
     }
     return true;

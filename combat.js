@@ -28,15 +28,21 @@ export function attack(world, a, aim = null) {
     let dmg = u.sword_dmg;
     if (isBackstab(T, a, v)) dmg += T.backstab_bonus;
     if (a.role === 'samurai' && v.role === 'ninja' && v.markedUntil > world.time) dmg += T.marked_ninja_bonus;
-    if (isBlocking(T, v, a.x, a.y)) { v.blockedAt = world.time; continue; }
+    if (isBlocking(T, v, a.x, a.y)) { blocked(world, v, a.x, a.y); continue; }
     damage(world, v, dmg, a);
   }
   return true;
 }
 
+// #60: a blocked hit flashes a shield toward the attacker and queues a sound hook for #28 (world.sfx).
+export function blocked(world, v, fromX, fromY) {
+  v.blockedAt = world.time; v.blockFrom = Math.atan2(fromY - v.y, fromX - v.x);
+  world.sfx.push({ id: 'block', x: v.x, y: v.y, t: world.time });
+}
+
 export function damage(world, v, dmg, by) {
   if (!v.alive) return;
-  v.hp -= dmg;
+  v.hp -= dmg; v.hitAt = world.time;
   if (v.role === 'target') v.hurtAt = world.time;
   if (by?.role === 'ninja' && v.role === 'samurai' && dmg > 0) by.revealedUntil = world.time + world.T.hit_reveal_s; // #83: no damage bonus
   if (v.hp <= 0) kill(world, v, by);
