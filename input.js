@@ -61,6 +61,9 @@ export function createInput(canvas, T, toWorld) {
     else inp._attack = { aim: w };
   });
   canvas.addEventListener('contextmenu', e => e.preventDefault());
+  // #55 selection reticle: last pointer position (screen px). Mouse = hover (stays), touch = tap (fades in render).
+  canvas.addEventListener('mousemove', e => { inp.pointer = { x: e.clientX, y: e.clientY, t: performance.now(), touch: false }; });
+  canvas.addEventListener('mouseleave', () => { inp.pointer = null; });
 
   // ---- touch ----
   let joyId = null, down = new Map();
@@ -83,6 +86,7 @@ export function createInput(canvas, T, toWorld) {
       if (!d) continue;
       const now = performance.now(), moved = Math.hypot(t.clientX - d.x, t.clientY - d.y), isTap = moved < 14 && now - d.t < 250;
       if (!isTap) continue;
+      inp.pointer = { x: t.clientX, y: t.clientY, t: now, touch: true };
       const w = toWorld(t.clientX, t.clientY);
       if (inp.selected) { inp._tap = { ...w, slot: inp.selected }; inp.selected = null; refresh(); inp._lastTap = null; continue; }
       const l = inp._lastTap;

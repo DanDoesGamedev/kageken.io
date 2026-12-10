@@ -29,6 +29,8 @@ export function draw(ctx, canvas, world, cam, input) {
   for (const e of world.entities) if (e.alive && world.time - (e.yellAt ?? -99) < T.yell_anim_s && (e === p || canSee(world, p, e))) drawYell(ctx, world, e);
   if (p.role === 'samurai' && world.target?.alive) drawOrder(ctx, world, p);
   for (const f of world.fx) if (world.time - f.at < f.s && (canSee(world, p, f) || Math.hypot(f.x - p.x, f.y - p.y) < 1)) drawFx(ctx, world, f);
+  const pick = pickedUnit(world, p, cam, canvas, input?.pointer, shown);
+  if (pick) drawReticle(ctx, world, pick.e, pick.alpha);
   for (const [e, k] of marks) drawRing(ctx, world, e, k);
   for (const [e, k] of marks) if (k === 'mark') drawMarkTimer(ctx, world, e);
   if (p.markedUntil > world.time && p.role === 'ninja') drawMarkTimer(ctx, world, p); // #59: a ninja sees its own mark
@@ -223,6 +225,22 @@ function drawFx(ctx, world, f) {
     ctx.beginPath(); ctx.moveTo(f.fx, f.fy); ctx.lineTo(f.fx + (f.x - f.fx) * k, f.fy + (f.y - f.fy) * k); ctx.stroke(); ctx.setLineDash([]);
     if (f.kind === 'throw' && g > 0.4) { ctx.lineWidth = 0.2; ctx.beginPath(); ctx.arc(f.x, f.y, f.r * (g - 0.4) / 0.6, 0, 7); ctx.stroke(); } }
   else if (f.kind === 'puff') for (let i = 0; i < 6; i++) { const a = i * Math.PI / 3, d = 0.6 + g * 1.2; ctx.beginPath(); ctx.arc(f.x + Math.cos(a) * d, f.y + Math.sin(a) * d, 0.25 * (1 - g) + 0.08, 0, 7); ctx.fill(); }
+  ctx.restore();
+}
+
+// #55 selection reticle: the visible civilian / ninja nearest the mouse (hover) or last tap (fades after reticle_fade_s).
+export function pickedUnit(world, viewer, cam, canvas, ptr, shown) {
+  if (!ptr) return null;
+  const T = world.T, age = (performance.now() - ptr.t) / 1000, alpha = ptr.touch ? 1 - age / T.reticle_fade_s : 1; if (alpha <= 0) return null;
+  const d = devicePixelRatio, wx = cam.x + (ptr.x * d - canvas.width / 2) / cam.s, wy = cam.y + (ptr.y * d - canvas.height / 2) / cam.s;
+  const e = shown.filter(e => e !== viewer && (e.role === 'civilian' || e.role === 'ninja') && Math.hypot(e.x - wx, e.y - wy) <= T.tap_pick_radius)
+    .sort((a, b) => Math.hypot(a.x - wx, a.y - wy) - Math.hypot(b.x - wx, b.y - wy))[0];
+  return e ? { e, alpha } : null;
+}
+
+function drawReticle(ctx, world, e, alpha) {
+  const T = world.T, r = T.reticle_r, k = r * 0.45; ctx.save(); ctx.globalAlpha = alpha; ctx.strokeStyle = T.ink; ctx.lineWidth = 0.14;
+  for (const [sx, sy] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { ctx.beginPath(); ctx.moveTo(e.x + sx * r, e.y + sy * (r - k)); ctx.lineTo(e.x + sx * r, e.y + sy * r); ctx.lineTo(e.x + sx * (r - k), e.y + sy * r); ctx.stroke(); }
   ctx.restore();
 }
 
