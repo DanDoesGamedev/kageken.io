@@ -13,9 +13,9 @@ const civ = (w, x, y) => spawn(w, 'civilian', x, y, { dir: { x: -1, y: 0 }, ai: 
 const res = [], t = (n, r) => res.push([n, r]);
 { const w = mk(), s = spawn(w, 'samurai', 100, 50, { dir: { x: 1, y: 0 } }), n = spawn(w, 'ninja', 108, 50), c = civ(w, 108, 56);
   t('yell hits a ninja, 30 s mark', useAbility(w, s, 'yell', { x: 108, y: 50 }) === 'hit' && n.markedUntil === 30);
-  t('yell on cooldown (120 s)', useAbility(w, s, 'yell', { x: 108, y: 50 }) === false);
-  w.time = 121; t('yell ready after 120 s', useAbility(w, s, 'yell', { x: 108, y: 56 }) === 'miss' && c.markedUntil === 0);
-  t('miss still starts the cooldown', s.cd.yell === 241);
+  t('yell on cooldown (60 s)', useAbility(w, s, 'yell', { x: 108, y: 50 }) === false);
+  w.time = 61; t('yell ready after 60 s', useAbility(w, s, 'yell', { x: 108, y: 56 }) === 'miss' && c.markedUntil === 0);
+  t('miss still starts the cooldown', s.cd.yell === 121);
   const ninja = spawn(w, 'ninja', 100, 50, {}); t('ninja cannot use samurai abilities', useAbility(w, ninja, 'yell', { x: 108, y: 50 }) === false); }
 { const w = mk(), s = spawn(w, 'samurai', 100, 50, { dir: { x: 1, y: 0 } }), tg = spawnTarget(w, 3); tg.x = 110; tg.y = 50;
   t('direct: tap ground = move order', useAbility(w, s, 'direct_target', { x: 105, y: 60 }) === 'ok' && tg.order.type === 'move');
