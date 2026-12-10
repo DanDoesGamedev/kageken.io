@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from '../data.js';
 import { makeWorld, spawn } from '../world.js';
 import { attack, updateReveals } from '../combat.js';
+import { swordShown } from '../render.js';
 const read = n => JSON.parse(readFileSync(new URL(`../data/${n}.json`, import.meta.url)));
 const T = read('tunables'), by = rows => Object.fromEntries(rows.map(r => [r.id, resolve(r, T)]));
 const data = { tunables: T, units: by(read('units')), noise: by(read('noise')) };
@@ -51,5 +52,10 @@ const t = (n, r) => res.push([n, r]);
   const S = data.units.samurai, N = data.units.ninja; t('samurai arc wider, range longer, swipe heavier', S.sword_arc_deg > N.sword_arc_deg && S.sword_range > N.sword_range && S.swipe_weight > N.swipe_weight);
   const w = mk(), s = put(w, 'samurai', 0, 0), edge = put(w, 'ninja', S.sword_range - 0.01, 0, -1), out = put(w, 'ninja', S.sword_range + 0.01, 0.3, -1); s.speed = 1; attack(w, s);
   t('hit area = drawn arc (inside hit, just outside missed)', edge.hp < 4 && out.hp === 4); }
+{ // #84 held sword: samurai always; ninja only for sword_show_s after a swipe; civilians never
+  const w = mk(), s = put(w, 'samurai', 0, 0), n = put(w, 'ninja', 5, 0), c = put(w, 'civilian', 9, 0);
+  t('samurai always show a sword; idle ninja and civilians do not', swordShown(w, s) && !swordShown(w, n) && !swordShown(w, c));
+  attack(w, n); w.time = T.ninja_sword_show_s - 0.1; t('ninja shows a sword after swiping', swordShown(w, n));
+  w.time = T.ninja_sword_show_s + 0.1; t('and hides it again after sword_show_s', !swordShown(w, n)); }
 for (const [n, r] of res) console.log(r ? 'PASS' : 'FAIL', n);
 process.exit(res.every(x => x[1]) ? 0 : 1);

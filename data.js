@@ -32,7 +32,7 @@ export function validate(raw, tunables) {
   }
   // Fields that hold a number or a tunables key: a string here must exist in tunables.
   const NUM = new Set(['hp', 'regen_per_s', 'walk_speed', 'run_speed', 'sprint_speed', 'speed_mult', 'view_deg',
-    'view_range', 'radius', 'duration', 'channel_s', 'base', 'per_ninja', 'cooldown_s']);
+    'view_range', 'radius', 'duration', 'channel_s', 'base', 'per_ninja', 'cooldown_s', 'sword_show_s']);
   const walk = (v, where, key) => {
     if (typeof v === 'string' && NUM.has(key) && !(v in tunables)) errors.push(`${where}: unknown tunable ${v}`);
     else if (Array.isArray(v)) v.forEach(x => walk(x, where, key));

@@ -81,6 +81,8 @@ function drawSwipe(ctx, world, e) {
   ctx.globalAlpha = 1;
 }
 
+export const swordShown = (world, e) => !!e.unit.sword_always || (e.unit.sword_show_s > 0 && world.time - (e.armedAt ?? -99) < e.unit.sword_show_s);
+
 export function drawEntity(ctx, world, e, outline = false) {
   const T = world.T;
   ctx.fillStyle = e.role === 'samurai' ? T.ink : e.role === 'target' ? T.accent : T.look_colors[e.look % T.look_colors.length];
@@ -90,6 +92,10 @@ export function drawEntity(ctx, world, e, outline = false) {
     const a = Math.atan2(e.dir.y, e.dir.x), o = T.facing_offset, z = T.facing_size, cx = e.x + Math.cos(a) * o, cy = e.y + Math.sin(a) * o;
     ctx.globalAlpha = T.facing_alpha; ctx.fillStyle = T.ink; ctx.beginPath();
     ctx.moveTo(cx + Math.cos(a) * z, cy + Math.sin(a) * z); ctx.lineTo(cx + Math.cos(a + 2.4) * z, cy + Math.sin(a + 2.4) * z); ctx.lineTo(cx + Math.cos(a - 2.4) * z, cy + Math.sin(a - 2.4) * z); ctx.fill(); ctx.globalAlpha = 1;
+  }
+  if (swordShown(world, e)) { // held sword (#84): samurai always, ninja for sword_show_s after a swipe or kunai
+    const a = Math.atan2(e.dir.y, e.dir.x) + 0.9, L = T.sword_len; ctx.strokeStyle = T.ink; ctx.lineWidth = T.sword_w;
+    ctx.beginPath(); ctx.moveTo(e.x + Math.cos(a) * 0.45, e.y + Math.sin(a) * 0.45); ctx.lineTo(e.x + Math.cos(a - 0.5) * (0.45 + L), e.y + Math.sin(a - 0.5) * (0.45 + L)); ctx.stroke();
   }
   drawSwipe(ctx, world, e);
   if (e.channel) { // disguise progress, visible to everyone
