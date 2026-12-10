@@ -16,7 +16,7 @@ export function useAbility(world, user, id, tap = null) {
   if (a.effect === 'mark') {
     if (!tap) return false;
     const e = nearestTo(world, tap.x, tap.y, T.tap_pick_radius, x => x !== user && Math.hypot(x.x - user.x, x.y - user.y) <= T.yell_range && canSee(world, user, x));
-    if (e && e.role === 'ninja') { e.markedUntil = world.time + a.duration; result = 'hit'; } else result = 'miss'; // marking a civilian does nothing
+    if (e && e.role === 'ninja') { e.markedUntil = world.time + a.duration; e.markedAt = world.time; result = 'hit'; } else result = 'miss'; // marking a civilian does nothing
     if (result === 'miss' && !a.cooldown_on_miss) return result;
   } else if (a.effect === 'order_target') {
     if (!tap || !world.target?.alive) return false;

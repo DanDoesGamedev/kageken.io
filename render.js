@@ -27,6 +27,8 @@ export function draw(ctx, canvas, world, cam, input) {
   drawRoute(ctx, world);
   const marks = world.entities.filter(e => e.alive && e !== p).map(e => [e, markKind(world, p, e)]).filter(m => m[1]);
   for (const [e, k] of marks) drawRing(ctx, world, e, k);
+  for (const [e, k] of marks) if (k === 'mark') drawMarkTimer(ctx, world, e);
+  if (p.markedUntil > world.time && p.role === 'ninja') drawMarkTimer(ctx, world, p); // #59: a ninja sees its own mark
   ctx.restore();
   drawEdgeIndicators(ctx, canvas, world, cam, marks);
   if (input.joy) {
@@ -161,6 +163,18 @@ export function markKind(world, viewer, e) {
   if ((e.revealedUntil > world.time || e.nearUntil > world.time) && viewer.role === 'samurai') return 'reveal'; // #83 hit, #111 too close; distinct from a Yell mark
   if (noiseMarked(world, viewer, e)) return 'noise';
   return null;
+}
+
+// #59 Yell mark: glow, "!" badge and a ring that empties over the mark's duration; pops in on apply, fades in the last mark_fade_s.
+function drawMarkTimer(ctx, world, e) {
+  const T = world.T, left = e.markedUntil - world.time, total = T.mark_duration_s, since = world.time - (e.markedAt ?? -99);
+  const pop = since < T.mark_pop_s ? 1 + (1 - since / T.mark_pop_s) * 0.6 : 1, R = T.mark_timer_r * pop;
+  ctx.save(); ctx.globalAlpha = Math.min(1, left / T.mark_fade_s);
+  ctx.fillStyle = T.mark_glow; ctx.beginPath(); ctx.arc(e.x, e.y, R + 0.3, 0, 7); ctx.fill();
+  ctx.strokeStyle = T.accent; ctx.lineWidth = T.mark_timer_w; ctx.beginPath(); ctx.arc(e.x, e.y, R, -Math.PI / 2, -Math.PI / 2 + 2 * Math.PI * left / total); ctx.stroke();
+  const by = e.y - R - 0.55; ctx.fillStyle = T.accent; ctx.beginPath(); ctx.arc(e.x + R * 0.8, by + 0.2, 0.42, 0, 7); ctx.fill();
+  ctx.fillStyle = T.background; ctx.font = 'bold 0.65px system-ui'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('!', e.x + R * 0.8, by + 0.23);
+  ctx.restore();
 }
 
 function drawRing(ctx, world, e, kind) {
