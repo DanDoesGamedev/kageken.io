@@ -1,4 +1,4 @@
-// The target: walks the route at 0.6x ninja walk speed, cowers near combat, obeys samurai orders and returns to the route.
+// The target: walks the route at 0.6x ninja walk speed, cowers near combat, runs to a samurai when hit, obeys samurai orders and returns to the route.
 import { spawn, living } from './world.js';
 import { step } from './player.js';
 
@@ -29,8 +29,14 @@ export function updateTarget(world, dt) {
   const t = world.target, T = world.T; if (!t?.alive) return;
   // Combat nearby (heard within the combat radius) makes it cower.
   for (const e of living(world)) if (e !== t && e.noise?.id === 'combat' && world.time - e.noise.t < 1 && Math.hypot(e.x - t.x, e.y - t.y) <= T.target_cower_radius) t.cowerUntil = world.time + T.target_cower_s;
-  let gx = 0, gy = 0;
-  if (t.arrived || world.time < t.cowerUntil || t.order?.type === 'stop') { /* hold still */ }
+  let gx = 0, gy = 0, run = false;
+  // Hit: run to the nearest living samurai for target_flee_s (data flag `flee_on_hit`, #110). No samurai left: cower instead.
+  const fleeing = t.unit.flee_on_hit && world.time - (t.hurtAt ?? -99) < T.target_flee_s;
+  const guard = fleeing && living(world, e => e.role === 'samurai').sort((a, b) => Math.hypot(a.x - t.x, a.y - t.y) - Math.hypot(b.x - t.x, b.y - t.y))[0];
+  if (fleeing && !guard) t.cowerUntil = Math.max(t.cowerUntil, world.time + T.target_cower_s);
+  if (guard) {
+    if (Math.hypot(guard.x - t.x, guard.y - t.y) > T.target_flee_arrive) { gx = guard.x - t.x; gy = guard.y - t.y; run = true; }
+  } else if (t.arrived || world.time < t.cowerUntil || t.order?.type === 'stop') { /* hold still */ }
   else if (t.order?.type === 'move') {
     gx = t.order.x - t.x; gy = t.order.y - t.y;
     if (Math.hypot(gx, gy) < 1) { t.order = null; gx = gy = 0; }
@@ -41,5 +47,5 @@ export function updateTarget(world, dt) {
     if (!far) t.routeS = Math.min(t.route.total, t.routeS + t.speed * dt);
     if (Math.hypot(world.village.B.x - t.x, world.village.B.y - t.y) < T.target_arrive) t.arrived = true;
   }
-  step(t, { x: gx, y: gy, run: false }, dt, world.village, T);
+  step(t, { x: gx, y: gy, run }, dt, world.village, T);
 }

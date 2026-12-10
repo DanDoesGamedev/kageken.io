@@ -48,6 +48,7 @@
   "regen_per_s": "target_regen_per_s",
   "sword_dmg": 0,
   "walk_speed": "ninja_walk_speed",
+  "run_speed": "ninja_run_speed",
   "speed_mult": "target_speed_mult",
   "walk_noise": null,
   "run_noise": "run_soft",
@@ -55,7 +56,8 @@
   "view_range": "samurai_view_range",
   "abilities": [],
   "can_block": false,
-  "samurai_immune": true
+  "samurai_immune": true,
+  "flee_on_hit": true
  },
  {
   "id": "civilian",

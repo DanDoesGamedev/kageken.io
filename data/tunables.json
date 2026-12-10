@@ -81,6 +81,8 @@
   "edge_margin_px": 28,
   "target_cower_s": 5,
   "target_cower_radius": 24,
+  "target_flee_s": 4,
+  "target_flee_arrive": 2,
   "target_return_dist": 2.5,
   "target_lead": 2,
   "target_arrive": 1.5,
