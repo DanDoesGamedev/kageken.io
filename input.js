@@ -8,9 +8,10 @@ export function createInput(canvas, T, toWorld) {
 
   inp.setSlots = slots => {
     inp.slots = slots; bar.innerHTML = '';
-    slots.forEach((s, i) => {
+    let n = 0;
+    slots.forEach(s => {
       const b = document.createElement('button');
-      b.dataset.id = s.id; b.innerHTML = `<span class="ico">${s.icon ?? s.label[0]}</span><span class="lbl">${s.label}</span><span class="key">${i + 1}</span><span class="cd"></span><span class="fill"></span>`;
+      b.dataset.id = s.id; b.innerHTML = `<span class="ico">${s.icon ?? s.label[0]}</span><span class="lbl">${s.label}</span><span class="key">${s.key ?? ++n}</span><span class="cd"></span><span class="fill"></span>`;
       b.addEventListener('pointerdown', e => { e.preventDefault(); inp.pick(s.id); });
       bar.appendChild(b);
     });
@@ -47,7 +48,8 @@ export function createInput(canvas, T, toWorld) {
     if (k === 'e') inp._interact = true;
     if (k === ' ') { inp._attack = { aim: null }; e.preventDefault(); } // Space attacks; preventDefault stops page scroll / focused-button click
     if (k === 'f') inp._attack = { aim: null };
-    if (/^[1-9]$/.test(k) && inp.slots[+k - 1]) inp.pick(inp.slots[+k - 1].id);
+    const numbered = inp.slots.filter(s => !s.key); // slots with their own key (Attack: Space) are not on the digits
+    if (/^[1-9]$/.test(k) && numbered[+k - 1]) inp.pick(numbered[+k - 1].id);
     if (k === 'escape') { inp.selected = null; refresh(); }
   });
   addEventListener('keyup', e => keys.delete(keyOf(e)));
