@@ -43,7 +43,8 @@ export function updateHud(world) {
   const v = world.view, el = $('hp');
   const frac = Math.max(0, v.hp / v.maxHp);
   el.firstElementChild.style.width = (frac * 100) + '%';
-  el.lastElementChild.textContent = `${v.name === 'You' ? '' : v.name + ' · '}HP ${Math.ceil(v.hp)}/${v.maxHp}` + (v.role === 'samurai' ? ` · strikes ${v.strikes}/${world.T.samurai_strike_limit}` : '');
+  el.lastElementChild.textContent = `${v.name === 'You' ? '' : v.name + ' · '}HP ${Math.ceil(v.hp)}/${v.maxHp}` + (v.role === 'samurai' ? ` · strikes ${v.strikes}/${world.T.samurai_strike_limit}` : '')
+    + (v.role === 'ninja' && v.markedUntil > world.time ? ` · MARKED ${Math.ceil(v.markedUntil - world.time)}s` : ''); // #59
 }
 
 // Route progress bar (#109): how far the target is from A to B, shown to both teams.
