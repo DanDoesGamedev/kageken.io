@@ -35,8 +35,6 @@
   "ninja_view_range": 20,
   "samurai_view_deg": 135,
   "samurai_view_range": 14,
-  "loadout_types": 3,
-  "loadout_charges": 3,
   "civilian_count": 30,
   "target_hp_base": 4,
   "target_hp_per_ninja": 3,

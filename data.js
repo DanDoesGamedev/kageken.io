@@ -28,6 +28,7 @@ export function validate(raw, tunables) {
   for (const u of raw.units ?? []) {
     for (const k of ['walk_noise', 'run_noise']) if (u[k] && !has('noise', u[k])) errors.push(`unit ${u.id}: unknown noise ${u[k]}`);
     for (const a of u.abilities ?? []) if (!has('abilities', a)) errors.push(`unit ${u.id}: unknown ability ${a}`);
+    for (const s of u.loadout ?? []) if (!has('consumables', s.id)) errors.push(`unit ${u.id}: unknown consumable ${s.id}`);
   }
   // Fields that hold a number or a tunables key: a string here must exist in tunables.
   const NUM = new Set(['hp', 'regen_per_s', 'walk_speed', 'run_speed', 'sprint_speed', 'speed_mult', 'view_deg',

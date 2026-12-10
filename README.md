@@ -12,7 +12,7 @@ Inspired by *Hidden in Plain Sight* and *Splinter Cell: Pandora Tomorrow* (Spies
 
 ## The pitch
 
-- **Ninja** look like civilians. They see further (180° cone, far) and move silently when walking. Each ninja gets 3 random consumables.
+- **Ninja** look like civilians. They see further (180° cone, far) and move silently when walking. Each ninja starts with the same kit: kunai ×3 plus one each of clothes change, smoke, grapple and noisemaker.
 - **Samurai** are strong but have narrow sight (135° cone, medium) and sprint only in straight lines. A samurai who kills 3 innocents commits **seppuku**.
 - **Target** walks a set route at 0.6× ninja walking speed. Both teams always know where it is.
 - **Vision and fog of war** are the core of the asymmetry.
@@ -89,7 +89,7 @@ Aim for 5:3. Each team needs at least 2. Never reach 2× ninja to samurai; if a 
 
 **Seppuku:** killing a civilian or another samurai counts as 1 strike; the 3rd strike triggers seppuku (`samurai_strike_limit`). Seppuku is permanent: that samurai never respawns.
 
-### Ninja consumables (3 random types from 5, 3 charges each; both tunable)
+### Ninja consumables (fixed loadout, the `loadout` row on the ninja in `data/units.json`): kunai ×3, clothes change, smoke bomb, grapple, noisemaker ×1 each. More via the shop later (#95)
 
 | Item | Effect |
 |---|---|
@@ -97,7 +97,7 @@ Aim for 5:3. Each team needs at least 2. Never reach 2× ninja to samurai; if a 
 | **Grapple** | Climb to the nearest roof or tree branch. Can't be used while under a roof |
 | **Noisemaker** | Civilians (not the target) gather around it. Everyone can see it. Lasts 15 s |
 | **Kunai** | Thrown in a straight horizontal line at slow-to-medium speed, 1 dmg. Samurai can swipe it out of the air or block it. Thrown from a roof, it is wasted. Hits civilians |
-| **Disguise** | Switch to another random civilian look. Takes 5 s, during which the ninja can't move and a progress bar is visible to everyone. Clears an active mark or ping |
+| **Clothes change** | Switch to another random civilian look. Takes 5 s, during which the ninja can't move and a progress bar is visible to everyone. Clears an active mark or ping |
 
 **Killing a civilian** pings that ninja to everyone for 10 s and makes nearby civilians flee.
 

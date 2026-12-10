@@ -14,6 +14,13 @@
   "view_deg": "ninja_view_deg",
   "view_range": "ninja_view_range",
   "abilities": [],
+  "loadout": [
+   { "id": "kunai", "charges": 3 },
+   { "id": "disguise", "charges": 1 },
+   { "id": "smoke", "charges": 1 },
+   { "id": "grapple", "charges": 1 },
+   { "id": "noisemaker", "charges": 1 }
+  ],
   "can_block": false
  },
  {
