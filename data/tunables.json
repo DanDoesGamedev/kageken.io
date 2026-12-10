@@ -131,5 +131,11 @@
   "bot_alarm_s": 6,
   "bot_alarm_radius": 6,
   "sfx_default": 0.8,
-  "music_default": 0.6
+  "music_default": 0.6,
+  "gate_win_min": 0.4,
+  "gate_win_max": 0.6,
+  "gate_median_min_s": 180,
+  "gate_median_max_s": 240,
+  "gate_early_s": 60,
+  "gate_early_max": 0.1
 }
