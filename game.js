@@ -18,6 +18,8 @@ import { loadSettings, saveSettings } from './settings.js';
 
 const canvas = document.getElementById('game'), ctx = canvas.getContext('2d');
 const data = await loadData(), T = data.tunables;
+// #168 ability bar sizing from tunables: slots shrink to fit the screen (min / max) with an edge margin.
+for (const [k, v] of [['--slot-max', T.bar_slot_max_px], ['--slot-min', T.bar_slot_min_px], ['--bar-edge', T.bar_edge_px], ['--bar-gap', T.bar_gap_px]]) document.documentElement.style.setProperty(k, v + 'px');
 { const l = document.getElementById('loading'); l.classList.add('ready'); setTimeout(() => { l.classList.add('done'); setTimeout(() => l.remove(), 600); }, T.loading_hold_ms); } // #115
 let world, cfg, cycle = false;
 const settings = loadSettings(T);

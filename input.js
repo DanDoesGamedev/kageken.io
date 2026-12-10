@@ -7,7 +7,7 @@ export function createInput(canvas, T, toWorld) {
   const bar = document.getElementById('bar');
 
   inp.setSlots = slots => {
-    inp.slots = slots; bar.innerHTML = '';
+    inp.slots = slots; bar.innerHTML = ''; document.documentElement.style.setProperty('--n', slots.length); // #168: slot size depends on the count
     let n = 0;
     slots.forEach(s => {
       const b = document.createElement('button');
