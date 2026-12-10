@@ -41,6 +41,7 @@ export function validate(raw, tunables) {
   for (const f of FILES) for (const row of raw[f] ?? []) walk(row, `${f}.${row.id}`, '');
   const ANIMS = ['shout', 'order', 'ring', 'line', 'throw', 'puff']; // #61: every ability and consumable has an animation row
   for (const f of ['abilities', 'consumables']) for (const r of raw[f] ?? []) if (!ANIMS.includes(r.anim?.kind)) errors.push(`${f}.${r.id}: anim.kind must be one of ${ANIMS.join(', ')}`);
+  for (const u of raw.units ?? []) if (!['circle', 'square', 'diamond'].includes(u.shape)) errors.push(`unit ${u.id}: shape must be circle, square or diamond (#165)`);
   for (const f of ['abilities', 'consumables']) for (const r of raw[f] ?? []) for (const k of ['desc', 'use']) if (typeof r[k] !== 'string' || !r[k]) errors.push(`${f}.${r.id}: needs a ${k} string (#166 tooltip)`);
   for (const r of raw.consumables ?? []) for (const k of r.clears ?? []) if (!['mark', 'ping', 'reveal'].includes(k)) errors.push(`consumables.${r.id}: unknown clears '${k}'`); // #177
   for (const c of raw.chunks ?? []) {

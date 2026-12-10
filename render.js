@@ -113,6 +113,19 @@ function drawDeath(ctx, world, e) {
   ctx.restore();
 }
 
+// #165 silhouettes per unit row (`shape`): circle (ninja and civilians share it, so it is never a tell), square (samurai), diamond (target).
+// Square and diamond keep roughly the circle's area and turn with the unit's facing.
+export const SHAPES = ['circle', 'square', 'diamond'];
+export function bodyPath(ctx, shape, x, y, r, a = 0) {
+  ctx.beginPath();
+  if (shape === 'square' || shape === 'diamond') {
+    const h = shape === 'square' ? r * 0.89 : r * 1.25, pts = shape === 'square' ? [[1, 1], [-1, 1], [-1, -1], [1, -1]] : [[1, 0], [0, 1], [-1, 0], [0, -1]];
+    pts.forEach(([px, py], i) => { const sx = px * h, sy = py * h, c = Math.cos(a), s = Math.sin(a);
+      const X = x + sx * c - sy * s, Y = y + sx * s + sy * c; i ? ctx.lineTo(X, Y) : ctx.moveTo(X, Y); });
+    ctx.closePath();
+  } else ctx.arc(x, y, r, 0, 7);
+}
+
 export const swordShown = (world, e) => !!e.unit.sword_always || (e.unit.sword_show_s > 0 && world.time - (e.armedAt ?? -99) < e.unit.sword_show_s);
 
 // #171 dodge roll squish: squash on take-off, stretch along the roll mid-way (with a small hop), squash on landing. Area is kept (across = 1 / along).
@@ -132,7 +145,7 @@ function drawEntityBody(ctx, world, e, outline = false) {
   ctx.fillStyle = e.role === 'samurai' ? T.ink : e.role === 'target' ? T.accent : T.look_colors[e.look % T.look_colors.length];
   ctx.strokeStyle = T.ink; ctx.lineWidth = 0.15;
   const r = bodyR(world, e);
-  ctx.beginPath(); ctx.arc(e.x, e.y, r, 0, 7); outline ? ctx.stroke() : (ctx.fill(), ctx.stroke());
+  bodyPath(ctx, e.unit.shape, e.x, e.y, r, Math.atan2(e.dir.y, e.dir.x)); outline ? ctx.stroke() : (ctx.fill(), ctx.stroke());
   if (e.role === 'target') { // #66: halo ring + floating diamond marker, never worn by anyone else
     ctx.strokeStyle = T.accent; ctx.lineWidth = T.target_halo_w; ctx.beginPath(); ctx.arc(e.x, e.y, r + T.target_halo_gap, 0, 7); ctx.stroke();
     const my = e.y - r - T.target_marker_up, z = T.target_marker_size; ctx.fillStyle = T.accent;
