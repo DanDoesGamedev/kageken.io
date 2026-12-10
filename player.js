@@ -25,8 +25,9 @@ export function step(p, input, dt, village, T) {
   const u = p.unit;
   if (moving) {
     const dx = input.x / len, dy = input.y / len;
-    // Samurai sprint: needs straight-line movement; any turn resets it. Ninja just keep their speed.
-    const turned = Math.acos(Math.max(-1, Math.min(1, dx * p.dir.x + dy * p.dir.y))) * 180 / Math.PI > T.samurai_sprint_turn_deg;
+    // Samurai sprint: straight lines only. The heading is compared with where the straight run started (#175), so a slow curve ends it too.
+    const h = p.straightDir ?? p.dir, turned = Math.acos(Math.max(-1, Math.min(1, dx * h.x + dy * h.y))) * 180 / Math.PI > T.samurai_sprint_turn_deg;
+    if (turned || !p.straightDir) p.straightDir = { x: dx, y: dy };
     p.straightT = turned ? 0 : p.straightT + dt;
     p.dir = { x: dx, y: dy };
     p.sprinting = !!(input.run && u.sprint_speed && p.straightT >= T.samurai_sprint_delay_s);
@@ -36,7 +37,7 @@ export function step(p, input, dt, village, T) {
     if (free(nx, ny)) { p.x = nx; p.y = ny; }
     else if (free(nx, p.y)) p.x = nx;      // slide along walls
     else if (free(p.x, ny)) p.y = ny;
-  } else { p.straightT = 0; p.sprinting = false; p.speed = 0; }
+  } else { p.straightT = 0; p.straightDir = null; p.sprinting = false; p.speed = 0; }
   p.x = Math.max(0, Math.min(village.width, p.x)); p.y = Math.max(0, Math.min(village.height, p.y));
 
   if (input.interact) {
