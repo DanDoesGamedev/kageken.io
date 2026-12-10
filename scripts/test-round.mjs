@@ -19,5 +19,16 @@ for (const [n, nn, ss] of [[4, 2, 2], [5, 3, 2], [6, 3, 3], [7, 4, 3], [8, 5, 3]
 { const w = setupRound(data, { seed: 's', role: 'ninja', players: 6 }); kill(w, w.player, null); updateView(w);
   t('dead player spectates a living ninja', w.view !== w.player && w.view.alive && w.view.role === 'ninja'); const a = w.view; updateView(w, true); t('spectate cycles', w.view !== a);
   t('feed has a death line', w.feed.length === 1 && /You died/.test(w.feed[0].text)); }
+{ // #108 spawns: target at A, samurai 5-15 % of the route, ninja 60-80 %, same every time for a seed
+  const routeF = (w, e) => { const r = w.village.route; let best = 1e9, bs = 0, acc = 0;
+    for (let k = 1; k < r.length; k++) { const l = Math.hypot(r[k].x - r[k - 1].x, r[k].y - r[k - 1].y);
+      for (let j = 0; j <= 20; j++) { const x = r[k - 1].x + (r[k].x - r[k - 1].x) * j / 20, y = r[k - 1].y + (r[k].y - r[k - 1].y) * j / 20, d = Math.hypot(e.x - x, e.y - y); if (d < best) { best = d; bs = acc + l * j / 20; } } acc += l; }
+    return bs / w.village.routeLength; };
+  const inR = (f, [a, b]) => f >= a - 0.01 && f <= b + 0.01;
+  for (const seed of ['s', 'x1', 'q9']) { const w = setupRound(data, { seed, role: 'random', players: 8 });
+    t(`${seed}: target at A`, Math.hypot(w.target.x - w.village.A.x, w.target.y - w.village.A.y) < 0.01);
+    t(`${seed}: samurai within samurai_spawn_range`, w.entities.filter(e => e.role === 'samurai').every(e => inR(routeF(w, e), T.samurai_spawn_range)));
+    t(`${seed}: ninja within ninja_spawn_range`, w.entities.filter(e => e.role === 'ninja').every(e => inR(routeF(w, e), T.ninja_spawn_range)));
+    const w2 = setupRound(data, { seed, role: 'random', players: 8 }); t(`${seed}: deterministic`, w.entities.every((e, i) => e.x === w2.entities[i].x && e.y === w2.entities[i].y)); } }
 for (const [n, r] of res) console.log(r ? 'PASS' : 'FAIL', n);
 process.exit(res.every(x => x[1]) ? 0 : 1);
