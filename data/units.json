@@ -1,6 +1,6 @@
 [
  {
-  "id": "ninja", "shape": "circle",
+  "id": "ninja", "label": "Ninja", "explainer": "Looks exactly like a civilian. Shows a sword only for a moment after attacking.", "shape": "circle",
   "team": "ninja",
   "hp": 4,
   "regen_per_s": 0,
@@ -26,7 +26,7 @@
   "can_block": false
  },
  {
-  "id": "samurai", "shape": "square",
+  "id": "samurai", "label": "Samurai", "explainer": "Square with a pale crest. Always carries a sword.", "shape": "square",
   "team": "samurai",
   "hp": 8,
   "regen_per_s": 0.05,
@@ -51,7 +51,7 @@
   "can_block": true
  },
  {
-  "id": "target", "shape": "diamond",
+  "id": "target", "label": "Target", "explainer": "Red diamond with a halo. Walks the route from A to B.", "shape": "diamond",
   "team": "samurai",
   "hp": {
    "base": "target_hp_base",
@@ -72,7 +72,7 @@
   "flee_on_hit": true
  },
  {
-  "id": "civilian", "shape": "circle",
+  "id": "civilian", "label": "Civilian", "explainer": "Round, in many colours. Harmless. Ninja hide among them.", "shape": "circle",
   "team": "neutral",
   "hp": 1,
   "regen_per_s": 0,
