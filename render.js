@@ -115,7 +115,19 @@ function drawDeath(ctx, world, e) {
 
 export const swordShown = (world, e) => !!e.unit.sword_always || (e.unit.sword_show_s > 0 && world.time - (e.armedAt ?? -99) < e.unit.sword_show_s);
 
+// #171 dodge roll squish: squash on take-off, stretch along the roll mid-way (with a small hop), squash on landing. Area is kept (across = 1 / along).
+export function rollSquish(T, u) {
+  const sq = T.dodge_squash, land = u < 0.15 ? 1 - u / 0.15 : u > 0.85 ? (u - 0.85) / 0.15 : 0;
+  const along = 1 + sq * Math.sin(Math.PI * u) - sq * 0.6 * land;
+  return { along, across: 1 / along, hop: 0.3 * Math.sin(Math.PI * u) };
+}
 export function drawEntity(ctx, world, e, outline = false) {
+  if (!e.roll) return drawEntityBody(ctx, world, e, outline);
+  const s = rollSquish(world.T, e.roll.t / e.roll.dur), a = Math.atan2(e.roll.dy, e.roll.dx);
+  ctx.save(); ctx.translate(e.x, e.y - s.hop); ctx.rotate(a); ctx.scale(s.along, s.across); ctx.rotate(-a); ctx.translate(-e.x, -e.y);
+  drawEntityBody(ctx, world, e, outline); ctx.restore();
+}
+function drawEntityBody(ctx, world, e, outline = false) {
   const T = world.T;
   ctx.fillStyle = e.role === 'samurai' ? T.ink : e.role === 'target' ? T.accent : T.look_colors[e.look % T.look_colors.length];
   ctx.strokeStyle = T.ink; ctx.lineWidth = 0.15;

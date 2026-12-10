@@ -19,7 +19,18 @@ export function solidAt(x, y, village, T) {
   return false;
 }
 
+// #171 dodge roll position: ease in-out (slow, fast, slow) over roll.dur; stops at walls. Input is ignored while rolling.
+export const rollEase = u => (1 - Math.cos(Math.PI * Math.min(1, Math.max(0, u)))) / 2;
+function stepRoll(p, dt, village, T) {
+  const r = p.roll, prev = rollEase(r.t / r.dur); r.t += dt; const k = rollEase(r.t / r.dur), d = (k - prev) * r.dist;
+  const nx = p.x + r.dx * d, ny = p.y + r.dy * d;
+  if (p.onRoof || !solidAt(nx, ny, village, T)) { p.x = Math.max(0, Math.min(village.width, nx)); p.y = Math.max(0, Math.min(village.height, ny)); } else r.t = r.dur; // hit a wall: roll ends
+  p.speed = dt > 0 ? Math.abs(d) / dt : 0; p.sprinting = false; p.straightT = 0;
+  if (r.t >= r.dur) { p.roll = null; p.speed = 0; }
+}
+
 export function step(p, input, dt, village, T) {
+  if (p.roll) { stepRoll(p, dt, village, T); return; }
   const len = Math.hypot(input.x, input.y);
   const moving = len > 0;
   const u = p.unit;

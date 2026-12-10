@@ -16,7 +16,7 @@ export const isBlocking = (T, victim, fromX, fromY) =>
 
 export function attack(world, a, aim = null) {
   const T = world.T, u = a.unit;
-  if (!a.alive || !u.sword_dmg || world.time < (a.cd.attack ?? 0)) return false;
+  if (!a.alive || !u.sword_dmg || a.roll || world.time < (a.cd.attack ?? 0)) return false; // no attacks mid dodge roll (#171)
   if (aim) { const d = Math.hypot(aim.x - a.x, aim.y - a.y); if (d > 0.01) a.dir = { x: (aim.x - a.x) / d, y: (aim.y - a.y) / d }; }
   a.cd.attack = world.time + T.attack_cooldown_s; a.attackUntil = world.time + T.attack_flash_s; a.swingUntil = world.time + T.attack_root_s; a.swipeAt = world.time; a.armedAt = world.time; // rooted while swinging (#54); swipeAt drives the arc (#62)
   emitNoise(world, a, 'combat');
@@ -64,8 +64,9 @@ export function updateReveals(world) {
   for (const n of world.entities) {
     if (!n.alive || n.role !== 'ninja') continue;
     for (const s of sam) {
+      if (n.roll && canSee(world, s, n)) n.nearTo[s.id] = Math.max(n.nearTo[s.id] ?? 0, n.roll.at + n.roll.reveal_s); // #171 a samurai that sees the roll knows it is a ninja for reveal_s (not refreshed by watching, unlike a hit)
       if ((n.revealTo[s.id] ?? 0) > world.time && canSee(world, s, n)) n.revealTo[s.id] = world.time + T.hit_reveal_s; // each samurai refreshes its own while it watches
-      if (s.onRoof === n.onRoof && Math.hypot(s.x - n.x, s.y - n.y) <= T.proximity_reveal_radius) n.nearTo[s.id] = world.time + T.noise_mark_fade_s; // only the samurai that is that close
+      if (s.onRoof === n.onRoof && Math.hypot(s.x - n.x, s.y - n.y) <= T.proximity_reveal_radius) n.nearTo[s.id] = Math.max(n.nearTo[s.id] ?? 0, world.time + T.noise_mark_fade_s); // only the samurai that is that close
     }
   }
 }

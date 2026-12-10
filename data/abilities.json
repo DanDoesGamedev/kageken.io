@@ -1,5 +1,6 @@
 [
   { "id": "yell", "name": "Yell (mark)", "cooldown_s": 60, "cooldown_on_miss": true, "effect": "mark", "duration": "mark_duration_s", "targets": "ninja", "anim": { "kind": "shout" } },
   { "id": "direct_target", "name": "Direct target", "cooldown_s": 0, "effect": "order_target", "orders": ["stop", "move"], "anim": { "kind": "order" } },
+  { "id": "dodge", "name": "Dodge roll", "cooldown_s": 5, "effect": "dodge", "distance": "dodge_distance", "duration_s": "dodge_s", "reveal_s": "dodge_reveal_s", "slot": "first", "key": "Q", "anim": { "kind": "puff", "s": 0.35 } },
   { "id": "clear_area", "name": "Clear area", "cooldown_s": 30, "effect": "flee", "radius": 12, "max_delay_s": 2, "anim": { "kind": "ring", "s": 0.9 } }
 ]

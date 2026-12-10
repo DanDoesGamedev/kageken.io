@@ -1,4 +1,4 @@
-// Samurai abilities: Yell (mark), Direct target, Clear area. Pure (no DOM).
+// Abilities: samurai Yell (mark), Direct target, Clear area; ninja Dodge roll (#171). Pure (no DOM).
 import { canSee } from './vision.js';
 import { orderTarget } from './target.js';
 import { scare } from './civilians.js';
@@ -27,6 +27,10 @@ export function useAbility(world, user, id, tap = null) {
     const order = onTarget ? (world.target.order?.type === 'stop' ? { type: 'go' } : { type: 'stop' }) : { type: 'move', x: tap.x, y: tap.y };
     if (!orderTarget(world, order)) return false; // ignored while cowering
     world.target.lastOrder = { type: order.type, x: tap.x, y: tap.y, by: user, at: world.time }; // #58 feedback
+  } else if (a.effect === 'dodge') { // #171 dodge roll: short eased burst along facing; no invulnerability; seen samurai get a reveal (combat.updateReveals)
+    if (user.roll) return false;
+    user.roll = { at: world.time, t: 0, dur: a.duration_s, dist: a.distance, dx: user.dir.x, dy: user.dir.y, ox: user.x, oy: user.y, reveal_s: a.reveal_s };
+    playFx(world, a, user.x, user.y);
   } else if (a.effect === 'flee') {
     scare(world, user.x, user.y, a.radius, a.max_delay_s); playFx(world, a, user.x, user.y);
   }

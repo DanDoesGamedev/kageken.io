@@ -15,7 +15,7 @@
   "run_noise": "run_soft",
   "view_deg": "ninja_view_deg",
   "view_range": "ninja_view_range",
-  "abilities": [],
+  "abilities": ["dodge"],
   "loadout": [
    { "id": "kunai", "charges": 3 },
    { "id": "disguise", "charges": 1 },

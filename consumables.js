@@ -3,7 +3,7 @@ import { insideBuilding } from './vision.js';
 import { solidAt } from './player.js';
 import { isBlocking, damage, blocked } from './combat.js';
 import { hitPad, playFx } from './world.js';
-const CLEARS = { mark: e => { e.markedUntil = 0; }, ping: e => { e.pingUntil = 0; }, reveal: e => { e.revealTo = {}; } }; // #178: reveals are per samurai
+const CLEARS = { mark: e => { e.markedUntil = 0; }, ping: e => { e.pingUntil = 0; }, reveal: e => { e.revealTo = {}; e.nearTo = {}; } }; // #178: reveals are per samurai
 
 export function assignLoadout(world, e) {
   e.loadout = (e.unit.loadout ?? []).map(s => ({ id: s.id, charges: s.charges }));
