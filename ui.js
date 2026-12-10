@@ -71,3 +71,13 @@ export function updateFeed(world) {
   const html = rows.map(f => `<div>${f.text}</div>`).join('');
   if (el.dataset.h !== html) { el.innerHTML = html; el.dataset.h = html; }
 }
+
+// #166 slot tooltip lines from the data row: name, what it does, how to use it, then cooldown / charges / duration.
+export function tipLines(row, T, { charges = null, attack = false } = {}) {
+  const out = [row.name, row.desc, row.use];
+  if (attack || 'cooldown_s' in row) out.push(row.cooldown_s ? `Cooldown ${row.cooldown_s} s` : 'No cooldown');
+  if (charges != null) out.push(`Charges ×${charges}`);
+  if (typeof row.duration === 'number') out.push(`Lasts ${row.duration} s`);
+  if (typeof row.channel_s === 'number') out.push(`Takes ${row.channel_s} s`);
+  return out.filter(Boolean);
+}

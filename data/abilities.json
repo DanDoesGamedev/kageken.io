@@ -1,6 +1,6 @@
 [
-  { "id": "yell", "name": "Yell (mark)", "cooldown_s": 60, "cooldown_on_miss": true, "effect": "mark", "duration": "mark_duration_s", "targets": "ninja", "anim": { "kind": "shout" } },
-  { "id": "direct_target", "name": "Direct target", "cooldown_s": 0, "effect": "order_target", "orders": ["stop", "move"], "anim": { "kind": "order" } },
-  { "id": "dodge", "name": "Dodge roll", "cooldown_s": 5, "effect": "dodge", "distance": "dodge_distance", "duration_s": "dodge_s", "reveal_s": "dodge_reveal_s", "slot": "first", "key": "Q", "anim": { "kind": "puff", "s": 0.35 } },
-  { "id": "clear_area", "name": "Clear area", "cooldown_s": 30, "effect": "flee", "radius": 12, "max_delay_s": 2, "anim": { "kind": "ring", "s": 0.9 } }
+  { "id": "yell", "desc": "Shout at someone. A ninja is marked for all samurai for 30 s; a civilian is unaffected.", "use": "Tap the slot, then tap a person you can see within range. Cooldown starts on a hit or a miss.", "name": "Yell (mark)", "cooldown_s": 60, "cooldown_on_miss": true, "effect": "mark", "duration": "mark_duration_s", "targets": "ninja", "anim": { "kind": "shout" } },
+  { "id": "direct_target", "desc": "Order the target to stop or move. Ignored while it cowers.", "use": "Tap the slot, then tap the ground (move) or the target (stop / go).", "name": "Direct target", "cooldown_s": 0, "effect": "order_target", "orders": ["stop", "move"], "anim": { "kind": "order" } },
+  { "id": "dodge", "desc": "Quick 4-tile roll along your facing: slow, fast, slow. No invulnerability. Samurai who see it know you're a ninja for 5 s.", "use": "Press Q or tap the slot. Can't attack mid-roll.", "name": "Dodge roll", "cooldown_s": 5, "effect": "dodge", "distance": "dodge_distance", "duration_s": "dodge_s", "reveal_s": "dodge_reveal_s", "slot": "first", "key": "Q", "anim": { "kind": "puff", "s": 0.35 } },
+  { "id": "clear_area", "desc": "Nearby civilians flee. Ninja who stay are exposed.", "use": "Tap the slot. Fires at once.", "name": "Clear area", "cooldown_s": 30, "effect": "flee", "radius": 12, "max_delay_s": 2, "anim": { "kind": "ring", "s": 0.9 } }
 ]

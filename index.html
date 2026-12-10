@@ -39,6 +39,8 @@
     #bar button.sel { border-color: #b3262b; background: #f3d9d0; }
     #bar button.off { opacity: .45; }
     #bar .ico { font-size: calc(var(--s) * 0.39); display: block; line-height: calc(var(--s) * 0.54); } #bar .lbl { font-size: calc(var(--s) * 0.16); display: block; line-height: 1.1; }
+    #tip { position: fixed; z-index: 5; max-width: min(260px, calc(100vw - 16px)); background: #f4efe2f5; border: 2px solid #2b2b2b; border-radius: 8px; padding: 6px 9px; font-size: 12px; line-height: 1.35; pointer-events: none; }
+    #tip b { display: block; color: #b3262b; } #tip span { display: block; } #tip span:last-child { font-weight: 700; }
     #bar .key { position: absolute; top: 1px; right: 4px; font-size: 9px; opacity: .6; }
     #bar .cd { position: absolute; inset: 0; display: grid; place-items: center; font-weight: 700; color: #b3262b; }
     #route { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(max(8px, env(safe-area-inset-bottom)) + var(--s) + 10px); width: min(60vw, 280px); height: 14px; display: flex; align-items: center; gap: 6px; font-size: 11px; font-weight: 700; color: #b3262b; pointer-events: none; }
@@ -72,6 +74,7 @@
   <a class="quit" href="/">Quit</a>
   <canvas id="game"></canvas>
   <div id="bar"></div>
+  <div id="tip" hidden role="tooltip"></div>
   <div id="hp"><i></i><span></span></div>
   <button id="gear" aria-label="Settings">⚙</button>
   <div id="feed"></div>

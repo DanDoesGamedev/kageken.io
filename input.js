@@ -6,13 +6,29 @@ export function createInput(canvas, T, toWorld) {
   const inp = { x: 0, y: 0, run: false, joy: null, selected: null, slots: [], _attack: null, _tap: null, _interact: false, _slotCb: null, _lastTap: null };
   const bar = document.getElementById('bar');
 
-  inp.setSlots = slots => {
+  const tip = document.getElementById('tip'), TIP_LONG_MS = 450, TIP_HOVER_MS = 250;
+  const esc = t => String(t).replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[c]);
+  function showTip(b, s) {
+    if (!tip || !s.tip) return; const [name, ...rest] = s.tip();
+    tip.innerHTML = `<b>${esc(name)}</b>` + rest.map(l => `<span>${esc(l)}</span>`).join(''); tip.hidden = false;
+    const r = b.getBoundingClientRect(), w = tip.offsetWidth, m = 8;
+    tip.style.left = Math.max(m, Math.min(innerWidth - w - m, r.left + r.width / 2 - w / 2)) + 'px'; tip.style.bottom = (innerHeight - r.top + 8) + 'px';
+  }
+  function hideTip() { if (tip) tip.hidden = true; }
+  inp.setSlots = slots => { hideTip();
     inp.slots = slots; bar.innerHTML = ''; document.documentElement.style.setProperty('--n', slots.length); // #168: slot size depends on the count
     let n = 0;
     slots.forEach(s => {
       const b = document.createElement('button');
       b.dataset.id = s.id; b.innerHTML = `<span class="ico">${s.icon ?? s.label[0]}</span><span class="lbl">${s.label}</span><span class="key">${s.key ?? ++n}</span><span class="cd"></span><span class="fill"></span>`;
-      b.addEventListener('pointerdown', e => { e.preventDefault(); inp.pick(s.id); });
+      // #166 tooltip: hover (mouse) or long-press (touch). Touch fires on release so a long-press only shows the tip.
+      b.addEventListener('pointerdown', e => { e.preventDefault();
+        if (e.pointerType === 'mouse') { inp.pick(s.id); return; }
+        b._long = false; clearTimeout(b._t); b._t = setTimeout(() => { b._long = true; showTip(b, s); }, TIP_LONG_MS); });
+      b.addEventListener('pointerup', e => { if (e.pointerType === 'mouse') return; clearTimeout(b._t); if (!b._long) inp.pick(s.id); hideTip(); });
+      b.addEventListener('pointercancel', () => { clearTimeout(b._t); hideTip(); });
+      b.addEventListener('pointerenter', e => { if (e.pointerType === 'mouse') { clearTimeout(b._t); b._t = setTimeout(() => showTip(b, s), TIP_HOVER_MS); } });
+      b.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse') { clearTimeout(b._t); hideTip(); } });
       bar.appendChild(b);
     });
   };
