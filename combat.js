@@ -42,9 +42,14 @@ export function damage(world, v, dmg, by) {
 }
 
 // #83: a revealed ninja stays revealed while any living samurai can see it.
+// #111: a ninja within proximity_reveal_radius of any samurai is shown to all samurai, fading noise_mark_fade_s after.
 export function updateReveals(world) {
-  const sam = world.entities.filter(e => e.alive && e.role === 'samurai');
-  for (const n of world.entities) if (n.alive && n.revealedUntil > world.time && sam.some(s => canSee(world, s, n))) n.revealedUntil = world.time + world.T.hit_reveal_s;
+  const T = world.T, sam = world.entities.filter(e => e.alive && e.role === 'samurai');
+  for (const n of world.entities) {
+    if (!n.alive || n.role !== 'ninja') continue;
+    if (n.revealedUntil > world.time && sam.some(s => canSee(world, s, n))) n.revealedUntil = world.time + T.hit_reveal_s;
+    if (sam.some(s => s.onRoof === n.onRoof && Math.hypot(s.x - n.x, s.y - n.y) <= T.proximity_reveal_radius)) n.nearUntil = world.time + T.noise_mark_fade_s;
+  }
 }
 
 export function kill(world, v, by) {

@@ -24,6 +24,7 @@
   "civilian_kill_flee_radius": 12,
   "mark_duration_s": 30,
   "hit_reveal_s": 10,
+  "proximity_reveal_radius": 1,
   "reveal_color": "#c86a1e",
   "noise_mark_fade_s": 1,
   "chat_noise_s": 2,
