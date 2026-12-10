@@ -177,6 +177,8 @@
   "yell_rings": 3,
   "order_flash_s": 0.6,
   "order_go_show_s": 1.5,
+  "reticle_r": 0.95,
+  "reticle_fade_s": 1,
   "ninja_sword_show_s": 3,
   "sword_len": 0.9,
   "sword_w": 0.14,
