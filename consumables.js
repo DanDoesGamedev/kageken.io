@@ -1,4 +1,4 @@
-// Ninja consumables: smoke, grapple, noisemaker, kunai, disguise (shown as Clothes change). Loadout = the unit's fixed `loadout` data row (#112). Pure (no DOM).
+// Ninja consumables: smoke, grapple, noisemaker, kunai, disguise (tooltip says Clothes change, #166). Loadout = the unit's fixed `loadout` data row (#112). Pure (no DOM).
 import { insideBuilding } from './vision.js';
 import { solidAt } from './player.js';
 import { isBlocking, damage, blocked } from './combat.js';
