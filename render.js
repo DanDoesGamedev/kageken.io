@@ -278,6 +278,12 @@ function drawRing(ctx, world, e, kind) {
   ctx.beginPath(); ctx.arc(e.x, e.y, kind === 'noise' ? 1.3 : 1.1, 0, 7); ctx.stroke(); ctx.setLineDash([]);
 }
 
+// #116 arrow size (css px): noise scales with its radius (louder = bigger, sqrt so 24 is not 3x 8); pings, marks and reveals use the top size.
+export function edgeSize(T, kind, e) {
+  if (kind !== 'noise') return T.edge_px_max;
+  return Math.max(T.edge_px_min, Math.min(T.edge_px_max, T.edge_px_base * Math.sqrt((e.noise?.r ?? T.edge_ref_radius) / T.edge_ref_radius)));
+}
+
 // Off-screen marked people show as arrows on the screen edge.
 function drawEdgeIndicators(ctx, canvas, world, cam, marks) {
   const m = world.T.edge_margin_px * devicePixelRatio, W = canvas.width, H = canvas.height;
@@ -285,7 +291,7 @@ function drawEdgeIndicators(ctx, canvas, world, cam, marks) {
     const sx = (e.x - cam.x) * cam.s + W / 2, sy = (e.y - cam.y) * cam.s + H / 2;
     if (sx >= 0 && sx <= W && sy >= 0 && sy <= H) continue;
     const dx = sx - W / 2, dy = sy - H / 2, k = Math.min((W / 2 - m) / Math.abs(dx || 1e-9), (H / 2 - m) / Math.abs(dy || 1e-9));
-    const x = W / 2 + dx * k, y = H / 2 + dy * k, a = Math.atan2(dy, dx), r = 9 * devicePixelRatio;
+    const x = W / 2 + dx * k, y = H / 2 + dy * k, a = Math.atan2(dy, dx), r = edgeSize(world.T, kind, e) * devicePixelRatio;
     ctx.fillStyle = kind === 'noise' ? world.T.ink : kind === 'reveal' ? world.T.reveal_color : world.T.accent;
     ctx.beginPath(); ctx.moveTo(x + Math.cos(a) * r, y + Math.sin(a) * r);
     ctx.lineTo(x + Math.cos(a + 2.5) * r, y + Math.sin(a + 2.5) * r); ctx.lineTo(x + Math.cos(a - 2.5) * r, y + Math.sin(a - 2.5) * r); ctx.fill();

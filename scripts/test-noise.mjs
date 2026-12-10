@@ -2,6 +2,7 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from '../data.js';
 import { emitNoise, updateNoise, noiseMarked } from '../noise.js';
+import { markKind, edgeSize } from '../render.js';
 const read = n => JSON.parse(readFileSync(new URL(`../data/${n}.json`, import.meta.url)));
 const T = read('tunables'), by = rows => Object.fromEntries(rows.map(r => [r.id, resolve(r, T)]));
 const data = { tunables: T, units: by(read('units')), noise: by(read('noise')) };
@@ -19,5 +20,14 @@ world.time = 0.9; ok.push(['still marked 0.9 s after', m(ninjaRun)]);
 world.time = 1.1; ok.push(['faded 1.1 s after', !m(ninjaRun)]);
 const f = mk('ninja', 2); world.time = 5; emitNoise(world, f, 'combat');
 ok.push(['combat pings everyone', f.pingUntil > world.time]);
+{ // #116: every noise source gives an indicator to a listener inside its radius (combat as a ping), none outside; size grows with radius
+  const ids = Object.keys(data.noise), sizes = [];
+  for (const id of ids) { const r = data.noise[id].radius, w = { data, T, time: 100, entities: [], clouds: [] };
+    const lis = { role: 'samurai', x: 0, y: 0 }, inn = { unit: data.units.ninja, x: r - 0.5, y: 0, alive: true, pingUntil: 0, markedUntil: 0 }, out = { ...inn, x: r + 5 };
+    emitNoise(w, inn, id); emitNoise(w, out, id); const want = data.noise[id].pings_all ? 'ping' : 'noise';
+    ok.push([`indicator for ${id} (r${r})`, markKind(w, lis, inn) === want && (want === 'ping' || markKind(w, lis, out) === null)]);
+    sizes.push([r, edgeSize(T, 'noise', inn)]); }
+  sizes.sort((a, b) => a[0] - b[0]); ok.push(['edge arrow grows with noise radius', sizes.every((s, i) => !i || s[1] >= sizes[i - 1][1]) && sizes.at(-1)[1] > sizes[0][1]]);
+  ok.push(['pings and marks use the top size', edgeSize(T, 'ping', {}) === T.edge_px_max && edgeSize(T, 'mark', {}) === T.edge_px_max]); }
 for (const [n, r] of ok) console.log(r ? 'PASS' : 'FAIL', n);
 process.exit(ok.every(o => o[1]) ? 0 : 1);
