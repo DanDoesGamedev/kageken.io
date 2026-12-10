@@ -11,15 +11,15 @@ const world = { T, village };
 const mk = (u, x, y, dx = 1, dy = 0) => ({ unit: U[u], x, y, dir: { x: dx, y: dy } });
 const ninja = mk('ninja', 0, 0), sam = mk('samurai', 0, 0);
 const at = (x, y) => ({ x, y, unit: U.civilian });
-const ok = [
-  ['ninja sees 15 ahead', canSee(world, ninja, at(15, 0))],
-  ['samurai range shorter (17 ahead unseen)', !canSee(world, sam, at(17, 0)) && canSee(world, ninja, at(17, 0))],
-  ['behind is hidden', !canSee(world, ninja, at(-5, 0))],
-  ['ninja 180°: 80° off sees, samurai 135°: 80° off does not', canSee(world, ninja, at(1, 5.6)) && !canSee(world, sam, at(1, 5.6))],
-  ['samurai 60° off sees', canSee(world, sam, at(5, 8))],
+const NR = U.ninja.view_range, SR = U.samurai.view_range, off = (deg, d = 5) => at(d * Math.cos(deg * Math.PI / 180), d * Math.sin(deg * Math.PI / 180));
+const ok = [ // #176: ninja see all round but short; samurai see further in a narrower cone (numbers from tunables)
+  ['ninja see all round (360°)', U.ninja.view_deg >= 360 && canSee(world, ninja, at(-5, 0)) && canSee(world, ninja, off(120))],
+  ['ninja range: just inside seen, just outside not', canSee(world, ninja, at(NR - 1, 0)) && !canSee(world, ninja, at(NR + 1, 0))],
+  ['samurai see further ahead than ninja', SR > NR && canSee(world, sam, at(NR + 2, 0)) && !canSee(world, ninja, at(NR + 2, 0)) && !canSee(world, sam, at(SR + 1, 0))],
+  ['samurai cone is narrow: inside half-angle seen, outside not, behind not', canSee(world, sam, off(U.samurai.view_deg / 2 - 5)) && !canSee(world, sam, off(U.samurai.view_deg / 2 + 5)) && !canSee(world, sam, at(-5, 0))],
   ['wall blocks sight into building', !canSee(world, mk('ninja', 30, 15), at(45, 15))],
   ['inside viewer cannot see out through wall', !canSee(world, mk('ninja', 45, 15), at(30, 15))],
-  ['roof viewer ignores walls', canSee(world, { ...mk('ninja', 30, 15), onRoof: true }, at(45, 15))],
+  ['roof viewer ignores walls', canSee(world, { ...mk('ninja', 33, 15), onRoof: true }, at(45, 15))],
   ['closed door blocks', !canSee(world, mk('ninja', 50, 28, 0, -1), at(50, 15))],
   ['open door lets sight through', (door.open = true, canSee(world, mk('ninja', 50, 28, 0, -1), at(50, 15)))],
 ];
