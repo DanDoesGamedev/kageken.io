@@ -29,6 +29,7 @@ export function draw(ctx, canvas, world, cam, input) {
   for (const e of world.entities) if (e.alive && world.time - (e.yellAt ?? -99) < T.yell_anim_s && (e === p || canSee(world, p, e))) drawYell(ctx, world, e);
   if (p.role === 'samurai' && world.target?.alive) drawOrder(ctx, world, p);
   for (const f of world.fx) if (world.time - f.at < f.s && (canSee(world, p, f) || Math.hypot(f.x - p.x, f.y - p.y) < 1)) drawFx(ctx, world, f);
+  if (p === world.player && p.alive) drawCooldowns(ctx, world, p);
   const pick = pickedUnit(world, p, cam, canvas, input?.pointer, shown);
   if (pick) drawReticle(ctx, world, pick.e, pick.alpha);
   for (const [e, k] of marks) drawRing(ctx, world, e, k);
@@ -242,6 +243,22 @@ function drawReticle(ctx, world, e, alpha) {
   const T = world.T, r = T.reticle_r, k = r * 0.45; ctx.save(); ctx.globalAlpha = alpha; ctx.strokeStyle = T.ink; ctx.lineWidth = 0.14;
   for (const [sx, sy] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { ctx.beginPath(); ctx.moveTo(e.x + sx * r, e.y + sy * (r - k)); ctx.lineTo(e.x + sx * r, e.y + sy * r); ctx.lineTo(e.x + sx * (r - k), e.y + sy * r); ctx.stroke(); }
   ctx.restore();
+}
+
+// #56 cooldown reticle on the player: inner arc = attack, outer arc = the ability that is ready soonest. Each hides when ready.
+export function cooldownArcs(world, p) {
+  const T = world.T, out = [], atk = (p.cd.attack ?? 0) - world.time;
+  if (atk > 0) out.push({ ring: 0, frac: atk / T.attack_cooldown_s });
+  const ab = (p.unit.abilities ?? []).map(id => ({ id, left: (p.cd[id] ?? 0) - world.time, total: world.data.abilities[id].cooldown_s })).filter(a => a.left > 0 && a.total > 0).sort((a, b) => a.left - b.left)[0];
+  if (ab) out.push({ ring: 1, frac: ab.left / ab.total, secs: Math.ceil(ab.left) });
+  return out;
+}
+function drawCooldowns(ctx, world, p) {
+  const T = world.T, r0 = (p.unit.body_r ?? T.body_r) + T.cd_ring_gap;
+  for (const a of cooldownArcs(world, p)) { const r = r0 + a.ring * T.cd_ring_step;
+    ctx.globalAlpha = 0.25; ctx.strokeStyle = T.ink; ctx.lineWidth = T.cd_ring_w; ctx.beginPath(); ctx.arc(p.x, p.y, r, 0, 7); ctx.stroke();
+    ctx.globalAlpha = 0.85; ctx.strokeStyle = T.accent; ctx.beginPath(); ctx.arc(p.x, p.y, r, -Math.PI / 2, -Math.PI / 2 + 2 * Math.PI * a.frac); ctx.stroke(); ctx.globalAlpha = 1;
+    if (a.secs) { ctx.fillStyle = T.accent; ctx.font = 'bold 0.6px system-ui'; ctx.textAlign = 'center'; ctx.fillText(a.secs, p.x, p.y + r + 0.75); } }
 }
 
 function drawRing(ctx, world, e, kind) {

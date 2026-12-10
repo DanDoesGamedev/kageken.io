@@ -4,6 +4,7 @@ import { resolve } from '../data.js';
 import { generateVillage } from '../village.js';
 import { makeWorld, spawn } from '../world.js';
 import { spawnTarget } from '../target.js';
+import { cooldownArcs } from '../render.js';
 import { useAbility } from '../abilities.js';
 const read = n => JSON.parse(readFileSync(new URL(`../data/${n}.json`, import.meta.url)));
 const T = read('tunables'), by = rows => Object.fromEntries(rows.map(r => [r.id, resolve(r, T)]));
@@ -27,5 +28,9 @@ const res = [], t = (n, r) => res.push([n, r]);
 { const w = mk(), s = spawn(w, 'samurai', 100, 50, { dir: { x: 1, y: 0 } }), near = civ(w, 104, 50), far = civ(w, 140, 50);
   t('clear area scares nearby only, delay ≤ 2 s', useAbility(w, s, 'clear_area') === 'ok' && near.ai.state === 'scared' && near.ai.delay <= 2 && far.ai.state === 'routine');
   t('clear area cooldown 30 s', useAbility(w, s, 'clear_area') === false && s.cd.clear_area === 30); }
+{ // #56 cooldown arcs
+  const w = mk(), s = spawn(w, 'samurai', 100, 50, { dir: { x: 1, y: 0 } }); t('no arcs when everything is ready', cooldownArcs(w, s).length === 0);
+  useAbility(w, s, 'clear_area'); s.cd.attack = w.time + T.attack_cooldown_s / 2;
+  const a = cooldownArcs(w, s); t('attack + soonest ability arcs', a.length === 2 && Math.abs(a[0].frac - 0.5) < 1e-9 && a[1].secs === 30); }
 for (const [n, r] of res) console.log(r ? 'PASS' : 'FAIL', n);
 process.exit(res.every(x => x[1]) ? 0 : 1);
