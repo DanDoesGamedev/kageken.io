@@ -52,11 +52,21 @@
     /* #114: the corner Quit sits under the menu / result / settings overlay, so hide it there; the cards carry their own Quit */
     body:has(#overlay:not([hidden])) > .quit { display: none; }
     .card a.cardquit { display: block; text-align: center; padding: 10px; border: 2px solid #b3262b; border-radius: 10px; color: #b3262b; text-decoration: none; font-weight: 600; }
+    /* #115 loading screen: styled from first paint (inline CSS), drifting clouds, title fades in once data has loaded */
+    #loading { position: fixed; inset: 0; z-index: 20; display: grid; place-items: center; background:
+      radial-gradient(ellipse 40% 22% at 22% 30%, #f4efe2 0 60%, transparent 70%), radial-gradient(ellipse 35% 18% at 75% 62%, #f4efe2 0 55%, transparent 70%),
+      radial-gradient(ellipse 50% 25% at 50% 85%, #d9cfb4 0 50%, transparent 72%), #e8dfc8; background-size: 200% 100%; animation: kk-clouds 18s linear infinite alternate; transition: opacity .5s; }
+    #loading h1 { margin: 0; font-size: clamp(36px, 12vw, 72px); color: #b3262b; letter-spacing: .06em; opacity: 0; transform: translateY(8px); transition: opacity .8s, transform .8s; }
+    #loading.ready h1 { opacity: 1; transform: none; }
+    #loading.done { opacity: 0; pointer-events: none; }
+    @keyframes kk-clouds { to { background-position: 100% 0; } }
+    @media (prefers-reduced-motion: reduce) { #loading, #loading h1 { animation: none; transition: none; } }
     .quit { position: fixed; top: 12px; left: 12px; padding: 6px 12px; border: 1px solid #b3262b;
             color: #b3262b; text-decoration: none; border-radius: 6px; background: #e8dfc8cc; }
   </style>
 </head>
 <body>
+  <div id="loading" aria-label="Loading"><h1>Kageken</h1></div>
   <!-- Every DDGD game keeps a Quit button back to the hub -->
   <a class="quit" href="/">Quit</a>
   <canvas id="game"></canvas>

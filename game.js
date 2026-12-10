@@ -18,6 +18,7 @@ import { loadSettings, saveSettings } from './settings.js';
 
 const canvas = document.getElementById('game'), ctx = canvas.getContext('2d');
 const data = await loadData(), T = data.tunables;
+{ const l = document.getElementById('loading'); l.classList.add('ready'); setTimeout(() => { l.classList.add('done'); setTimeout(() => l.remove(), 600); }, T.loading_hold_ms); } // #115
 let world, cfg, cycle = false;
 const settings = loadSettings(T);
 document.getElementById('gear').onclick = () => showSettings(settings, ch => { Object.assign(settings, ch); saveSettings(settings); });
