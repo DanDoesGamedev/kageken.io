@@ -86,6 +86,11 @@ export function drawEntity(ctx, world, e, outline = false) {
   ctx.fillStyle = e.role === 'samurai' ? T.ink : e.role === 'target' ? T.accent : T.look_colors[e.look % T.look_colors.length];
   ctx.strokeStyle = T.ink; ctx.lineWidth = 0.15;
   ctx.beginPath(); ctx.arc(e.x, e.y, 0.5, 0, 7); outline ? ctx.stroke() : (ctx.fill(), ctx.stroke());
+  { // facing arrow (#90): identical on every unit, so it is never a tell
+    const a = Math.atan2(e.dir.y, e.dir.x), o = T.facing_offset, z = T.facing_size, cx = e.x + Math.cos(a) * o, cy = e.y + Math.sin(a) * o;
+    ctx.globalAlpha = T.facing_alpha; ctx.fillStyle = T.ink; ctx.beginPath();
+    ctx.moveTo(cx + Math.cos(a) * z, cy + Math.sin(a) * z); ctx.lineTo(cx + Math.cos(a + 2.4) * z, cy + Math.sin(a + 2.4) * z); ctx.lineTo(cx + Math.cos(a - 2.4) * z, cy + Math.sin(a - 2.4) * z); ctx.fill(); ctx.globalAlpha = 1;
+  }
   drawSwipe(ctx, world, e);
   if (e.channel) { // disguise progress, visible to everyone
     const f = (world.time - e.channel.start) / (e.channel.until - e.channel.start);
