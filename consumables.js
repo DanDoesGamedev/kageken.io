@@ -31,6 +31,7 @@ export function useConsumable(world, user, id, tap = null) {
     }
     case 'projectile':
       if (!tap) return false;
+      user.armedAt = world.time; // kunai throw shows the sword (#84)
       if (!user.onRoof) world.projectiles.push({ x: user.x, y: user.y, ox: user.x, oy: user.y, dx: aim.x, dy: aim.y, speed: c.speed, range: c.range, damage: c.damage, owner: user });
       break; // thrown from a roof: charge spent, kunai wasted
     case 'disguise': user.channel = { id, start: world.time, until: world.time + c.channel_s }; break;
