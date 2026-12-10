@@ -74,8 +74,9 @@ function drawSwipe(ctx, world, e) {
   const a = Math.atan2(e.dir.y, e.dir.x), h = e.unit.sword_arc_deg * Math.PI / 360, R = e.unit.sword_range, k = Math.min(1, f / T.swipe_sweep_frac);
   ctx.globalAlpha = 1 - f;
   ctx.fillStyle = T.swipe_fill; ctx.beginPath(); ctx.moveTo(e.x, e.y); ctx.arc(e.x, e.y, R, a - h, a - h + 2 * h * k); ctx.closePath(); ctx.fill();
-  ctx.strokeStyle = T.accent; ctx.lineWidth = T.swipe_edge_w; ctx.beginPath(); ctx.arc(e.x, e.y, R, a - h, a + h); ctx.stroke();
-  const b = a - h + 2 * h * k; ctx.lineWidth = T.swipe_blade_w; ctx.strokeStyle = T.ink;
+  const wt = e.unit.swipe_weight ?? 1; // #63: heavier samurai swipe (units.json)
+  ctx.strokeStyle = T.accent; ctx.lineWidth = T.swipe_edge_w * wt; ctx.beginPath(); ctx.arc(e.x, e.y, R, a - h, a + h); ctx.stroke();
+  const b = a - h + 2 * h * k; ctx.lineWidth = T.swipe_blade_w * wt; ctx.strokeStyle = T.ink;
   ctx.beginPath(); ctx.moveTo(e.x + Math.cos(b) * 0.5, e.y + Math.sin(b) * 0.5); ctx.lineTo(e.x + Math.cos(b) * R, e.y + Math.sin(b) * R); ctx.stroke();
   ctx.globalAlpha = 1;
 }

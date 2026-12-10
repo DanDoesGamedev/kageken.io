@@ -47,5 +47,9 @@ const t = (n, r) => res.push([n, r]);
   n.x = -3; w.time = 0.5; updateReveals(w); t('still shown just after leaving (fade)', n.nearUntil > w.time);
   w.time = 2; updateReveals(w); t('gone after the fade', n.nearUntil < w.time);
   const c = put(w, 'civilian', 0.5, 0, 1); updateReveals(w); t('civilians are never revealed', !c.nearUntil); }
+{ // #63: the samurai swipe is wider, longer and heavier than a ninja's (data), and the drawn arc is the hit area
+  const S = data.units.samurai, N = data.units.ninja; t('samurai arc wider, range longer, swipe heavier', S.sword_arc_deg > N.sword_arc_deg && S.sword_range > N.sword_range && S.swipe_weight > N.swipe_weight);
+  const w = mk(), s = put(w, 'samurai', 0, 0), edge = put(w, 'ninja', S.sword_range - 0.01, 0, -1), out = put(w, 'ninja', S.sword_range + 0.01, 0.3, -1); s.speed = 1; attack(w, s);
+  t('hit area = drawn arc (inside hit, just outside missed)', edge.hp < 4 && out.hp === 4); }
 for (const [n, r] of res) console.log(r ? 'PASS' : 'FAIL', n);
 process.exit(res.every(x => x[1]) ? 0 : 1);
