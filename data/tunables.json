@@ -182,6 +182,8 @@
   "cd_ring_gap": 0.45,
   "cd_ring_step": 0.3,
   "cd_ring_w": 0.14,
+  "nameplate_px": 0.8,
+  "nameplate_up": 1.15,
   "ninja_sword_show_s": 3,
   "sword_len": 0.9,
   "sword_w": 0.14,
