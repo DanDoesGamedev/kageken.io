@@ -1,12 +1,10 @@
-// Ninja consumables: smoke, grapple, noisemaker, kunai, disguise. Loadout = loadout_types random types x loadout_charges. Pure (no DOM).
+// Ninja consumables: smoke, grapple, noisemaker, kunai, disguise (shown as Clothes change). Loadout = the unit's fixed `loadout` data row (#112). Pure (no DOM).
 import { insideBuilding } from './vision.js';
 import { solidAt } from './player.js';
 import { isBlocking, damage } from './combat.js';
 
 export function assignLoadout(world, e) {
-  const T = world.T, ids = Object.keys(world.data.consumables), pick = [];
-  while (pick.length < Math.min(T.loadout_types, ids.length)) { const id = ids[Math.floor(world.rand() * ids.length)]; if (!pick.includes(id)) pick.push(id); }
-  e.loadout = pick.map(id => ({ id, charges: T.loadout_charges }));
+  e.loadout = (e.unit.loadout ?? []).map(s => ({ id: s.id, charges: s.charges }));
 }
 
 export const inCloud = (world, e) => world.clouds.some(c => c.until > world.time && Math.hypot(c.x - e.x, c.y - e.y) <= c.r);

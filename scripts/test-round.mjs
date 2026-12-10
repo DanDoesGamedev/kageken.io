@@ -10,7 +10,7 @@ const res = [], t = (n, r) => res.push([n, r]);
 const cnt = (w, r) => w.entities.filter(e => e.role === r).length;
 for (const [n, nn, ss] of [[4, 2, 2], [5, 3, 2], [6, 3, 3], [7, 4, 3], [8, 5, 3]]) { const w = setupRound(data, { seed: 's', role: 'random', players: n }); t(`${n} players = ${nn}N:${ss}S, never 2× ninja`, cnt(w, 'ninja') === nn && cnt(w, 'samurai') === ss && nn < 2 * ss + 1); }
 { const w = setupRound(data, { seed: 's', role: 'samurai', players: 8 }); t('chosen role honoured, 1 human + bots', w.player.role === 'samurai' && w.entities.filter(e => e.bot).length === 7);
-  t('every ninja has a loadout', w.entities.filter(e => e.role === 'ninja').every(e => e.loadout?.length === 3)); t('30 civilians + target', cnt(w, 'civilian') === 30 && cnt(w, 'target') === 1);
+  t('every ninja has a loadout', w.entities.filter(e => e.role === 'ninja').every(e => e.loadout?.length === 5)); t('30 civilians + target', cnt(w, 'civilian') === 30 && cnt(w, 'target') === 1);
   t('no winner at start', !checkWin(w)); }
 { const w = setupRound(data, { seed: 's', role: 'ninja', players: 6 }); kill(w, w.target, w.player); t('target dead = ninja win', checkWin(w)?.team === 'ninja'); }
 { const w = setupRound(data, { seed: 's', role: 'ninja', players: 6 }); w.entities.filter(e => e.role === 'samurai').forEach(e => kill(w, e, null)); t('all samurai dead = ninja win', checkWin(w)?.team === 'ninja'); }

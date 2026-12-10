@@ -14,7 +14,9 @@ const ninja = (w, x = 90, y = 104) => spawn(w, 'ninja', x, y, { dir: { x: 1, y: 
 const civ = (w, x, y) => spawn(w, 'civilian', x, y, { dir: { x: -1, y: 0 }, ai: { state: 'routine', wps: [{ x, y }], i: 0, wait: 99, delay: 0, stuckT: 0, lx: x, ly: y } });
 const res = [], t = (n, r) => res.push([n, r]);
 const run = (w, secs) => { for (let i = 0; i < secs * 30; i++) { w.time += 1 / 30; w.entities.forEach(e => e.ai && e.alive && updateCivilian(w, e, 1 / 30)); updateConsumables(w, 1 / 30); } };
-{ const w = mk(), n = ninja(w); assignLoadout(w, n); t('loadout: 3 distinct types x 3 charges', n.loadout.length === 3 && new Set(n.loadout.map(l => l.id)).size === 3 && n.loadout.every(l => l.charges === 3)); }
+{ const w = mk(), n = ninja(w); assignLoadout(w, n); const c = Object.fromEntries(n.loadout.map(l => [l.id, l.charges]));
+  t('fixed loadout: kunai 3, clothes change, smoke, grapple, noisemaker 1', n.loadout.length === 5 && c.kunai === 3 && c.disguise === 1 && c.smoke === 1 && c.grapple === 1 && c.noisemaker === 1);
+  const n2 = ninja(w); assignLoadout(w, n2); t('loadout is the same for every ninja', JSON.stringify(n2.loadout) === JSON.stringify(n.loadout)); }
 const give = (e, ...ids) => { e.loadout = ids.map(id => ({ id, charges: 3 })); };
 { const w = mk(), n = ninja(w), s = spawn(w, 'samurai', 92, 104); give(n, 'smoke'); n.noise = { id: 'run_soft', r: 8, t: 0 };
   t('smoke cloud 5 s', useConsumable(w, n, 'smoke') && inCloud(w, n) && n.loadout[0].charges === 2);
