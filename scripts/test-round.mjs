@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from '../data.js';
 import { setupRound, checkWin, updateView } from '../round.js';
 import { kill } from '../combat.js';
+import { isTeammate } from '../render.js';
 import { useConsumable } from '../consumables.js';
 const read = n => JSON.parse(readFileSync(new URL(`../data/${n}.json`, import.meta.url)));
 const T = read('tunables'), by = rows => Object.fromEntries(rows.map(r => [r.id, resolve(r, T)]));
@@ -35,5 +36,8 @@ for (const [n, nn, ss] of [[4, 2, 2], [5, 3, 2], [6, 3, 3], [7, 4, 3], [8, 5, 3]
   const cfg = { seed: 's', role: 'ninja', players: 6 }, w = setupRound(data, cfg), p = w.player, full = JSON.stringify(p.loadout);
   useConsumable(w, p, 'smoke'); const spent = p.loadout.find(l => l.id === 'smoke').charges;
   const w2 = setupRound(data, { ...cfg, seed: 'next' }); t('loadout refreshes each round', spent === 0 && JSON.stringify(w2.player.loadout) === full); }
+{ // #67 nameplates only on same-team players
+  const w = setupRound(data, { seed: 's', role: 'ninja', players: 6 }), p = w.player, by = r => w.entities.find(e => e.role === r && e !== p);
+  t('nameplates: ninja see ninja, not samurai, civilians or the target', isTeammate(p, by('ninja')) && !isTeammate(p, by('samurai')) && !isTeammate(p, by('civilian')) && !isTeammate(p, w.target) && !isTeammate(p, p)); }
 for (const [n, r] of res) console.log(r ? 'PASS' : 'FAIL', n);
 process.exit(res.every(x => x[1]) ? 0 : 1);

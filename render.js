@@ -30,6 +30,7 @@ export function draw(ctx, canvas, world, cam, input) {
   if (p.role === 'samurai' && world.target?.alive) drawOrder(ctx, world, p);
   for (const f of world.fx) if (world.time - f.at < f.s && (canSee(world, p, f) || Math.hypot(f.x - p.x, f.y - p.y) < 1)) drawFx(ctx, world, f);
   if (p === world.player && p.alive) drawCooldowns(ctx, world, p);
+  for (const e of shown) if (isTeammate(p, e)) drawNameplate(ctx, world, e);
   const pick = pickedUnit(world, p, cam, canvas, input?.pointer, shown);
   if (pick) drawReticle(ctx, world, pick.e, pick.alpha);
   for (const [e, k] of marks) drawRing(ctx, world, e, k);
@@ -259,6 +260,16 @@ function drawCooldowns(ctx, world, p) {
     ctx.globalAlpha = 0.25; ctx.strokeStyle = T.ink; ctx.lineWidth = T.cd_ring_w; ctx.beginPath(); ctx.arc(p.x, p.y, r, 0, 7); ctx.stroke();
     ctx.globalAlpha = 0.85; ctx.strokeStyle = T.accent; ctx.beginPath(); ctx.arc(p.x, p.y, r, -Math.PI / 2, -Math.PI / 2 + 2 * Math.PI * a.frac); ctx.stroke(); ctx.globalAlpha = 1;
     if (a.secs) { ctx.fillStyle = T.accent; ctx.font = 'bold 0.6px system-ui'; ctx.textAlign = 'center'; ctx.fillText(a.secs, p.x, p.y + r + 0.75); } }
+}
+
+// #67 nameplates: same-team players only (ninja see ninja, samurai see samurai), and only units already drawn for the viewer.
+export const isTeammate = (viewer, e) => e !== viewer && (e.role === 'ninja' || e.role === 'samurai') && e.role === viewer.role;
+function drawNameplate(ctx, world, e) {
+  const T = world.T, y = e.y - (e.unit.body_r ?? T.body_r) - T.nameplate_up;
+  ctx.font = `${T.nameplate_px}px system-ui`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  const w = ctx.measureText(e.name).width + 0.5, h = T.nameplate_px * 1.3;
+  ctx.fillStyle = 'rgba(232,223,200,0.85)'; ctx.fillRect(e.x - w / 2, y - h / 2, w, h);
+  ctx.fillStyle = T.ink; ctx.fillText(e.name, e.x, y + 0.03);
 }
 
 function drawRing(ctx, world, e, kind) {
