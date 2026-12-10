@@ -173,6 +173,8 @@
   "mark_glow": "rgba(179,38,43,0.18)",
   "mark_pop_s": 0.4,
   "mark_fade_s": 2,
+  "yell_anim_s": 0.9,
+  "yell_rings": 3,
   "ninja_sword_show_s": 3,
   "sword_len": 0.9,
   "sword_w": 0.14,

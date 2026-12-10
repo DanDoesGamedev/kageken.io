@@ -26,6 +26,7 @@ export function draw(ctx, canvas, world, cam, input) {
   drawFog(ctx, world, p);
   drawRoute(ctx, world);
   const marks = world.entities.filter(e => e.alive && e !== p).map(e => [e, markKind(world, p, e)]).filter(m => m[1]);
+  for (const e of world.entities) if (e.alive && world.time - (e.yellAt ?? -99) < T.yell_anim_s && (e === p || canSee(world, p, e))) drawYell(ctx, world, e);
   for (const [e, k] of marks) drawRing(ctx, world, e, k);
   for (const [e, k] of marks) if (k === 'mark') drawMarkTimer(ctx, world, e);
   if (p.markedUntil > world.time && p.role === 'ninja') drawMarkTimer(ctx, world, p); // #59: a ninja sees its own mark
@@ -174,6 +175,18 @@ function drawMarkTimer(ctx, world, e) {
   ctx.strokeStyle = T.accent; ctx.lineWidth = T.mark_timer_w; ctx.beginPath(); ctx.arc(e.x, e.y, R, -Math.PI / 2, -Math.PI / 2 + 2 * Math.PI * left / total); ctx.stroke();
   const by = e.y - R - 0.55; ctx.fillStyle = T.accent; ctx.beginPath(); ctx.arc(e.x + R * 0.8, by + 0.2, 0.42, 0, 7); ctx.fill();
   ctx.fillStyle = T.background; ctx.font = 'bold 0.65px system-ui'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('!', e.x + R * 0.8, by + 0.23);
+  ctx.restore();
+}
+
+// #57 Yell: rings race out to yell_range and fade; three speech lines burst toward where they yelled.
+function drawYell(ctx, world, e) {
+  const T = world.T, f = (world.time - e.yellAt) / T.yell_anim_s;
+  ctx.save(); ctx.strokeStyle = T.accent;
+  for (let i = 0; i < T.yell_rings; i++) { const g = f - i * 0.15; if (g <= 0 || g >= 1) continue;
+    ctx.globalAlpha = (1 - g) * 0.8; ctx.lineWidth = 0.25 * (1 - g) + 0.05; ctx.beginPath(); ctx.arc(e.x, e.y, 0.8 + g * (T.yell_range - 0.8), 0, 7); ctx.stroke(); }
+  ctx.globalAlpha = Math.max(0, 1 - f * 2); ctx.lineWidth = 0.18; ctx.lineCap = 'round';
+  for (const da of [-0.45, 0, 0.45]) { const a = e.yellDir + da, r0 = 0.8 + f * 1.2, r1 = r0 + 0.9;
+    ctx.beginPath(); ctx.moveTo(e.x + Math.cos(a) * r0, e.y + Math.sin(a) * r0); ctx.lineTo(e.x + Math.cos(a) * r1, e.y + Math.sin(a) * r1); ctx.stroke(); }
   ctx.restore();
 }
 

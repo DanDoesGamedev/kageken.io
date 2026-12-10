@@ -15,6 +15,7 @@ const res = [], t = (n, r) => res.push([n, r]);
   t('yell hits a ninja, 30 s mark', useAbility(w, s, 'yell', { x: 108, y: 50 }) === 'hit' && n.markedUntil === 30);
   t('yell on cooldown (60 s)', useAbility(w, s, 'yell', { x: 108, y: 50 }) === false);
   w.time = 61; t('yell ready after 60 s', useAbility(w, s, 'yell', { x: 108, y: 56 }) === 'miss' && c.markedUntil === 0);
+  t('yell records yellAt for the shout animation', s.yellAt === 61 && Number.isFinite(s.yellDir));
   t('miss still starts the cooldown', s.cd.yell === 121);
   const ninja = spawn(w, 'ninja', 100, 50, {}); t('ninja cannot use samurai abilities', useAbility(w, ninja, 'yell', { x: 108, y: 50 }) === false); }
 { const w = mk(), s = spawn(w, 'samurai', 100, 50, { dir: { x: 1, y: 0 } }), tg = spawnTarget(w, 3); tg.x = 110; tg.y = 50;

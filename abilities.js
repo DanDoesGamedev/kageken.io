@@ -15,6 +15,7 @@ export function useAbility(world, user, id, tap = null) {
   let result = 'ok';
   if (a.effect === 'mark') {
     if (!tap) return false;
+    user.yellAt = world.time; user.yellDir = Math.atan2(tap.y - user.y, tap.x - user.x); // #57 shout animation
     const e = nearestTo(world, tap.x, tap.y, T.tap_pick_radius, x => x !== user && Math.hypot(x.x - user.x, x.y - user.y) <= T.yell_range && canSee(world, user, x));
     if (e && e.role === 'ninja') { e.markedUntil = world.time + a.duration; e.markedAt = world.time; result = 'hit'; } else result = 'miss'; // marking a civilian does nothing
     if (result === 'miss' && !a.cooldown_on_miss) return result;
