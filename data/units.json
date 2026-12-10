@@ -54,7 +54,8 @@
   "view_deg": "samurai_view_deg",
   "view_range": "samurai_view_range",
   "abilities": [],
-  "can_block": false
+  "can_block": false,
+  "samurai_immune": true
  },
  {
   "id": "civilian",
