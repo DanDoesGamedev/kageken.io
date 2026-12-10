@@ -19,7 +19,7 @@
   "backstab_bonus": 1,
   "marked_ninja_bonus": 1,
   "friendly_fire": true,
-  "samurai_strike_limit": 2,
+  "samurai_strike_limit": 3,
   "civilian_kill_ping_s": 10,
   "civilian_kill_flee_radius": 12,
   "mark_duration_s": 30,
