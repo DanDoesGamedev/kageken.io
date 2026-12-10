@@ -8,7 +8,7 @@ export function showMenu(T, onStart, defaults = {}) {
     <label>Role <select id="m-role"><option value="random">Random</option><option value="ninja">Ninja</option><option value="samurai">Samurai</option></select></label>
     <label>Players <select id="m-players">${[4, 5, 6, 7, 8].map(n => `<option ${n === (defaults.players ?? 6) ? 'selected' : ''}>${n}</option>`).join('')}</select></label>
     <label>Seed <input id="m-seed" value="${defaults.seed ?? Math.random().toString(36).slice(2, 7)}" maxlength="16"></label>
-    <button id="m-go">Play</button><small>Bots fill empty slots. Desktop: WASD, Shift run, F or click attack, 1-5 slots. Touch: drag, double-tap, bottom bar.</small></div>`;
+    <button id="m-go">Play</button><small>Bots fill empty slots. Desktop: WASD, Shift run, Space, F or click attack, 1-5 slots. Touch: drag, double-tap, bottom bar.</small></div>`;
   $('m-role').value = defaults.role ?? 'random';
   $('m-go').onclick = () => { o.hidden = true; onStart({ role: $('m-role').value, players: +$('m-players').value, seed: $('m-seed').value || 'kageken' }); };
 }
@@ -23,7 +23,7 @@ export function showResult(world, cfg, onAgain, onMenu) {
   $('r-menu').onclick = onMenu;
 }
 
-export const HOTKEYS = [['W A S D / arrows', 'Move (walk)'], ['Shift', 'Run'], ['F or click', 'Attack'], ['1 – 9', 'Select ability or item, then click the target'],
+export const HOTKEYS = [['W A S D / arrows', 'Move (walk)'], ['Shift', 'Run'], ['Space, F or click', 'Attack'], ['1 – 9', 'Select ability or item, then click the target'],
   ['E', 'Interact: climb a ladder, drop from a roof'], ['Tab', 'Spectate: next player'], ['Esc', 'Cancel selection'],
   ['Touch: drag', 'Move (short walks, long runs)'], ['Touch: double-tap', 'Attack'], ['Touch: icon, then tap', 'Use ability or item on a target'], ['Touch: Climb / Drop button', 'Interact (shown when available)']];
 
