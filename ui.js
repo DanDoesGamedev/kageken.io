@@ -23,7 +23,7 @@ export function showResult(world, cfg, onAgain, onMenu) {
   $('r-menu').onclick = onMenu;
 }
 
-export const HOTKEYS = [['W A S D / arrows', 'Move (walk)'], ['Shift', 'Run'], ['F or click', 'Attack'], ['1 – 5', 'Select ability or item, then click the target'],
+export const HOTKEYS = [['W A S D / arrows', 'Move (walk)'], ['Shift', 'Run'], ['F or click', 'Attack'], ['1 – 9', 'Select ability or item, then click the target'],
   ['E', 'Climb a ladder'], ['Space', 'Drop from a roof'], ['Tab', 'Spectate: next player'], ['Esc', 'Cancel selection'],
   ['Touch: drag', 'Move (short walks, long runs)'], ['Touch: double-tap', 'Attack'], ['Touch: icon, then tap', 'Use ability or item on a target']];
 
