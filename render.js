@@ -11,7 +11,7 @@ export function draw(ctx, canvas, world, cam, input) {
   drawMap(ctx, world);
   const inside = insideBuilding(v, p.x, p.y);
   // Units: only what the viewer's cone and line of sight reveal (the target is always known to everyone).
-  const shown = world.entities.filter(e => e.alive && ((e.role === 'target' && !inCloud(world, e)) || canSee(world, p, e) || (p.role === 'samurai' && e.markedUntil > world.time)));
+  const shown = world.entities.filter(e => e.alive && ((e.role === 'target' && !inCloud(world, e)) || canSee(world, p, e) || (p.role === 'samurai' && (e.markedUntil > world.time || e.revealedUntil > world.time))));
   for (const e of shown) if (!e.onRoof) drawEntity(ctx, world, e, inCloud(world, e));
   for (const k of world.projectiles) { ctx.strokeStyle = T.ink; ctx.lineWidth = 0.2; ctx.beginPath(); ctx.moveTo(k.x, k.y); ctx.lineTo(k.x - k.dx, k.y - k.dy); ctx.stroke(); }
   for (const b of v.buildings) { // roofs hide interiors unless the viewer is inside or a door is open
@@ -102,13 +102,14 @@ export function markKind(world, viewer, e) {
   if (inCloud(world, e)) return null; // smoke hides indicators
   if (e.pingUntil > world.time) return 'ping';
   if (e.markedUntil > world.time && viewer.role === 'samurai') return 'mark';
+  if (e.revealedUntil > world.time && viewer.role === 'samurai') return 'reveal'; // #83, distinct from a Yell mark
   if (noiseMarked(world, viewer, e)) return 'noise';
   return null;
 }
 
 function drawRing(ctx, world, e, kind) {
-  const T = world.T; ctx.lineWidth = 0.2; ctx.strokeStyle = kind === 'noise' ? T.ink : T.accent;
-  ctx.setLineDash(kind === 'noise' ? [0.4, 0.4] : []);
+  const T = world.T; ctx.lineWidth = 0.2; ctx.strokeStyle = kind === 'noise' ? T.ink : kind === 'reveal' ? T.reveal_color : T.accent;
+  ctx.setLineDash(kind === 'noise' ? [0.4, 0.4] : kind === 'reveal' ? [0.9, 0.35] : []);
   ctx.beginPath(); ctx.arc(e.x, e.y, kind === 'noise' ? 1.3 : 1.1, 0, 7); ctx.stroke(); ctx.setLineDash([]);
 }
 
@@ -120,7 +121,7 @@ function drawEdgeIndicators(ctx, canvas, world, cam, marks) {
     if (sx >= 0 && sx <= W && sy >= 0 && sy <= H) continue;
     const dx = sx - W / 2, dy = sy - H / 2, k = Math.min((W / 2 - m) / Math.abs(dx || 1e-9), (H / 2 - m) / Math.abs(dy || 1e-9));
     const x = W / 2 + dx * k, y = H / 2 + dy * k, a = Math.atan2(dy, dx), r = 9 * devicePixelRatio;
-    ctx.fillStyle = kind === 'noise' ? world.T.ink : world.T.accent;
+    ctx.fillStyle = kind === 'noise' ? world.T.ink : kind === 'reveal' ? world.T.reveal_color : world.T.accent;
     ctx.beginPath(); ctx.moveTo(x + Math.cos(a) * r, y + Math.sin(a) * r);
     ctx.lineTo(x + Math.cos(a + 2.5) * r, y + Math.sin(a + 2.5) * r); ctx.lineTo(x + Math.cos(a - 2.5) * r, y + Math.sin(a - 2.5) * r); ctx.fill();
   }

@@ -14,7 +14,7 @@ export function initBot(world, b) {
 
 const toward = (b, p) => ({ x: p.x - b.x, y: p.y - b.y });
 // Obviously hostile: pinged, marked, mid-swing, or (while the target is under attack) anyone close to the target.
-const hostile = (world, e) => e.role !== 'samurai' && e.role !== 'target' && (e.pingUntil > world.time || e.markedUntil > world.time || e.attackUntil > world.time
+const hostile = (world, e) => e.role !== 'samurai' && e.role !== 'target' && (e.pingUntil > world.time || e.markedUntil > world.time || e.revealedUntil > world.time || e.attackUntil > world.time
   || (world.time - (world.target.hurtAt ?? -99) < world.T.bot_alarm_s && Math.hypot(e.x - world.target.x, e.y - world.target.y) < world.T.bot_alarm_radius));
 
 export function updateBot(world, b, dt) {

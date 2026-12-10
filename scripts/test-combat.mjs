@@ -2,7 +2,7 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from '../data.js';
 import { makeWorld, spawn } from '../world.js';
-import { attack } from '../combat.js';
+import { attack, updateReveals } from '../combat.js';
 const read = n => JSON.parse(readFileSync(new URL(`../data/${n}.json`, import.meta.url)));
 const T = read('tunables'), by = rows => Object.fromEntries(rows.map(r => [r.id, resolve(r, T)]));
 const data = { tunables: T, units: by(read('units')), noise: by(read('noise')) };
@@ -32,5 +32,14 @@ const t = (n, r) => res.push([n, r]);
 { const w = mk(), sm = put(w, 'samurai', 0, 0), tg = put(w, 'target', 1, 0, -1); tg.hp = tg.maxHp = 8; attack(w, sm); t('samurai sweep skips the target', tg.hp === tg.maxHp);
   const w2 = mk(), n = put(w2, 'ninja', 0, 0), tg2 = put(w2, 'target', 1, 0, -1); tg2.hp = tg2.maxHp = 8; attack(w2, n); t('ninja sweep still hurts the target', tg2.hp === tg2.maxHp - 2); }
 { const w = mk(), n = put(w, 'ninja', 0, 0); attack(w, n); t('attack roots the attacker for attack_root_s', Math.abs(n.swingUntil - (w.time + T.attack_root_s)) < 1e-9 && T.attack_root_s <= T.attack_cooldown_s); }
+{ // #83 hit reveal
+  const w = mk(), n = put(w, 'ninja', 0, 0), s = put(w, 'samurai', 1, 0, 1); attack(w, n);
+  t('hit on samurai reveals ninja for hit_reveal_s', s.hp < 8 && n.revealedUntil === T.hit_reveal_s);
+  const w2 = mk(), n2 = put(w2, 'ninja', 0, 0), s3 = put(w2, 'samurai', 1.5, 0, -1); n2.revealedUntil = 99; w2.time = 1; attack(w2, s3);
+  t('reveal gives no marked bonus (3 dmg, not 4)', n2.hp === 1);
+  const w3 = mk(), n3 = put(w3, 'ninja', 0, 0), watch = put(w3, 'samurai', 5, 0, -1); n3.revealedUntil = 2; w3.time = 1.5; updateReveals(w3);
+  t('reveal refreshes while a samurai sees the ninja', n3.revealedUntil === 1.5 + T.hit_reveal_s);
+  watch.dir = { x: 1, y: 0 }; n3.revealedUntil = 2; updateReveals(w3); t('no refresh when unseen', n3.revealedUntil === 2);
+  const w4 = mk(), n4 = put(w4, 'ninja', 0, 0), s4 = put(w4, 'samurai', 1.5, 0, -1); attack(w4, n4); t('blocked hit does not reveal', n4.revealedUntil === 0); }
 for (const [n, r] of res) console.log(r ? 'PASS' : 'FAIL', n);
 process.exit(res.every(x => x[1]) ? 0 : 1);

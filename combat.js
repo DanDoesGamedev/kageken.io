@@ -1,6 +1,7 @@
 // Combat: sword sweeps, backstab, marked-ninja bonus, samurai auto-block, friendly fire, deaths, strikes. Pure (no DOM).
 import { emitNoise } from './noise.js';
 import { scare } from './civilians.js';
+import { canSee } from './vision.js';
 
 const deg = r => r * 180 / Math.PI;
 const angleBetween = (ax, ay, bx, by) => { const m = Math.hypot(ax, ay) * Math.hypot(bx, by); return m ? deg(Math.acos(Math.max(-1, Math.min(1, (ax * bx + ay * by) / m)))) : 0; };
@@ -36,7 +37,14 @@ export function damage(world, v, dmg, by) {
   if (!v.alive) return;
   v.hp -= dmg;
   if (v.role === 'target') v.hurtAt = world.time;
+  if (by?.role === 'ninja' && v.role === 'samurai' && dmg > 0) by.revealedUntil = world.time + world.T.hit_reveal_s; // #83: no damage bonus
   if (v.hp <= 0) kill(world, v, by);
+}
+
+// #83: a revealed ninja stays revealed while any living samurai can see it.
+export function updateReveals(world) {
+  const sam = world.entities.filter(e => e.alive && e.role === 'samurai');
+  for (const n of world.entities) if (n.alive && n.revealedUntil > world.time && sam.some(s => canSee(world, s, n))) n.revealedUntil = world.time + world.T.hit_reveal_s;
 }
 
 export function kill(world, v, by) {
