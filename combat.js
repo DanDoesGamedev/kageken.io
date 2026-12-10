@@ -60,13 +60,13 @@ export function updateReveals(world) {
 }
 
 export function kill(world, v, by) {
-  const T = world.T; v.alive = false; v.hp = 0;
+  const T = world.T; v.alive = false; v.hp = 0; v.diedAt = world.time;
   world.feed.push({ t: world.time, text: by ? `${by.name} killed ${v.name}` : `${v.name} died`, killer: by?.id, victim: v.id });
   if (v.role === 'civilian') scare(world, v.x, v.y, T.civilian_kill_flee_radius, 0.5);
   if (!by) return;
   if (by.role === 'ninja' && v.role === 'civilian') by.pingUntil = Math.max(by.pingUntil, world.time + T.civilian_kill_ping_s);
   if (by.role === 'samurai' && (v.role === 'civilian' || v.role === 'samurai') && by !== v) {
     by.strikes++;
-    if (by.strikes >= T.samurai_strike_limit) { by.alive = false; by.hp = 0; by.permanentDeath = true; world.feed.push({ t: world.time, text: `${by.name} committed seppuku`, victim: by.id }); } // seppuku is permanent: no respawn (#88)
+    if (by.strikes >= T.samurai_strike_limit) { by.alive = false; by.hp = 0; by.diedAt = world.time; by.permanentDeath = true; world.feed.push({ t: world.time, text: `${by.name} committed seppuku`, victim: by.id }); } // seppuku is permanent: no respawn (#88)
   }
 }
