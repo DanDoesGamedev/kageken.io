@@ -2,6 +2,7 @@ import { canSee, insideBuilding } from './vision.js';
 import { noiseMarked } from './noise.js';
 import { inCloud } from './consumables.js';
 import { bodyR } from './world.js';
+import { revealedTo } from './combat.js';
 // Drawing. Reads world state; never changes it.
 export function draw(ctx, canvas, world, cam, input) {
   const T = world.T, v = world.village, p = world.view, d = devicePixelRatio;
@@ -12,7 +13,7 @@ export function draw(ctx, canvas, world, cam, input) {
   drawMap(ctx, world);
   const inside = insideBuilding(v, p.x, p.y);
   // Units: only what the viewer's cone and line of sight reveal. Samurai always know the target (#68); ninja must find it (#69).
-  const shown = world.entities.filter(e => e.alive && (targetKnown(world, p, e) || canSee(world, p, e) || (p.role === 'samurai' && (e.markedUntil > world.time || e.revealedUntil > world.time || e.nearUntil > world.time))));
+  const shown = world.entities.filter(e => e.alive && (targetKnown(world, p, e) || canSee(world, p, e) || (p.role === 'samurai' && (e.markedUntil > world.time || revealedTo(world, p, e)))));
   for (const e of world.entities) if (!e.alive && world.time - (e.diedAt ?? -99) < T.death_anim_s && (targetKnown(world, p, e) || canSee(world, p, e))) drawDeath(ctx, world, e);
   for (const e of shown) if (!e.onRoof) drawEntity(ctx, world, e, inCloud(world, e));
   for (const k of world.projectiles) { ctx.strokeStyle = T.ink; ctx.lineWidth = 0.2; ctx.beginPath(); ctx.moveTo(k.x, k.y); ctx.lineTo(k.x - k.dx, k.y - k.dy); ctx.stroke(); }
@@ -171,7 +172,7 @@ export function markKind(world, viewer, e) {
   if (inCloud(world, e)) return null; // smoke hides indicators
   if (e.pingUntil > world.time) return 'ping';
   if (e.markedUntil > world.time && viewer.role === 'samurai') return 'mark';
-  if ((e.revealedUntil > world.time || e.nearUntil > world.time) && viewer.role === 'samurai') return 'reveal'; // #83 hit, #111 too close; distinct from a Yell mark
+  if (revealedTo(world, viewer, e)) return 'reveal'; // #83 hit, #111 too close; distinct from a Yell mark
   if (noiseMarked(world, viewer, e)) return 'noise';
   return null;
 }
