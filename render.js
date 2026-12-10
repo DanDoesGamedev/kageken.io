@@ -90,6 +90,12 @@ export function drawEntity(ctx, world, e, outline = false) {
   ctx.strokeStyle = T.ink; ctx.lineWidth = 0.15;
   const r = bodyR(world, e);
   ctx.beginPath(); ctx.arc(e.x, e.y, r, 0, 7); outline ? ctx.stroke() : (ctx.fill(), ctx.stroke());
+  if (e.role === 'target') { // #66: halo ring + floating diamond marker, never worn by anyone else
+    ctx.strokeStyle = T.accent; ctx.lineWidth = T.target_halo_w; ctx.beginPath(); ctx.arc(e.x, e.y, r + T.target_halo_gap, 0, 7); ctx.stroke();
+    const my = e.y - r - T.target_marker_up, z = T.target_marker_size; ctx.fillStyle = T.accent;
+    ctx.beginPath(); ctx.moveTo(e.x, my - z); ctx.lineTo(e.x + z * 0.7, my); ctx.lineTo(e.x, my + z); ctx.lineTo(e.x - z * 0.7, my); ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = T.ink; ctx.lineWidth = 0.08; ctx.stroke(); ctx.lineWidth = 0.15;
+  }
   if (e.role === 'samurai' && !outline) { // #65 silhouette: paper crest band, readable at a glance
     ctx.strokeStyle = T.background; ctx.lineWidth = T.samurai_crest_w; ctx.beginPath(); ctx.arc(e.x, e.y, r * 0.55, 0, 7); ctx.stroke(); ctx.strokeStyle = T.ink; ctx.lineWidth = 0.15;
   }
