@@ -40,6 +40,9 @@
     #bar .ico { font-size: 22px; display: block; line-height: 30px; } #bar .lbl { font-size: 9px; display: block; }
     #bar .key { position: absolute; top: 1px; right: 4px; font-size: 9px; opacity: .6; }
     #bar .cd { position: absolute; inset: 0; display: grid; place-items: center; font-weight: 700; color: #b3262b; }
+    #route { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(max(8px, env(safe-area-inset-bottom)) + 66px); width: min(60vw, 280px); height: 14px; display: flex; align-items: center; gap: 6px; font-size: 11px; font-weight: 700; color: #b3262b; pointer-events: none; }
+    #route .track { position: relative; flex: 1; height: 8px; border: 2px solid #2b2b2b; border-radius: 6px; background: #e8dfc8cc; overflow: hidden; }
+    #route .track i { position: absolute; inset: 0 auto 0 0; background: #b3262b; }
     .quit { position: fixed; top: 12px; left: 12px; padding: 6px 12px; border: 1px solid #b3262b;
             color: #b3262b; text-decoration: none; border-radius: 6px; background: #e8dfc8cc; }
   </style>
@@ -52,6 +55,7 @@
   <div id="hp"><i></i><span></span></div>
   <button id="gear" aria-label="Settings">⚙</button>
   <div id="feed"></div>
+  <div id="route" title="Target route progress"><span>A</span><div class="track"><i></i></div><span>B</span></div>
   <button id="interact" hidden></button>
   <div id="overlay" hidden></div>
   <script type="module" src="game.js"></script>

@@ -13,7 +13,7 @@ import { useConsumable, updateConsumables } from './consumables.js';
 import { setupRound, checkWin, updateView } from './round.js';
 import { initBot, updateBot } from './bots.js';
 import { draw } from './render.js';
-import { showMenu, showResult, updateFeed, showSettings, updateHud } from './ui.js';
+import { showMenu, showResult, updateFeed, showSettings, updateHud, updateRouteBar } from './ui.js';
 import { loadSettings, saveSettings } from './settings.js';
 
 const canvas = document.getElementById('game'), ctx = canvas.getContext('2d');
@@ -72,7 +72,7 @@ function frame(now = last) {
     }
     input.setInteract(p.alive && !p.channel && !world.winner ? availableInteract(p, world.village, T) : null);
     cam.x = v.x; cam.y = v.y;
-    draw(ctx, canvas, world, cam, input); updateFeed(world); updateHud(world);
+    draw(ctx, canvas, world, cam, input); updateFeed(world); updateHud(world); updateRouteBar(world);
   }
   requestAnimationFrame(frame);
 }

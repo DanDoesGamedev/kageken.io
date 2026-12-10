@@ -46,6 +46,13 @@ export function updateHud(world) {
   el.lastElementChild.textContent = `${v.name === 'You' ? '' : v.name + ' · '}HP ${Math.ceil(v.hp)}/${v.maxHp}` + (v.role === 'samurai' ? ` · strikes ${v.strikes}/${world.T.samurai_strike_limit}` : '');
 }
 
+// Route progress bar (#109): how far the target is from A to B, shown to both teams.
+export const routeProgress = world => { const t = world.target; return t ? Math.max(0, Math.min(1, t.routeS / (t.route.total || 1))) : 0; };
+export function updateRouteBar(world) {
+  const w = (routeProgress(world) * 100).toFixed(1) + '%', el = $('route').querySelector('i');
+  if (el.style.width !== w) el.style.width = w;
+}
+
 export function updateFeed(world) {
   const T = world.T, el = $('feed'), rows = world.feed.filter(f => world.time - f.t < T.feed_show_s).slice(-T.feed_max);
   const html = rows.map(f => `<div>${f.text}</div>`).join('');
