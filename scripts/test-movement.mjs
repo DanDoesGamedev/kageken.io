@@ -28,5 +28,12 @@ const ok = [
   const q = makePlayer(units.ninja, vv); q.x = 1; q.y = 1;
   ok.push(['E at a ladder offers climb and climbs', near === 'climb' && up], ['E on a roof offers drop and drops', onRoofAct === 'drop' && !p.onRoof],
     ['no action away from ladders', availableInteract(q, vv, T) === null], ['priority order comes from tunables', availableInteract({ onRoof: true }, vv, { ...T, interact_priority: ['climb', 'drop'] }) === 'drop']); }
+{ // #175 sprint is straight lines only: a slow curve (small turn each frame) ends it once the heading drifts past samurai_sprint_turn_deg
+  const p = makePlayer(units.samurai, v); p.x = 5; p.y = 5; let sprintedStraight = false, stillSprinting = false;
+  for (let t = 0; t < 1.5; t += 1 / 60) { step(p, { x: 1, y: 0, run: true }, 1 / 60, v, T); sprintedStraight ||= p.sprinting; }
+  const deg = T.samurai_sprint_turn_deg + 10, steps = 120;
+  let broke = false; for (let i = 1; i <= steps; i++) { const a = deg * i / steps * Math.PI / 180; step(p, { x: Math.cos(a), y: Math.sin(a), run: true }, 1 / 60, v, T); broke ||= !p.sprinting; }
+  stillSprinting = !broke;
+  ok.push(['sprint starts on a straight', sprintedStraight], ['slow curve past the turn limit ends the sprint', !stillSprinting]); }
 for (const [n, r] of ok) console.log(r ? 'PASS' : 'FAIL', n);
 process.exit(ok.every(o => o[1]) ? 0 : 1);
