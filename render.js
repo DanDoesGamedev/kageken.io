@@ -44,9 +44,12 @@ export function draw(ctx, canvas, world, cam, input) {
     ctx.beginPath(); ctx.arc(j.ox * d, j.oy * d, T.touch_run_px * d, 0, 7); ctx.stroke();
     ctx.fillStyle = T.accent; ctx.beginPath(); ctx.arc(j.px * d, j.py * d, 16 * d, 0, 7); ctx.fill(); ctx.globalAlpha = 1;
   }
-  ctx.fillStyle = T.ink; ctx.font = `${12 * d}px system-ui`; ctx.textAlign = 'right';
+  // #167 status line sits bottom-left just above the route bar (and so above the ability bar); the interact button owns the bottom-right.
+  ctx.fillStyle = T.ink; ctx.font = `${12 * d}px system-ui`; ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
   const st = p.sprinting ? 'sprint' : p.speed ? (p.speed > p.unit.walk_speed ? 'run' : 'walk') : 'idle';
-  ctx.fillText(`${world.player.alive ? '' : 'spectating · '}${p.role} · ${st} · seed ${v.seed}`, canvas.width - 12 * d, canvas.height - 12 * d);
+  const top = Math.min(...['route', 'bar'].map(id => globalThis.document?.getElementById(id)?.getBoundingClientRect().top ?? Infinity));
+  const y = (Number.isFinite(top) ? top - T.status_gap_px : canvas.height / d - 12) * d;
+  ctx.fillText(`${world.player.alive ? '' : 'spectating · '}${p.role} · ${st} · seed ${v.seed}`, 12 * d, y);
 }
 
 function drawMap(ctx, world) {
