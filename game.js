@@ -26,7 +26,8 @@ addEventListener('keydown', e => { if (e.key === 'Escape') document.getElementBy
 const cam = { x: 0, y: 0, s: 1 };
 const toWorld = (px, py) => ({ x: cam.x + (px * devicePixelRatio - canvas.width / 2) / cam.s, y: cam.y + (py * devicePixelRatio - canvas.height / 2) / cam.s });
 const input = createInput(canvas, T, toWorld);
-const useSlot = (id, tap) => { const p = world.player; return p.loadout ? useConsumable(world, p, id, tap) : useAbility(world, p, id, tap); };
+const useSlot = (id, tap) => { const p = world.player; if (id === 'attack') return p.alive && world.time >= (p.swingUntil ?? 0) && attack(world, p, null); return p.loadout ? useConsumable(world, p, id, tap) : useAbility(world, p, id, tap); };
+const ATTACK_SLOT = { id: 'attack', label: 'Attack', icon: '⚔', key: 'Spc', needsTarget: false }; // #53: attack on the bar, both teams
 input.onSlot(s => useSlot(s.id, null));
 addEventListener('keydown', e => { if (e.key === 'Tab') { e.preventDefault(); cycle = true; } });
 
@@ -35,9 +36,9 @@ function startRound(c) {
   world.entities.forEach(e => e.bot && initBot(world, e));
   const p = world.player;
   input.selected = null;
-  input.setSlots(p.loadout
+  input.setSlots([ATTACK_SLOT, ...(p.loadout
     ? p.loadout.map(l => ({ id: l.id, label: data.consumables[l.id].name, needsTarget: ['lure', 'projectile'].includes(data.consumables[l.id].effect) }))
-    : p.unit.abilities.map(id => ({ id, label: data.abilities[id].name, needsTarget: id !== 'clear_area' })));
+    : p.unit.abilities.map(id => ({ id, label: data.abilities[id].name, needsTarget: id !== 'clear_area' })))]);
   window.__kk = { world, player: p, village: world.village }; // debug/test hook
 }
 
@@ -67,7 +68,8 @@ function frame(now = last) {
     else if (!shownResult) { shownResult = true; showResult(world, cfg, () => { shownResult = false; startRound({ ...cfg, seed: Math.random().toString(36).slice(2, 7) }); }, () => { shownResult = false; showMenu(T, startRound, cfg); }); }
     const p = world.player, v = world.view;
     for (const s of input.slots) {
-      if (p.loadout) { const n = p.loadout.find(l => l.id === s.id).charges; input.slotState(s.id, '×' + n, n > 0 && p.alive); }
+      if (s.id === 'attack') { const cd = cooldownLeft(world, p, 'attack'); input.slotState('attack', cd > 0 ? cd.toFixed(1) : '', cd <= 0 && p.alive, cd / T.attack_cooldown_s); }
+      else if (p.loadout) { const n = p.loadout.find(l => l.id === s.id).charges; input.slotState(s.id, '×' + n, n > 0 && p.alive); }
       else { const cd = cooldownLeft(world, p, s.id); input.slotState(s.id, cd > 0 ? Math.ceil(cd) : '', cd <= 0 && p.alive, cd / (data.abilities[s.id].cooldown_s || 1)); }
     }
     input.setInteract(p.alive && !p.channel && !world.winner ? availableInteract(p, world.village, T) : null);
