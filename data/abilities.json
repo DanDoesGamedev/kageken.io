@@ -1,5 +1,5 @@
 [
-  { "id": "yell", "name": "Yell (mark)", "cooldown_s": 120, "cooldown_on_miss": true, "effect": "mark", "duration": "mark_duration_s", "targets": "ninja" },
+  { "id": "yell", "name": "Yell (mark)", "cooldown_s": 60, "cooldown_on_miss": true, "effect": "mark", "duration": "mark_duration_s", "targets": "ninja" },
   { "id": "direct_target", "name": "Direct target", "cooldown_s": 0, "effect": "order_target", "orders": ["stop", "move"] },
   { "id": "clear_area", "name": "Clear area", "cooldown_s": 30, "effect": "flee", "radius": 12, "max_delay_s": 2 }
 ]
