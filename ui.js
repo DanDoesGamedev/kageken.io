@@ -1,5 +1,24 @@
 // DOM overlays: start menu, kill feed, result screen. No game logic.
+import { drawEntity } from './render.js';
 const $ = id => document.getElementById(id);
+
+// #164 unit explainer cards: each unit row with an `explainer`, drawn by the in-game renderer (same shape, colour, sword).
+let unitData = null;
+export const setUnitData = d => { unitData = d; };
+export function unitCards(data = unitData) {
+  if (!data) return '';
+  const rows = Object.values(data.units).filter(u => u.explainer);
+  return `<div class="units">${rows.map(u => `<figure><canvas data-unit="${u.id}" width="96" height="96"></canvas><figcaption><b>${u.label ?? u.id}</b>${u.explainer}</figcaption></figure>`).join('')}</div>`;
+}
+export function drawUnitCards(root, data = unitData) {
+  if (!data) return;
+  for (const c of root.querySelectorAll('canvas[data-unit]')) {
+    const u = data.units[c.dataset.unit], ctx = c.getContext('2d'), T = data.tunables, s = c.width / 2.7;
+    const e = { unit: u, role: u.id, x: 0, y: 0.3, dir: { x: 0.6, y: 0.8 }, look: 2, alive: true, hp: u.hp, maxHp: u.hp, armedAt: -99, swipeAt: -99, blockedAt: -99, hitAt: -99, cd: {} };
+    ctx.clearRect(0, 0, c.width, c.height); ctx.save(); ctx.translate(c.width / 2, c.height / 2); ctx.scale(s, s);
+    drawEntity(ctx, { T, time: 0, data }, e); ctx.restore();
+  }
+}
 
 export function showMenu(T, onStart, defaults = {}) {
   const o = $('overlay');
@@ -8,7 +27,9 @@ export function showMenu(T, onStart, defaults = {}) {
     <label>Role <select id="m-role"><option value="random">Random</option><option value="ninja">Ninja</option><option value="samurai">Samurai</option></select></label>
     <label>Players <select id="m-players">${[4, 5, 6, 7, 8].map(n => `<option ${n === (defaults.players ?? 6) ? 'selected' : ''}>${n}</option>`).join('')}</select></label>
     <label>Seed <input id="m-seed" value="${defaults.seed ?? Math.random().toString(36).slice(2, 7)}" maxlength="16"></label>
+    ${unitCards()}
     <button id="m-go">Play</button><a class="cardquit" href="/">Quit</a><small>Bots fill empty slots. Desktop: WASD, Shift run, Space, F or click attack, 1-5 slots. Touch: drag, double-tap, bottom bar.</small></div>`;
+  drawUnitCards(o);
   $('m-role').value = defaults.role ?? 'random';
   $('m-go').onclick = () => { o.hidden = true; onStart({ role: $('m-role').value, players: +$('m-players').value, seed: $('m-seed').value || 'kageken' }); };
 }

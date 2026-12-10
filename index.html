@@ -61,6 +61,14 @@
       radial-gradient(ellipse 50% 25% at 50% 85%, #d9cfb4 0 50%, transparent 72%), #e8dfc8; background-size: 200% 100%; animation: kk-clouds 18s linear infinite alternate; transition: opacity .5s; }
     #loading h1 { margin: 0; font-size: clamp(36px, 12vw, 72px); color: #b3262b; letter-spacing: .06em; opacity: 0; transform: translateY(8px); transition: opacity .8s, transform .8s; }
     #loading.ready h1 { opacity: 1; transform: none; }
+    #loading { grid-auto-flow: row; align-content: center; gap: 14px; }
+    #loading .units { width: min(520px, calc(100vw - 24px)); background: #e8dfc8e6; border: 1px solid #2b2b2b; border-radius: 10px; padding: 8px; opacity: 0; transition: opacity .8s; }
+    #loading.ready .units { opacity: 1; }
+    /* #164 unit explainer cards (menu and loading screen) */
+    .units { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 10px; margin: 8px 0; text-align: left; }
+    .units figure { margin: 0; display: flex; gap: 6px; align-items: center; }
+    .units canvas { width: 48px; height: 48px; flex: none; }
+    .units figcaption { font-size: 11px; line-height: 1.25; } .units figcaption b { display: block; font-size: 12px; }
     #loading.done { opacity: 0; pointer-events: none; }
     @keyframes kk-clouds { to { background-position: 100% 0; } }
     @media (prefers-reduced-motion: reduce) { #loading, #loading h1 { animation: none; transition: none; } }
