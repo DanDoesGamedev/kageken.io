@@ -68,15 +68,24 @@ function drawRoute(ctx, world) {
   ctx.fillText('A', v.A.x + 3, v.A.y - 3); ctx.fillText('B', v.B.x - 3, v.B.y - 3);
 }
 
+// Sword swipe (#62): the exact hit area from units.json (arc, range) outlined, with a blade sweeping across it for swipe_vis_s.
+function drawSwipe(ctx, world, e) {
+  const T = world.T, f = (world.time - (e.swipeAt ?? -99)) / T.swipe_vis_s; if (f < 0 || f > 1) return;
+  const a = Math.atan2(e.dir.y, e.dir.x), h = e.unit.sword_arc_deg * Math.PI / 360, R = e.unit.sword_range, k = Math.min(1, f / T.swipe_sweep_frac);
+  ctx.globalAlpha = 1 - f;
+  ctx.fillStyle = T.swipe_fill; ctx.beginPath(); ctx.moveTo(e.x, e.y); ctx.arc(e.x, e.y, R, a - h, a - h + 2 * h * k); ctx.closePath(); ctx.fill();
+  ctx.strokeStyle = T.accent; ctx.lineWidth = T.swipe_edge_w; ctx.beginPath(); ctx.arc(e.x, e.y, R, a - h, a + h); ctx.stroke();
+  const b = a - h + 2 * h * k; ctx.lineWidth = T.swipe_blade_w; ctx.strokeStyle = T.ink;
+  ctx.beginPath(); ctx.moveTo(e.x + Math.cos(b) * 0.5, e.y + Math.sin(b) * 0.5); ctx.lineTo(e.x + Math.cos(b) * R, e.y + Math.sin(b) * R); ctx.stroke();
+  ctx.globalAlpha = 1;
+}
+
 export function drawEntity(ctx, world, e, outline = false) {
   const T = world.T;
   ctx.fillStyle = e.role === 'samurai' ? T.ink : e.role === 'target' ? T.accent : T.look_colors[e.look % T.look_colors.length];
   ctx.strokeStyle = T.ink; ctx.lineWidth = 0.15;
   ctx.beginPath(); ctx.arc(e.x, e.y, 0.5, 0, 7); outline ? ctx.stroke() : (ctx.fill(), ctx.stroke());
-  if (e.attackUntil > world.time) { // sword swing flash
-    const a = Math.atan2(e.dir.y, e.dir.x), h = e.unit.sword_arc_deg * Math.PI / 360;
-    ctx.fillStyle = 'rgba(179,38,43,0.35)'; ctx.beginPath(); ctx.moveTo(e.x, e.y); ctx.arc(e.x, e.y, e.unit.sword_range, a - h, a + h); ctx.fill();
-  }
+  drawSwipe(ctx, world, e);
   if (e.channel) { // disguise progress, visible to everyone
     const f = (world.time - e.channel.start) / (e.channel.until - e.channel.start);
     ctx.fillStyle = T.ink; ctx.fillRect(e.x - 1, e.y - 1.7, 2, 0.3); ctx.fillStyle = T.accent; ctx.fillRect(e.x - 1, e.y - 1.7, 2 * Math.min(1, f), 0.3);
