@@ -12,8 +12,8 @@ Inspired by *Hidden in Plain Sight* and *Splinter Cell: Pandora Tomorrow* (Spies
 
 ## The pitch
 
-- **Ninja** look like civilians. They see further (180° cone, far) and move silently when walking. Each ninja starts with the same kit: kunai ×3 plus one each of disguise, smoke, grapple and noisemaker.
-- **Samurai** are strong but have narrow sight (135° cone, medium) and sprint only in straight lines. A samurai who kills 3 innocents commits **seppuku**.
+- **Ninja** look like civilians. They see all round but not far (360°, 14 tiles) and move silently when walking. Each ninja starts with the same kit: kunai ×3 plus one each of disguise, smoke, grapple and noisemaker.
+- **Samurai** are strong and see further, but only in a narrow cone (110°, 20 tiles), and sprint only in straight lines. A samurai who kills 3 innocents commits **seppuku**.
 - **Target** walks a set route at 0.6× ninja walking speed. Both teams always know where it is.
 - **Vision and fog of war** are the core of the asymmetry.
 

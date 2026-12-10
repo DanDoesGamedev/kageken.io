@@ -5,9 +5,9 @@ const res = [], t = (n, r) => res.push([n, r]);
   n.x = 50; n.y = 50; n.dir = { x: 1, y: 0 }; tg.x = 58; tg.y = 50; tg.order = { type: 'stop' };
   for (let i = 0; i < 80; i++) tick(w); t('ninja bot sees the target and hunts it (damages it)', tg.hp < tg.maxHp || !tg.alive);
   const w2 = make('b'); w2.village.buildings = []; const n2 = w2.entities.find(e => e.bot && e.role === 'ninja'); n2.x = 50; n2.y = 50; n2.dir = { x: -1, y: 0 }; n2.ai.wait = 999;
-  w2.target.x = 52; w2.target.y = 50; w2.target.order = { type: 'stop' }; w2.target.cowerUntil = 1e9;
+  w2.target.x = 50 + w2.data.units.ninja.view_range + 3; w2.target.y = 50; // #176: out of range (ninja see all round) w2.target.order = { type: 'stop' }; w2.target.cowerUntil = 1e9;
   for (let i = 0; i < 4; i++) tick(w2); const moved = Math.hypot(n2.x - 50, n2.y - 50);
-  t('easy ninja bot does not know a target behind it', w2.target.hp === w2.target.maxHp); }
+  t('easy ninja bot does not know a target out of sight', w2.target.hp === w2.target.maxHp); }
 { const w = make('b'); w.village.buildings = []; const sm = w.entities.find(e => e.bot && e.role === 'samurai'), tg = w.target;
   const nj = w.entities.find(e => e.bot && e.role === 'ninja'), civ = w.entities.find(e => e.role === 'civilian');
   w.entities.filter(e => ![sm, nj, tg, civ].includes(e)).forEach(e => { e.alive = false; });
