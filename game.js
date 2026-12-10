@@ -14,10 +14,12 @@ import { setupRound, checkWin, updateView } from './round.js';
 import { initBot, updateBot } from './bots.js';
 import { draw } from './render.js';
 import { showMenu, showResult, updateFeed, showSettings, updateHud } from './ui.js';
+import { loadArt } from './art/modules/.core/load.js';
 import { loadSettings, saveSettings } from './settings.js';
 
 const canvas = document.getElementById('game'), ctx = canvas.getContext('2d');
 const data = await loadData(), T = data.tunables;
+const art = await loadArt(T).catch(err => (console.warn('art disabled:', err), null)); // null = draw fallback shapes
 let world, cfg, cycle = false;
 const settings = loadSettings(T);
 document.getElementById('gear').onclick = () => showSettings(settings, ch => { Object.assign(settings, ch); saveSettings(settings); });
@@ -31,7 +33,7 @@ input.onSlot(s => useSlot(s.id, null));
 addEventListener('keydown', e => { if (e.key === 'Tab') { e.preventDefault(); cycle = true; } });
 
 function startRound(c) {
-  cfg = c; world = setupRound(data, cfg);
+  cfg = c; world = setupRound(data, cfg); world.art = art; art?.reset();
   world.entities.forEach(e => e.bot && initBot(world, e));
   const p = world.player;
   input.selected = null;

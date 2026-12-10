@@ -1,0 +1,13 @@
+{
+  "name": "sprite-static",
+  "version": "0.1.0",
+  "kind": "selectable",
+  "renderer": "render.js",
+  "requires": [
+    ".core"
+  ],
+  "about": "One image per sprite. Movement is faked by squash, stretch, bob and tilt; particles show effort and impact.",
+  "presets": [
+    "motion"
+  ]
+}

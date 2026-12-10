@@ -10,6 +10,7 @@ export function draw(ctx, canvas, world, cam, input) {
   ctx.translate(canvas.width / 2 - cam.x * s, canvas.height / 2 - cam.y * s); ctx.scale(s, s);
   drawMap(ctx, world);
   const inside = insideBuilding(v, p.x, p.y);
+  world.art?.begin(world);
   // Units: only what the viewer's cone and line of sight reveal (the target is always known to everyone).
   const shown = world.entities.filter(e => e.alive && ((e.role === 'target' && !inCloud(world, e)) || canSee(world, p, e) || (p.role === 'samurai' && e.markedUntil > world.time)));
   for (const e of shown) if (!e.onRoof) drawEntity(ctx, world, e, inCloud(world, e));
@@ -20,6 +21,7 @@ export function draw(ctx, canvas, world, cam, input) {
     ctx.strokeStyle = T.ink; ctx.lineWidth = 0.25; ctx.strokeRect(b.walls[0], b.walls[1], b.walls[2], b.walls[3]);
   }
   for (const e of shown) if (e.onRoof) drawEntity(ctx, world, e, inCloud(world, e));
+  world.art?.drawFx(ctx);
   for (const c of world.clouds) { ctx.fillStyle = 'rgba(120,120,120,0.55)'; ctx.beginPath(); ctx.arc(c.x, c.y, c.r, 0, 7); ctx.fill(); }
   drawFog(ctx, world, p);
   const marks = world.entities.filter(e => e.alive && e !== p).map(e => [e, markKind(world, p, e)]).filter(m => m[1]);
@@ -62,7 +64,8 @@ export function drawEntity(ctx, world, e, outline = false) {
   const T = world.T;
   ctx.fillStyle = e.role === 'samurai' ? T.ink : e.role === 'target' ? T.accent : T.look_colors[e.look % T.look_colors.length];
   ctx.strokeStyle = T.ink; ctx.lineWidth = 0.15;
-  ctx.beginPath(); ctx.arc(e.x, e.y, 0.5, 0, 7); outline ? ctx.stroke() : (ctx.fill(), ctx.stroke());
+  // Sprite from the art module; falls back to the shape when no image (or smoke outline).
+  if (!world.art?.drawEntity(ctx, world, e, outline)) { ctx.beginPath(); ctx.arc(e.x, e.y, 0.5, 0, 7); outline ? ctx.stroke() : (ctx.fill(), ctx.stroke()); }
   if (e.attackUntil > world.time) { // sword swing flash
     const a = Math.atan2(e.dir.y, e.dir.x), h = e.unit.sword_arc_deg * Math.PI / 360;
     ctx.fillStyle = 'rgba(179,38,43,0.35)'; ctx.beginPath(); ctx.moveTo(e.x, e.y); ctx.arc(e.x, e.y, e.unit.sword_range, a - h, a + h); ctx.fill();

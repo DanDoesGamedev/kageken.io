@@ -1,0 +1,93 @@
+{
+  "modules": [
+    "sprite-static"
+  ],
+  "groups": {
+    "units": {
+      "module": "sprite-static",
+      "match": [
+        {
+          "when": {
+            "role": "samurai"
+          },
+          "sprite": "samurai"
+        },
+        {
+          "when": {
+            "role": "target"
+          },
+          "sprite": "target"
+        },
+        {
+          "sprite": "civilian_{look}"
+        }
+      ],
+      "sprites": {
+        "samurai": {
+          "file": "assets/units/samurai.svg",
+          "height": 1.9,
+          "anchor": [
+            0.5,
+            0.94
+          ]
+        },
+        "target": {
+          "file": "assets/units/target.svg",
+          "height": 1.9,
+          "anchor": [
+            0.5,
+            0.94
+          ]
+        },
+        "civilian_0": {
+          "file": "assets/units/civilian_0.svg",
+          "height": 1.7,
+          "anchor": [
+            0.5,
+            0.94
+          ]
+        },
+        "civilian_1": {
+          "file": "assets/units/civilian_1.svg",
+          "height": 1.7,
+          "anchor": [
+            0.5,
+            0.94
+          ]
+        },
+        "civilian_2": {
+          "file": "assets/units/civilian_2.svg",
+          "height": 1.7,
+          "anchor": [
+            0.5,
+            0.94
+          ]
+        },
+        "civilian_3": {
+          "file": "assets/units/civilian_3.svg",
+          "height": 1.7,
+          "anchor": [
+            0.5,
+            0.94
+          ]
+        },
+        "civilian_4": {
+          "file": "assets/units/civilian_4.svg",
+          "height": 1.7,
+          "anchor": [
+            0.5,
+            0.94
+          ]
+        },
+        "civilian_5": {
+          "file": "assets/units/civilian_5.svg",
+          "height": 1.7,
+          "anchor": [
+            0.5,
+            0.94
+          ]
+        }
+      }
+    }
+  }
+}

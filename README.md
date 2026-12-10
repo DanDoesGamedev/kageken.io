@@ -152,6 +152,8 @@ npx serve .
 |---|---|
 | `index.html` | Page shell with the **Quit** button back to the hub |
 | `game.js` | Entry point |
+| `art/` | Art config (`art.json`) and copied art modules (`art/modules/`). `assets/` holds images |
+| `stack/art/` | Art module source, to be ported to the DDGD.io template; `node scripts/art.mjs add <module>` copies from it |
 | `data/` | Content as JSON. Feel constants live in `tunables.json` |
 | `specs/design.md` | Full design: loop, rules, data schemas, MVP, roadmap |
 | `specs/decisions.md` | Append-only decisions log |
