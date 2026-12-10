@@ -10,7 +10,7 @@ export function makeWorld(data, village, seed) {
 export function spawn(world, unitId, x, y, extra = {}) {
   const e = makePlayer(world.data.units[unitId], world.village);
   Object.assign(e, { id: world.entities.length, role: unitId, x, y, alive: true, hp: e.unit.hp, maxHp: e.unit.hp, look: 0,
-                     markedUntil: 0, pingUntil: 0, strikes: 0, cd: {}, name: unitId + world.entities.length, ...extra });
+                     markedUntil: 0, pingUntil: 0, revealedUntil: 0, strikes: 0, cd: {}, name: unitId + world.entities.length, ...extra });
   world.entities.push(e);
   return e;
 }
