@@ -31,9 +31,10 @@ const give = (e, ...ids) => { e.loadout = ids.map(id => ({ id, charges: 3 })); }
   t('still samurai blocks kunai', s.hp === 8);
   s.speed = 4; useConsumable(w, n, 'kunai', { x: 96, y: 104 }); run(w, 1); t('moving samurai takes 1', s.hp === 7); }
 { const w = mk(), n = ninja(w); give(n, 'kunai'); n.onRoof = true; useConsumable(w, n, 'kunai', { x: 100, y: 104 }); t('kunai from roof wasted', w.projectiles.length === 0 && n.loadout[0].charges === 2); }
-{ const w = mk(), n = ninja(w); give(n, 'disguise'); n.markedUntil = 99; n.pingUntil = 99; const look = n.look;
+{ const w = mk(), n = ninja(w); give(n, 'disguise'); n.markedUntil = 99; n.pingUntil = 99; n.revealedUntil = 99; const look = n.look;
   useConsumable(w, n, 'disguise'); run(w, 4.9); t('disguise: still channelling at 4.9 s', !!n.channel && n.markedUntil === 99);
-  run(w, 0.2); t('disguise: new look, clears mark and ping after 5 s', n.look !== look && n.markedUntil === 0 && n.pingUntil === 0 && !n.channel); }
+  run(w, 0.2); t('disguise: new look, clears mark and ping after 5 s', n.look !== look && n.markedUntil === 0 && n.pingUntil === 0 && !n.channel);
+  t('disguise: clears a hit reveal (#177)', n.revealedUntil === 0); }
 { const w = mk(), n = ninja(w); give(n, 'smoke'); n.loadout[0].charges = 0; t('no charges, no use', !useConsumable(w, n, 'smoke')); }
 { const w = mk(), n = ninja(w); give(n, 'smoke'); useConsumable(w, n, 'smoke'); t('smoke queues its data animation (#61)', w.fx.some(f => f.kind === 'ring' && f.r === 4)); }
 for (const [n, r] of res) console.log(r ? 'PASS' : 'FAIL', n);
