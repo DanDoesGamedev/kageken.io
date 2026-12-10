@@ -39,6 +39,8 @@ export function validate(raw, tunables) {
     else if (v && typeof v === 'object') Object.entries(v).forEach(([k, x]) => walk(x, `${where}.${k}`, k));
   };
   for (const f of FILES) for (const row of raw[f] ?? []) walk(row, `${f}.${row.id}`, '');
+  const ANIMS = ['shout', 'order', 'ring', 'line', 'throw', 'puff']; // #61: every ability and consumable has an animation row
+  for (const f of ['abilities', 'consumables']) for (const r of raw[f] ?? []) if (!ANIMS.includes(r.anim?.kind)) errors.push(`${f}.${r.id}: anim.kind must be one of ${ANIMS.join(', ')}`);
   for (const c of raw.chunks ?? []) {
     if (!Array.isArray(c.size) || c.size[0] !== tunables.chunk_size || c.size[1] !== tunables.chunk_size) errors.push(`chunk ${c.id}: size must be chunk_size square`);
     for (const d of c.doors ?? []) if (d.x < 0 || d.y < 0 || d.x >= c.size[0] || d.y >= c.size[1]) errors.push(`chunk ${c.id}: door outside chunk`);

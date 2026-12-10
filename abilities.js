@@ -2,6 +2,7 @@
 import { canSee } from './vision.js';
 import { orderTarget } from './target.js';
 import { scare } from './civilians.js';
+import { playFx } from './world.js';
 
 const nearestTo = (world, x, y, r, pred) => world.entities.filter(e => e.alive && pred(e) && Math.hypot(e.x - x, e.y - y) <= r)
   .sort((a, b) => Math.hypot(a.x - x, a.y - y) - Math.hypot(b.x - x, b.y - y))[0];
@@ -27,7 +28,7 @@ export function useAbility(world, user, id, tap = null) {
     if (!orderTarget(world, order)) return false; // ignored while cowering
     world.target.lastOrder = { type: order.type, x: tap.x, y: tap.y, by: user, at: world.time }; // #58 feedback
   } else if (a.effect === 'flee') {
-    scare(world, user.x, user.y, a.radius, a.max_delay_s);
+    scare(world, user.x, user.y, a.radius, a.max_delay_s); playFx(world, a, user.x, user.y);
   }
   user.cd[id] = world.time + a.cooldown_s;
   return result;
