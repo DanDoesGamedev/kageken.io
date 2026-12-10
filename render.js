@@ -11,9 +11,9 @@ export function draw(ctx, canvas, world, cam, input) {
   ctx.translate(canvas.width / 2 - cam.x * s, canvas.height / 2 - cam.y * s); ctx.scale(s, s);
   drawMap(ctx, world);
   const inside = insideBuilding(v, p.x, p.y);
-  // Units: only what the viewer's cone and line of sight reveal (the target is always known to everyone).
-  const shown = world.entities.filter(e => e.alive && ((e.role === 'target' && !inCloud(world, e)) || canSee(world, p, e) || (p.role === 'samurai' && (e.markedUntil > world.time || e.revealedUntil > world.time || e.nearUntil > world.time))));
-  for (const e of world.entities) if (!e.alive && world.time - (e.diedAt ?? -99) < T.death_anim_s && (e.role === 'target' || canSee(world, p, e))) drawDeath(ctx, world, e);
+  // Units: only what the viewer's cone and line of sight reveal. Samurai always know the target (#68); ninja must find it (#69).
+  const shown = world.entities.filter(e => e.alive && (targetKnown(world, p, e) || canSee(world, p, e) || (p.role === 'samurai' && (e.markedUntil > world.time || e.revealedUntil > world.time || e.nearUntil > world.time))));
+  for (const e of world.entities) if (!e.alive && world.time - (e.diedAt ?? -99) < T.death_anim_s && (targetKnown(world, p, e) || canSee(world, p, e))) drawDeath(ctx, world, e);
   for (const e of shown) if (!e.onRoof) drawEntity(ctx, world, e, inCloud(world, e));
   for (const k of world.projectiles) { ctx.strokeStyle = T.ink; ctx.lineWidth = 0.2; ctx.beginPath(); ctx.moveTo(k.x, k.y); ctx.lineTo(k.x - k.dx, k.y - k.dy); ctx.stroke(); }
   for (const b of v.buildings) { // roofs hide interiors unless the viewer is inside or a door is open
@@ -24,7 +24,7 @@ export function draw(ctx, canvas, world, cam, input) {
   for (const e of shown) if (e.onRoof) drawEntity(ctx, world, e, inCloud(world, e));
   for (const c of world.clouds) { ctx.fillStyle = 'rgba(120,120,120,0.55)'; ctx.beginPath(); ctx.arc(c.x, c.y, c.r, 0, 7); ctx.fill(); }
   drawFog(ctx, world, p);
-  drawRoute(ctx, world);
+  drawRoute(ctx, world, p);
   const marks = world.entities.filter(e => e.alive && e !== p).map(e => [e, markKind(world, p, e)]).filter(m => m[1]);
   for (const e of world.entities) if (e.alive && world.time - (e.yellAt ?? -99) < T.yell_anim_s && (e === p || canSee(world, p, e))) drawYell(ctx, world, e);
   if (p.role === 'samurai' && world.target?.alive) drawOrder(ctx, world, p);
@@ -66,9 +66,13 @@ function drawMap(ctx, world) {
   for (const l of world.lures) if (l.until > world.time) { ctx.strokeStyle = T.accent; ctx.lineWidth = 0.2; ctx.beginPath(); ctx.arc(l.x, l.y, 1, 0, 7); ctx.stroke(); }
 }
 
+// #69: the target is always on a samurai's screen (unless in smoke); a ninja sees it only in its own cone and line of sight.
+export const targetKnown = (world, viewer, e) => e.role === 'target' && viewer.role !== 'ninja' && !inCloud(world, e);
+
 // Target route, shown to everyone above roofs and fog (#102): travelled part faint, the rest dashed red, A and B labelled.
-function drawRoute(ctx, world) {
-  const v = world.village, T = world.T, t = world.target, r = v.route;
+// #69: ninja see the whole route dashed (no travelled split), so the line does not pin the target; they use the progress bar.
+function drawRoute(ctx, world, viewer) {
+  const v = world.village, T = world.T, t = viewer?.role === 'ninja' ? null : world.target, r = v.route;
   const path = pts => { ctx.beginPath(); pts.forEach((p, i) => i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y)); ctx.stroke(); };
   const done = t ? t.route.cum.findIndex(c => c > t.routeS) : 0, cut = done < 0 ? r.length : Math.max(1, done);
   const here = t ? { x: t.x, y: t.y } : r[0];

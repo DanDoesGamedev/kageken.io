@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from '../data.js';
 import { setupRound, checkWin, updateView } from '../round.js';
 import { kill } from '../combat.js';
-import { isTeammate } from '../render.js';
+import { isTeammate, targetKnown } from '../render.js';
 import { useConsumable } from '../consumables.js';
 const read = n => JSON.parse(readFileSync(new URL(`../data/${n}.json`, import.meta.url)));
 const T = read('tunables'), by = rows => Object.fromEntries(rows.map(r => [r.id, resolve(r, T)]));
@@ -39,5 +39,8 @@ for (const [n, nn, ss] of [[4, 2, 2], [5, 3, 2], [6, 3, 3], [7, 4, 3], [8, 5, 3]
 { // #67 nameplates only on same-team players
   const w = setupRound(data, { seed: 's', role: 'ninja', players: 6 }), p = w.player, by = r => w.entities.find(e => e.role === r && e !== p);
   t('nameplates: ninja see ninja, not samurai, civilians or the target', isTeammate(p, by('ninja')) && !isTeammate(p, by('samurai')) && !isTeammate(p, by('civilian')) && !isTeammate(p, w.target) && !isTeammate(p, p)); }
+{ // #69 the target is always known to samurai, never to ninja (they need their own sight of it)
+  const w = setupRound(data, { seed: 's', role: 'ninja', players: 6 }), n = w.player, s = w.entities.find(e => e.role === 'samurai'), civ = w.entities.find(e => e.role === 'civilian');
+  t('target: known to samurai, not to ninja, never applies to other units', targetKnown(w, s, w.target) && !targetKnown(w, n, w.target) && !targetKnown(w, s, civ)); }
 for (const [n, r] of res) console.log(r ? 'PASS' : 'FAIL', n);
 process.exit(res.every(x => x[1]) ? 0 : 1);
