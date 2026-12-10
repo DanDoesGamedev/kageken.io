@@ -10,7 +10,7 @@ const data = { tunables: T, units: by(read('units')), chunks: by(read('chunks'))
 const fresh = seed => { const w = makeWorld(data, generateVillage(seed, data), seed); w.village.buildings = []; spawnTarget(w, 3); return w; };
 const sim = (w, secs) => { for (let t = 0; t < secs; t += 1 / 30) { w.time += 1 / 30; updateTarget(w, 1 / 30); regen(w, 1 / 30); } };
 const w = fresh('a'); let secs = 0; while (!w.target.arrived && secs < 600) { sim(w, 1); secs++; }
-const ok = [['hp = 4 + 2×3', w.target.maxHp === 10], ['arrives in 3–5 min', secs >= 180 && secs <= 300]];
+const ok = [['hp = base + per_ninja×3', w.target.maxHp === T.target_hp_base + 3 * T.target_hp_per_ninja], ['arrives in 3–5 min', secs >= 180 && secs <= 300]];
 const c = fresh('a'); sim(c, 10); const x0 = c.target.x; c.entities.push({ unit: {}, alive: true, noise: { id: 'combat', t: c.time }, x: c.target.x + 5, y: c.target.y }); c.time += 0.01;
 c.target.cowerUntil = 0; sim(c, 0.2); const x1 = c.target.x; sim(c, 3);
 ok.push(['cowers (stops) near combat', Math.abs(c.target.x - x1) < 1 && c.target.x >= x0 && c.time < c.target.cowerUntil + 1]);

@@ -51,7 +51,7 @@ Aim for 5:3. Each team needs at least 2. Never reach 2× ninja to samurai; if a 
 |---|---|---|---|---|
 | Ninja | 4 | none | 2 (short sweep) | Kunai 1 dmg |
 | Samurai | 8 | slow | 3 (wide sweep) | **+1 vs marked ninja** (one-hit kill). Auto-blocks when standing still and facing the attack |
-| Target | 4 + 2×ninja | 1 HP / 30 s | — | — |
+| Target | 4 + 3×ninja | 1 HP / 30 s | — | — |
 | Civilian | 1 | — | — | — |
 
 - **Backstab:** +1 damage, for everyone.
