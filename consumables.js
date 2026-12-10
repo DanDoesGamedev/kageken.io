@@ -3,6 +3,7 @@ import { insideBuilding } from './vision.js';
 import { solidAt } from './player.js';
 import { isBlocking, damage, blocked } from './combat.js';
 import { hitPad, playFx } from './world.js';
+const CLEARS = { mark: 'markedUntil', ping: 'pingUntil', reveal: 'revealedUntil' };
 
 export function assignLoadout(world, e) {
   e.loadout = (e.unit.loadout ?? []).map(s => ({ id: s.id, charges: s.charges }));
@@ -51,7 +52,8 @@ export function updateConsumables(world, dt) {
   for (const e of world.entities) if (e.channel && e.alive && world.time >= e.channel.until) { // disguise done
     e.look = (e.look + 1 + Math.floor(world.rand() * (T.civilian_looks - 1))) % T.civilian_looks;
     playFx(world, world.data.consumables[e.channel.id], e.x, e.y);
-    e.markedUntil = 0; e.pingUntil = 0; e.channel = null;
+    for (const k of world.data.consumables[e.channel.id].clears ?? []) e[CLEARS[k]] = 0; // data: which timers a finished disguise ends (#177 adds reveal)
+    e.channel = null;
   } else if (e.channel && !e.alive) e.channel = null;
   world.projectiles = world.projectiles.filter(k => {
     const move = k.speed * dt; k.x += k.dx * move; k.y += k.dy * move;

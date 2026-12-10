@@ -97,7 +97,7 @@ Aim for 5:3. Each team needs at least 2. Never reach 2× ninja to samurai; if a 
 | **Grapple** | Climb to the nearest roof or tree branch. Can't be used while under a roof |
 | **Noisemaker** | Civilians (not the target) gather around it. Everyone can see it. Lasts 15 s |
 | **Kunai** | Thrown in a straight horizontal line at slow-to-medium speed, 1 dmg. Samurai can swipe it out of the air or block it. Thrown from a roof, it is wasted. Hits civilians |
-| **Disguise** | Clothes change: switch to another random civilian look. Takes 5 s, during which the ninja can't move and a progress bar is visible to everyone. Clears an active mark or ping |
+| **Disguise** | Clothes change: switch to another random civilian look. Takes 5 s, during which the ninja can't move and a progress bar is visible to everyone. Clears an active mark, ping or hit reveal |
 
 **Killing a civilian** pings that ninja to everyone for 10 s and makes nearby civilians flee.
 
