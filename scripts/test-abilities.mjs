@@ -20,6 +20,7 @@ const res = [], t = (n, r) => res.push([n, r]);
   const ninja = spawn(w, 'ninja', 100, 50, {}); t('ninja cannot use samurai abilities', useAbility(w, ninja, 'yell', { x: 108, y: 50 }) === false); }
 { const w = mk(), s = spawn(w, 'samurai', 100, 50, { dir: { x: 1, y: 0 } }), tg = spawnTarget(w, 3); tg.x = 110; tg.y = 50;
   t('direct: tap ground = move order', useAbility(w, s, 'direct_target', { x: 105, y: 60 }) === 'ok' && tg.order.type === 'move');
+  t('direct: order recorded for feedback', tg.lastOrder?.type === 'move' && tg.lastOrder.by === s);
   t('direct: tap target = stop', useAbility(w, s, 'direct_target', { x: 110, y: 50 }) === 'ok' && tg.order.type === 'stop');
   t('direct: tap target again = resume', useAbility(w, s, 'direct_target', { x: 110, y: 50 }) === 'ok' && tg.order === null);
   tg.cowerUntil = 99; t('direct ignored while cowering', useAbility(w, s, 'direct_target', { x: 105, y: 60 }) === false); }
