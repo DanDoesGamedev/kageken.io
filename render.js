@@ -109,6 +109,16 @@ export function drawEntity(ctx, world, e, outline = false) {
     ctx.beginPath(); ctx.moveTo(e.x + Math.cos(a) * 0.45, e.y + Math.sin(a) * 0.45); ctx.lineTo(e.x + Math.cos(a - 0.5) * (0.45 + L), e.y + Math.sin(a - 0.5) * (0.45 + L)); ctx.stroke();
   }
   drawSwipe(ctx, world, e);
+  const bf = (world.time - (e.blockedAt ?? -99)) / T.block_flash_s;
+  if (bf >= 0 && bf < 1) { // #60 block: paper shield arc toward the attacker with an ink rim (a damage hit flashes red instead)
+    const h = T.block_deg * Math.PI / 180, R = r + 0.35;
+    ctx.globalAlpha = 1 - bf; ctx.lineCap = 'round';
+    ctx.strokeStyle = T.ink; ctx.lineWidth = 0.42; ctx.beginPath(); ctx.arc(e.x, e.y, R, e.blockFrom - h, e.blockFrom + h); ctx.stroke();
+    ctx.strokeStyle = T.block_color; ctx.lineWidth = 0.26; ctx.beginPath(); ctx.arc(e.x, e.y, R, e.blockFrom - h, e.blockFrom + h); ctx.stroke();
+    ctx.lineCap = 'butt'; ctx.globalAlpha = 1;
+  }
+  const hf = (world.time - (e.hitAt ?? -99)) / T.hit_flash_s;
+  if (hf >= 0 && hf < 1) { ctx.globalAlpha = 0.6 * (1 - hf); ctx.fillStyle = T.accent; ctx.beginPath(); ctx.arc(e.x, e.y, r + 0.15, 0, 7); ctx.fill(); ctx.globalAlpha = 1; }
   if (e.channel) { // disguise progress, visible to everyone
     const f = (world.time - e.channel.start) / (e.channel.until - e.channel.start);
     ctx.fillStyle = T.ink; ctx.fillRect(e.x - 1, e.y - 1.7, 2, 0.3); ctx.fillStyle = T.accent; ctx.fillRect(e.x - 1, e.y - 1.7, 2 * Math.min(1, f), 0.3);

@@ -61,5 +61,9 @@ const t = (n, r) => res.push([n, r]);
   const w = mk(), n = put(w, 'ninja', 0, 0), s = put(w, 'samurai', data.units.ninja.sword_range + 0.1, 0, 1); s.speed = 1; attack(w, n);
   t('samurai body bigger, so a ninja reaches it slightly further out', data.units.samurai.body_r > T.body_r && s.hp < 8);
   const w2 = mk(), n2 = put(w2, 'ninja', 0, 0), m = put(w2, 'ninja', data.units.ninja.sword_range + 0.1, 0, 1); attack(w2, n2); t('normal body not hit at that range', m.hp === 4); }
+{ // #60 block feedback
+  const w = mk(), n = put(w, 'ninja', 0, 0), s = put(w, 'samurai', 1.5, 0, -1); attack(w, n);
+  t('blocked hit: blockedAt + sound hook, no hit flash', s.blockedAt === 0 && w.sfx.some(x => x.id === 'block') && s.hitAt === undefined && Math.abs(s.blockFrom - Math.PI) < 1e-6);
+  const w2 = mk(), n2 = put(w2, 'ninja', 0, 0), v = put(w2, 'ninja', 1, 0, -1); attack(w2, n2); t('damage hit sets hitAt, no block', v.hitAt === 0 && !v.blockedAt); }
 for (const [n, r] of res) console.log(r ? 'PASS' : 'FAIL', n);
 process.exit(res.every(x => x[1]) ? 0 : 1);
