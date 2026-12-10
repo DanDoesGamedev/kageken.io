@@ -101,6 +101,8 @@ Aim for 5:3. Each team needs at least 2. Never reach 2× ninja to samurai; if a 
 
 **Killing a civilian** pings that ninja to everyone for 10 s and makes nearby civilians flee.
 
+**Hitting a samurai** reveals that ninja for 10 s, but only to samurai who see it (any distance) or are within combat noise range (24 tiles). Each one keeps it while it watches. **Standing within 1 tile** of a samurai reveals the ninja to that samurai only.
+
 ## Levels (procedural)
 
 Seeded JSON chunks are placed along a generated road. The seed picks A and B, and everyone sees the route.

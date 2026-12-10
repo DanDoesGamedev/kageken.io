@@ -44,18 +44,29 @@ export function damage(world, v, dmg, by) {
   if (!v.alive) return;
   v.hp -= dmg; v.hitAt = world.time;
   if (v.role === 'target') v.hurtAt = world.time;
-  if (by?.role === 'ninja' && v.role === 'samurai' && dmg > 0) by.revealedUntil = world.time + world.T.hit_reveal_s; // #83: no damage bonus
+  if (by?.role === 'ninja' && v.role === 'samurai' && dmg > 0) hitReveal(world, by); // #83: no damage bonus
   if (v.hp <= 0) kill(world, v, by);
 }
 
 // #83: a revealed ninja stays revealed while any living samurai can see it.
 // #111: a ninja within proximity_reveal_radius of any samurai is shown to all samurai, fading noise_mark_fade_s after.
+// #178 reveals are per samurai (`revealTo` / `nearTo`: samurai id -> until). A samurai knows only what it could sense.
+export const revealedTo = (world, viewer, e) => viewer.role === 'samurai' && ((e.revealTo?.[viewer.id] ?? 0) > world.time || (e.nearTo?.[viewer.id] ?? 0) > world.time);
+export const isRevealed = (world, e) => [...Object.values(e.revealTo ?? {}), ...Object.values(e.nearTo ?? {})].some(u => u > world.time);
+// Hit reveal reaches samurai who see the ninja (any distance) or are inside the melee combat noise radius.
+function hitReveal(world, n) {
+  const T = world.T, r = world.data.noise.combat?.radius ?? 0;
+  for (const s of world.entities) if (s.alive && s.role === 'samurai' && (canSee(world, s, n) || Math.hypot(s.x - n.x, s.y - n.y) <= r)) n.revealTo[s.id] = world.time + T.hit_reveal_s;
+}
+
 export function updateReveals(world) {
   const T = world.T, sam = world.entities.filter(e => e.alive && e.role === 'samurai');
   for (const n of world.entities) {
     if (!n.alive || n.role !== 'ninja') continue;
-    if (n.revealedUntil > world.time && sam.some(s => canSee(world, s, n))) n.revealedUntil = world.time + T.hit_reveal_s;
-    if (sam.some(s => s.onRoof === n.onRoof && Math.hypot(s.x - n.x, s.y - n.y) <= T.proximity_reveal_radius)) n.nearUntil = world.time + T.noise_mark_fade_s;
+    for (const s of sam) {
+      if ((n.revealTo[s.id] ?? 0) > world.time && canSee(world, s, n)) n.revealTo[s.id] = world.time + T.hit_reveal_s; // each samurai refreshes its own while it watches
+      if (s.onRoof === n.onRoof && Math.hypot(s.x - n.x, s.y - n.y) <= T.proximity_reveal_radius) n.nearTo[s.id] = world.time + T.noise_mark_fade_s; // only the samurai that is that close
+    }
   }
 }
 

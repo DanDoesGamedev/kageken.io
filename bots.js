@@ -2,7 +2,7 @@
 // Ninja bot: blends in as a civilian on routine loops; if it sees the target it hunts it.
 // Samurai bot: escorts the target in a ring around it, scans left and right, and attacks only visible, obviously hostile people.
 import { canSee } from './vision.js';
-import { attack } from './combat.js';
+import { attack, revealedTo } from './combat.js';
 import { step } from './player.js';
 import { updateCivilian, routeWaypoints } from './civilians.js';
 
@@ -14,7 +14,7 @@ export function initBot(world, b) {
 
 const toward = (b, p) => ({ x: p.x - b.x, y: p.y - b.y });
 // Obviously hostile: pinged, marked, mid-swing, or (while the target is under attack) anyone close to the target.
-const hostile = (world, e) => e.role !== 'samurai' && e.role !== 'target' && (e.pingUntil > world.time || e.markedUntil > world.time || e.revealedUntil > world.time || e.nearUntil > world.time || e.attackUntil > world.time
+const hostile = (world, b, e) => e.role !== 'samurai' && e.role !== 'target' && (e.pingUntil > world.time || e.markedUntil > world.time || revealedTo(world, b, e) || e.attackUntil > world.time
   || (world.time - (world.target.hurtAt ?? -99) < world.T.bot_alarm_s && Math.hypot(e.x - world.target.x, e.y - world.target.y) < world.T.bot_alarm_radius));
 
 export function updateBot(world, b, dt) {
@@ -29,7 +29,7 @@ export function updateBot(world, b, dt) {
     return;
   }
   // samurai
-  const foe = world.entities.filter(e => e.alive && e !== b && hostile(world, e) && canSee(world, b, e))
+  const foe = world.entities.filter(e => e.alive && e !== b && hostile(world, b, e) && canSee(world, b, e))
     .sort((p, q) => Math.hypot(p.x - b.x, p.y - b.y) - Math.hypot(q.x - b.x, q.y - b.y))[0];
   if (foe) {
     const d = toward(b, foe), dist = Math.hypot(d.x, d.y);
