@@ -34,6 +34,7 @@
   "sword_arc_deg": 120,
   "sword_range": 2,
   "swipe_weight": 1.8,
+  "body_r": "samurai_body_r",
   "sword_always": true,
   "walk_speed": "samurai_walk_speed",
   "run_speed": "samurai_run_speed",
