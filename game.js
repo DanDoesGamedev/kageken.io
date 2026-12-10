@@ -49,7 +49,7 @@ function update(dt) {
   world.time += dt;
   if (p.alive) {
     const interact = input.consumeInteract(); // always consumed, so a press during a channel doesn't fire later
-    step(p, p.channel ? { x: 0, y: 0 } : { x: i.x, y: i.y, run: i.run, interact }, dt, world.village, T);
+    step(p, p.channel || world.time < (p.swingUntil ?? 0) ? { x: 0, y: 0 } : { x: i.x, y: i.y, run: i.run, interact }, dt, world.village, T);
     const atk = input.consumeAttack(); if (atk) attack(world, p, atk.aim);
     const tap = input.consumeTap(); if (tap) useSlot(tap.slot, tap);
   } else { cycle = cycle || !!input.consumeAttack(); input.consumeTap(); }

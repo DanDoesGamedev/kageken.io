@@ -16,7 +16,7 @@ export function attack(world, a, aim = null) {
   const T = world.T, u = a.unit;
   if (!a.alive || !u.sword_dmg || world.time < (a.cd.attack ?? 0)) return false;
   if (aim) { const d = Math.hypot(aim.x - a.x, aim.y - a.y); if (d > 0.01) a.dir = { x: (aim.x - a.x) / d, y: (aim.y - a.y) / d }; }
-  a.cd.attack = world.time + T.attack_cooldown_s; a.attackUntil = world.time + T.attack_flash_s;
+  a.cd.attack = world.time + T.attack_cooldown_s; a.attackUntil = world.time + T.attack_flash_s; a.swingUntil = world.time + T.attack_root_s; // rooted while swinging (#54)
   emitNoise(world, a, 'combat');
   for (const v of world.entities) {
     if (v === a || !v.alive || v.onRoof !== a.onRoof) continue;

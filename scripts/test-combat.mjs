@@ -30,5 +30,6 @@ const t = (n, r) => res.push([n, r]);
   t('samurai beats 1 ninja', duel(false) === true); t('2 flanking ninja beat 1 samurai', duel(true) === false); }
 { const w = mk(), sm = put(w, 'samurai', 0, 0), tg = put(w, 'target', 1, 0, -1); tg.hp = tg.maxHp = 8; attack(w, sm); t('samurai sweep skips the target', tg.hp === tg.maxHp);
   const w2 = mk(), n = put(w2, 'ninja', 0, 0), tg2 = put(w2, 'target', 1, 0, -1); tg2.hp = tg2.maxHp = 8; attack(w2, n); t('ninja sweep still hurts the target', tg2.hp === tg2.maxHp - 2); }
+{ const w = mk(), n = put(w, 'ninja', 0, 0); attack(w, n); t('attack roots the attacker for attack_root_s', Math.abs(n.swingUntil - (w.time + T.attack_root_s)) < 1e-9 && T.attack_root_s <= T.attack_cooldown_s); }
 for (const [n, r] of res) console.log(r ? 'PASS' : 'FAIL', n);
 process.exit(res.every(x => x[1]) ? 0 : 1);
