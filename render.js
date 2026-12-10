@@ -27,6 +27,7 @@ export function draw(ctx, canvas, world, cam, input) {
   drawRoute(ctx, world);
   const marks = world.entities.filter(e => e.alive && e !== p).map(e => [e, markKind(world, p, e)]).filter(m => m[1]);
   for (const e of world.entities) if (e.alive && world.time - (e.yellAt ?? -99) < T.yell_anim_s && (e === p || canSee(world, p, e))) drawYell(ctx, world, e);
+  if (p.role === 'samurai' && world.target?.alive) drawOrder(ctx, world, p);
   for (const [e, k] of marks) drawRing(ctx, world, e, k);
   for (const [e, k] of marks) if (k === 'mark') drawMarkTimer(ctx, world, e);
   if (p.markedUntil > world.time && p.role === 'ninja') drawMarkTimer(ctx, world, p); // #59: a ninja sees its own mark
@@ -188,6 +189,28 @@ function drawYell(ctx, world, e) {
   for (const da of [-0.45, 0, 0.45]) { const a = e.yellDir + da, r0 = 0.8 + f * 1.2, r1 = r0 + 0.9;
     ctx.beginPath(); ctx.moveTo(e.x + Math.cos(a) * r0, e.y + Math.sin(a) * r0); ctx.lineTo(e.x + Math.cos(a) * r1, e.y + Math.sin(a) * r1); ctx.stroke(); }
   ctx.restore();
+}
+
+// #58 Direct target: the issuing samurai gets a line flash to the order point; samurai see the current order as a badge on the target
+// (stop square / move arrow with a flag at the destination / go triangle for a moment after resuming).
+function drawOrder(ctx, world, viewer) {
+  const T = world.T, t = world.target, o = t.lastOrder; if (!o) return;
+  const since = world.time - o.at, cur = t.order?.type ?? (since < T.order_go_show_s ? 'go' : null);
+  if (o.by === viewer && since < T.order_flash_s) {
+    ctx.save(); ctx.globalAlpha = 1 - since / T.order_flash_s; ctx.strokeStyle = T.accent; ctx.lineWidth = 0.18; ctx.setLineDash([0.5, 0.3]);
+    const to = o.type === 'move' ? o : t; ctx.beginPath(); ctx.moveTo(viewer.x, viewer.y); ctx.lineTo(to.x, to.y); ctx.stroke(); ctx.setLineDash([]);
+    ctx.beginPath(); ctx.arc(to.x, to.y, 0.6 + since * 2, 0, 7); ctx.stroke(); ctx.restore();
+  }
+  if (!cur) return;
+  if (cur === 'move') { const m = t.order; ctx.strokeStyle = T.ink; ctx.lineWidth = 0.12; ctx.beginPath(); ctx.moveTo(m.x, m.y); ctx.lineTo(m.x, m.y - 1.4); ctx.stroke();
+    ctx.fillStyle = T.accent; ctx.beginPath(); ctx.moveTo(m.x, m.y - 1.4); ctx.lineTo(m.x + 0.9, m.y - 1.1); ctx.lineTo(m.x, m.y - 0.8); ctx.fill(); }
+  const bx = t.x + 1.1, by = t.y + 0.9, z = 0.42;
+  ctx.fillStyle = T.background; ctx.strokeStyle = T.ink; ctx.lineWidth = 0.08; ctx.beginPath(); ctx.arc(bx, by, z + 0.15, 0, 7); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = T.accent; ctx.beginPath();
+  if (cur === 'stop') ctx.rect(bx - z * 0.6, by - z * 0.6, z * 1.2, z * 1.2);
+  else if (cur === 'go') { ctx.moveTo(bx - z * 0.5, by - z * 0.7); ctx.lineTo(bx + z * 0.7, by); ctx.lineTo(bx - z * 0.5, by + z * 0.7); }
+  else { const a = Math.atan2(t.order.y - t.y, t.order.x - t.x); for (const [r, da] of [[z, 0], [z * 0.8, 2.5], [z * 0.8, -2.5]]) ctx.lineTo(bx + Math.cos(a + da) * r, by + Math.sin(a + da) * r); }
+  ctx.fill();
 }
 
 function drawRing(ctx, world, e, kind) {
