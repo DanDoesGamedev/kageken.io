@@ -2,7 +2,7 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from '../data.js';
 import { emitNoise, updateNoise, noiseMarked } from '../noise.js';
-import { markKind, edgeSize } from '../render.js';
+import { markKind, edgeSize, trackArrows } from '../render.js';
 const read = n => JSON.parse(readFileSync(new URL(`../data/${n}.json`, import.meta.url)));
 const T = read('tunables'), by = rows => Object.fromEntries(rows.map(r => [r.id, resolve(r, T)]));
 const data = { tunables: T, units: by(read('units')), noise: by(read('noise')) };
@@ -29,5 +29,10 @@ ok.push(['combat pings everyone', f.pingUntil > world.time]);
     sizes.push([r, edgeSize(T, 'noise', inn)]); }
   sizes.sort((a, b) => a[0] - b[0]); ok.push(['edge arrow grows with noise radius', sizes.every((s, i) => !i || s[1] >= sizes[i - 1][1]) && sizes.at(-1)[1] > sizes[0][1]]);
   ok.push(['pings and marks use the top size', edgeSize(T, 'ping', {}) === T.edge_px_max && edgeSize(T, 'mark', {}) === T.edge_px_max]); }
+{ // #68: samurai get hollow arrows for living teammates and the target; ninja get none
+  const sam = { role: 'samurai', alive: true }, sam2 = { role: 'samurai', alive: true }, dead = { role: 'samurai', alive: false }, tgt = { role: 'target', alive: true }, nin = { role: 'ninja', alive: true }, civ = { role: 'civilian', alive: true };
+  const w = { entities: [sam, sam2, dead, tgt, nin, civ] }, a = trackArrows(w, sam);
+  ok.push(['samurai track ally + target only', a.length === 2 && a.some(([e, k]) => e === sam2 && k === 'ally') && a.some(([e, k]) => e === tgt && k === 'target')]);
+  ok.push(['ninja track nobody', trackArrows(w, nin).length === 0]); }
 for (const [n, r] of ok) console.log(r ? 'PASS' : 'FAIL', n);
 process.exit(ok.every(o => o[1]) ? 0 : 1);

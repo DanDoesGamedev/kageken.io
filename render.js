@@ -37,7 +37,7 @@ export function draw(ctx, canvas, world, cam, input) {
   for (const [e, k] of marks) if (k === 'mark') drawMarkTimer(ctx, world, e);
   if (p.markedUntil > world.time && p.role === 'ninja') drawMarkTimer(ctx, world, p); // #59: a ninja sees its own mark
   ctx.restore();
-  drawEdgeIndicators(ctx, canvas, world, cam, marks);
+  drawEdgeIndicators(ctx, canvas, world, cam, [...marks, ...trackArrows(world, p)]);
   if (input.joy) {
     const j = input.joy; ctx.strokeStyle = T.ink; ctx.lineWidth = 2 * d; ctx.globalAlpha = 0.5;
     ctx.beginPath(); ctx.arc(j.ox * d, j.oy * d, T.touch_run_px * d, 0, 7); ctx.stroke();
@@ -280,9 +280,14 @@ function drawRing(ctx, world, e, kind) {
 
 // #116 arrow size (css px): noise scales with its radius (louder = bigger, sqrt so 24 is not 3x 8); pings, marks and reveals use the top size.
 export function edgeSize(T, kind, e) {
+  if (kind === 'ally' || kind === 'target') return T.edge_track_px;
   if (kind !== 'noise') return T.edge_px_max;
   return Math.max(T.edge_px_min, Math.min(T.edge_px_max, T.edge_px_base * Math.sqrt((e.noise?.r ?? T.edge_ref_radius) / T.edge_ref_radius)));
 }
+
+// #68 samurai always know where their teammates and the target are: hollow edge arrows (filled ones are marks / noise). Ninja get none.
+export const trackArrows = (world, viewer) => viewer.role !== 'samurai' ? [] : world.entities
+  .filter(e => e.alive && e !== viewer && (e.role === 'target' || e.role === 'samurai')).map(e => [e, e.role === 'target' ? 'target' : 'ally']);
 
 // Off-screen marked people show as arrows on the screen edge.
 function drawEdgeIndicators(ctx, canvas, world, cam, marks) {
@@ -292,8 +297,10 @@ function drawEdgeIndicators(ctx, canvas, world, cam, marks) {
     if (sx >= 0 && sx <= W && sy >= 0 && sy <= H) continue;
     const dx = sx - W / 2, dy = sy - H / 2, k = Math.min((W / 2 - m) / Math.abs(dx || 1e-9), (H / 2 - m) / Math.abs(dy || 1e-9));
     const x = W / 2 + dx * k, y = H / 2 + dy * k, a = Math.atan2(dy, dx), r = edgeSize(world.T, kind, e) * devicePixelRatio;
-    ctx.fillStyle = kind === 'noise' ? world.T.ink : kind === 'reveal' ? world.T.reveal_color : world.T.accent;
+    const T = world.T, hollow = kind === 'ally' || kind === 'target';
     ctx.beginPath(); ctx.moveTo(x + Math.cos(a) * r, y + Math.sin(a) * r);
-    ctx.lineTo(x + Math.cos(a + 2.5) * r, y + Math.sin(a + 2.5) * r); ctx.lineTo(x + Math.cos(a - 2.5) * r, y + Math.sin(a - 2.5) * r); ctx.fill();
+    ctx.lineTo(x + Math.cos(a + 2.5) * r, y + Math.sin(a + 2.5) * r); ctx.lineTo(x + Math.cos(a - 2.5) * r, y + Math.sin(a - 2.5) * r); ctx.closePath();
+    if (hollow) { ctx.strokeStyle = kind === 'target' ? T.edge_target_color : T.edge_ally_color; ctx.lineWidth = T.edge_track_w * devicePixelRatio; ctx.stroke(); continue; }
+    ctx.fillStyle = kind === 'noise' ? T.ink : kind === 'reveal' ? T.reveal_color : T.accent; ctx.fill();
   }
 }
