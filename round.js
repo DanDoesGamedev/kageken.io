@@ -22,7 +22,7 @@ export function setupRound(data, cfg) {
     const at = { x: p.x, y: p.y + (i % 2 ? 1 : -1) * T.spawn_spacing };
     const e = spawn(world, r, at.x, at.y,
       { name: i === 0 ? 'You' : `Bot ${i + 1}`, bot: i > 0, look: Math.floor(world.rand() * T.civilian_looks) });
-    if (r === 'ninja') assignLoadout(world, e);
+    if (r === 'ninja') assignLoadout(world, e); // full kit every round: charges never carry over (#113). A match loop (#96) must call setupRound per round
     if (i === 0) world.player = e;
   });
   world.view = world.player;
