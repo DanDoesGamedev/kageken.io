@@ -189,6 +189,7 @@
   "nameplate_px": 0.8,
   "nameplate_up": 1.15,
   "team_banner_s": 3,
+  "loading_hold_ms": 700,
   "ninja_sword_show_s": 3,
   "sword_len": 0.9,
   "sword_w": 0.14,
