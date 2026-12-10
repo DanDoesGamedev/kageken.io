@@ -36,7 +36,7 @@
   "loadout_charges": 3,
   "civilian_count": 30,
   "target_hp_base": 4,
-  "target_hp_per_ninja": 2,
+  "target_hp_per_ninja": 3,
   "target_regen_per_s": 0.0333,
   "disguise_channel_s": 5,
   "smoke_duration_s": 5,
