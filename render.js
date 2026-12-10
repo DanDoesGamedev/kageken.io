@@ -13,6 +13,7 @@ export function draw(ctx, canvas, world, cam, input) {
   const inside = insideBuilding(v, p.x, p.y);
   // Units: only what the viewer's cone and line of sight reveal (the target is always known to everyone).
   const shown = world.entities.filter(e => e.alive && ((e.role === 'target' && !inCloud(world, e)) || canSee(world, p, e) || (p.role === 'samurai' && (e.markedUntil > world.time || e.revealedUntil > world.time || e.nearUntil > world.time))));
+  for (const e of world.entities) if (!e.alive && world.time - (e.diedAt ?? -99) < T.death_anim_s && (e.role === 'target' || canSee(world, p, e))) drawDeath(ctx, world, e);
   for (const e of shown) if (!e.onRoof) drawEntity(ctx, world, e, inCloud(world, e));
   for (const k of world.projectiles) { ctx.strokeStyle = T.ink; ctx.lineWidth = 0.2; ctx.beginPath(); ctx.moveTo(k.x, k.y); ctx.lineTo(k.x - k.dx, k.y - k.dy); ctx.stroke(); }
   for (const b of v.buildings) { // roofs hide interiors unless the viewer is inside or a door is open
@@ -80,6 +81,19 @@ function drawSwipe(ctx, world, e) {
   const b = a - h + 2 * h * k; ctx.lineWidth = T.swipe_blade_w * wt; ctx.strokeStyle = T.ink;
   ctx.beginPath(); ctx.moveTo(e.x + Math.cos(b) * 0.5, e.y + Math.sin(b) * 0.5); ctx.lineTo(e.x + Math.cos(b) * R, e.y + Math.sin(b) * R); ctx.stroke();
   ctx.globalAlpha = 1;
+}
+
+// #64 death: blink, then collapse flat and fade, over death_anim_s. Reduced motion: a plain fade.
+const reducedMotion = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+function drawDeath(ctx, world, e) {
+  const T = world.T, f = (world.time - e.diedAt) / T.death_anim_s, rm = reducedMotion();
+  const blink = !rm && f < T.death_blink_frac && Math.floor(f * T.death_anim_s * T.death_blink_hz * 2) % 2 === 1;
+  if (blink) return;
+  const squash = rm || f < T.death_blink_frac ? 1 : 1 - (f - T.death_blink_frac) / (1 - T.death_blink_frac);
+  ctx.save(); ctx.globalAlpha = 1 - (rm ? f : Math.max(0, f - T.death_blink_frac) / (1 - T.death_blink_frac)) * 0.9;
+  ctx.translate(e.x, e.y); ctx.scale(1 + (1 - squash) * 0.6, Math.max(0.08, squash)); ctx.translate(-e.x, -e.y);
+  drawEntity(ctx, world, { ...e, attackUntil: 0, swipeAt: -99, blockedAt: -99, hitAt: -99, channel: null, hp: e.maxHp }, false);
+  ctx.restore();
 }
 
 export const swordShown = (world, e) => !!e.unit.sword_always || (e.unit.sword_show_s > 0 && world.time - (e.armedAt ?? -99) < e.unit.sword_show_s);
