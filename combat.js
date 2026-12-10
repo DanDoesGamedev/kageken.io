@@ -47,6 +47,6 @@ export function kill(world, v, by) {
   if (by.role === 'ninja' && v.role === 'civilian') by.pingUntil = Math.max(by.pingUntil, world.time + T.civilian_kill_ping_s);
   if (by.role === 'samurai' && (v.role === 'civilian' || v.role === 'samurai') && by !== v) {
     by.strikes++;
-    if (by.strikes >= T.samurai_strike_limit) { by.alive = false; by.hp = 0; world.feed.push({ t: world.time, text: `${by.name} committed seppuku`, victim: by.id }); }
+    if (by.strikes >= T.samurai_strike_limit) { by.alive = false; by.hp = 0; by.permanentDeath = true; world.feed.push({ t: world.time, text: `${by.name} committed seppuku`, victim: by.id }); } // seppuku is permanent: no respawn (#88)
   }
 }

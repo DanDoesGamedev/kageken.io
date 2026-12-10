@@ -17,7 +17,8 @@ const t = (n, r) => res.push([n, r]);
 { const w = mk(), n = put(w, 'ninja', 0, 0), s = put(w, 'samurai', 1.5, 0, -1); attack(w, n); t('samurai blocks frontal attack when still', s.hp === 8);
   s.speed = 4; w.time = 5; attack(w, n); t('moving samurai cannot block', s.hp === 6); }
 { const w = mk(), s = put(w, 'samurai', 0, 0), c = put(w, 'civilian', 1, 0, -1); attack(w, s); t('civilian dies, 1 strike', !c.alive && s.strikes === 1);
-  const c2 = put(w, 'civilian', 1, 0, -1); w.time = 5; attack(w, s); t('2nd strike = seppuku', !s.alive && w.feed.some(f => /seppuku/.test(f.text))); }
+  put(w, 'civilian', 1, 0, -1); w.time = 5; attack(w, s); t('2nd strike: still alive', s.alive && s.strikes === 2);
+  put(w, 'civilian', 1, 0, -1); w.time = 10; attack(w, s); t('3rd strike = seppuku, permanent', T.samurai_strike_limit === 3 && !s.alive && s.permanentDeath && w.feed.some(f => /seppuku/.test(f.text))); }
 { const w = mk(), n = put(w, 'ninja', 0, 0), c = put(w, 'civilian', 1, 0, -1); attack(w, n); t('ninja civilian kill pings 10 s', n.pingUntil === 10); }
 { const w = mk(), a = put(w, 'ninja', 0, 0), b = put(w, 'ninja', 1, 0, -1); attack(w, a); t('friendly fire on', b.hp < 4); }
 { // Samurai (faces the nearest ninja, blocks it) vs ninja that attack from front and back.

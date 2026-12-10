@@ -13,7 +13,7 @@ Inspired by *Hidden in Plain Sight* and *Splinter Cell: Pandora Tomorrow* (Spies
 ## The pitch
 
 - **Ninja** look like civilians. They see further (180° cone, far) and move silently when walking. Each ninja gets 3 random consumables.
-- **Samurai** are strong but have narrow sight (135° cone, medium) and sprint only in straight lines. A samurai who kills 2 innocents commits **seppuku**.
+- **Samurai** are strong but have narrow sight (135° cone, medium) and sprint only in straight lines. A samurai who kills 3 innocents commits **seppuku**.
 - **Target** walks a set route at 0.6× ninja walking speed. Both teams always know where it is.
 - **Vision and fog of war** are the core of the asymmetry.
 
@@ -87,7 +87,7 @@ Aim for 5:3. Each team needs at least 2. Never reach 2× ninja to samurai; if a 
 | 2 | **Direct target** | none | Order the target to stop or move. Off-route, it must return to the route before continuing. Ignored while it cowers |
 | 3 | **Clear area** | 30 s | Nearby civilians flee (each reacts after a random delay of up to 2 s). Ninja who stay are exposed |
 
-**Seppuku:** killing a civilian or another samurai counts as 1 strike; the 2nd strike triggers seppuku.
+**Seppuku:** killing a civilian or another samurai counts as 1 strike; the 3rd strike triggers seppuku (`samurai_strike_limit`). Seppuku is permanent: that samurai never respawns.
 
 ### Ninja consumables (3 random types from 5, 3 charges each; both tunable)
 
