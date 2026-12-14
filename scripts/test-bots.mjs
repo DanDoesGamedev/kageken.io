@@ -31,6 +31,11 @@ const res = [], t = (n, r) => res.push([n, r]);
   w.clouds.push({ x: 64, y: 64, r: 3, until: w.time + 30 }); for (let i = 0; i < 60; i++) tick(w);
   t('samurai bot does not attack a marked ninja inside smoke (#209)', nj.hp === nj.unit.hp && Math.hypot(sm.x - 64, sm.y - 64) > 2);
   w.clouds.length = 0; for (let i = 0; i < 100; i++) tick(w); t('...and does once the smoke is gone', !nj.alive); }
+{ // #225 with a samurai already on the target, the other samurai bots patrol away from the escort ring but stay within the hunt radius; the lowest-id bot stays on the target
+  const w = make('a'), sam = w.entities.filter(e => e.role === 'samurai' && e.bot).sort((a, b) => a.id - b.id), tg = w.target; tg.order = { type: 'stop' };
+  const far = sam.map(() => 0); let n = 0; for (let i = 0; i < 20 * 60; i++) { tick(w); if (i > 20 * 10) { n++; sam.forEach((s, k) => { if (Math.hypot(s.x - tg.x, s.y - tg.y) > T.bot_escort_leash) far[k]++; }); } }
+  t('lowest-id samurai bot stays on the target (#225)', far[0] / n < 0.1);
+  t('other samurai bots patrol away from the target (#225)', far.slice(1).every(f => f / n > 0.3)); }
 const outcomes = {}; let longest = 0;
 for (const seed of ['s1', 's2', 's3', 's4', 's5', 's6']) { const r = runRound(seed, 8); outcomes[r.team] = (outcomes[r.team] ?? 0) + 1; longest = Math.max(longest, r.time); }
 console.log('6 bot-only rounds (8 players):', JSON.stringify(outcomes), 'longest', longest.toFixed(0) + ' s');
