@@ -65,7 +65,7 @@ function update(dt) {
   } else { cycle = cycle || !!input.consumeAttack(); input.consumeTap(); }
   for (const e of world.entities) if (e.alive) { if (e.bot) updateBot(world, e, dt); else if (e.ai) updateCivilian(world, e, dt); }
   updateConsumables(world, dt); updateTarget(world, dt); regen(world, dt); updateNoise(world); updateDoors(world); updateReveals(world);
-  if (!p.alive && !world.deathShown) { world.deathShown = true; showDeathBanner(world); } // #205
+  if (!p.alive && !world.deathShown) { world.deathShown = true; input.clearSelection(); showDeathBanner(world); } // #205
   updateView(world, cycle); cycle = false;
   checkWin(world);
 }

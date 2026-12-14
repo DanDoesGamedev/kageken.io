@@ -40,6 +40,7 @@ export function createInput(canvas, T, toWorld) {
     else inp.selected = inp.selected === id ? null : id;
     refresh();
   };
+  inp.clearSelection = () => { inp.selected = null; refresh(); };
   inp.onSlot = cb => { inp._slotCb = cb; };
   inp.slotState = (id, text, ready, frac = 0) => { const b = bar.querySelector(`[data-id="${id}"]`); if (b) { b.querySelector('.cd').textContent = text ?? ''; b.classList.toggle('off', !ready); b.style.setProperty('--f', frac); } };
   // #196: a selected slot lifts, pulses and gets a tick, and a hint above the bar says what to do next.
@@ -47,7 +48,9 @@ export function createInput(canvas, T, toWorld) {
   function refresh() {
     for (const b of bar.children) b.classList.toggle('sel', b.dataset.id === inp.selected);
     const s = inp.slots.find(x => x.id === inp.selected);
-    if (hint) { hint.hidden = !s; if (s) { hint.textContent = `${s.label} selected: ${matchMedia('(pointer: coarse)').matches ? 'tap' : 'click'} ${s.aim ?? 'a target'}. ${matchMedia('(pointer: coarse)').matches ? 'Tap the icon again' : 'Esc'} cancels.`; hint.style.bottom = (innerHeight - bar.getBoundingClientRect().top + 14) + 'px'; } }
+    if (hint) { hint.hidden = !s; if (s) { const touch = matchMedia('(pointer: coarse)').matches;
+      hint.innerHTML = `<span class="chip">${esc(s.label)} ✓</span><span class="do">${touch ? 'Tap' : 'Click'} ${esc(s.aim ?? 'a target')}</span><span class="undo">${touch ? 'Tap the icon again' : 'Esc'} to cancel</span>`;
+      hint.style.bottom = (innerHeight - Math.min(bar.getBoundingClientRect().top, document.getElementById('route')?.getBoundingClientRect().top ?? Infinity) + 42) + 'px'; } }
   }
 
   inp.consumeAttack = () => { const a = inp._attack; inp._attack = null; return a; };

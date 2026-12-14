@@ -28,7 +28,7 @@ export function showMenu(T, onStart, defaults = {}) {
     <label>Players <select id="m-players">${[4, 5, 6, 7, 8].map(n => `<option ${n === (defaults.players ?? 6) ? 'selected' : ''}>${n}</option>`).join('')}</select></label>
     <label>Seed <input id="m-seed" value="${defaults.seed ?? Math.random().toString(36).slice(2, 7)}" maxlength="16"></label>
     ${unitCards()}
-    <button id="m-go">Play</button><a class="cardquit" href="/">Quit</a><small>Bots fill empty slots. ${controlsHint()}</small></div>`;
+    <button id="m-go">Play</button><a class="cardquit" href="/">Quit</a><small class="lines"><span>Bots fill empty slots.</span><span>${controlsHint()}</span></small></div>`;
   drawUnitCards(o);
   $('m-role').value = defaults.role ?? 'random';
   $('m-go').onclick = () => { o.hidden = true; onStart({ role: $('m-role').value, players: +$('m-players').value, seed: $('m-seed').value || 'kageken' }); };
@@ -37,7 +37,7 @@ export function showMenu(T, onStart, defaults = {}) {
 export function showResult(world, cfg, onAgain, onMenu) {
   const w = world.winner, mine = world.player.role === 'ninja' ? 'ninja' : 'samurai', o = $('overlay');
   o.hidden = false;
-  o.innerHTML = `<div class="card"><h1>${w.team === mine ? 'Victory' : 'Defeat'}</h1><p><b>${w.team === 'ninja' ? 'Ninja' : 'Samurai'} win.</b> ${w.why}.</p>
+  o.innerHTML = `<div class="card"><h1>${w.team === mine ? 'Victory' : 'Defeat'}</h1><p class="lines"><b>${w.team === 'ninja' ? 'Ninja' : 'Samurai'} win.</b><span>${w.why}.</span></p>
     <p class="mini">${world.feed.slice(-5).map(f => f.text).join('<br>')}</p>
     <button id="r-again">Play again</button><button id="r-menu" class="alt">Menu</button><a class="cardquit" href="/">Quit</a></div>`;
   $('r-again').onclick = () => { o.hidden = true; onAgain(); };
@@ -82,13 +82,16 @@ export function updateRouteBar(world) {
 // #98 team banner at round start (team_banner_s), and a small team panel: names and alive / dead only, never positions.
 export function showTeamBanner(world) {
   const el = $('banner'), r = world.player.role, n = world.entities.filter(e => e.role === r).length - 1;
-  el.innerHTML = `You are ${r === 'ninja' ? 'a Ninja' : 'a Samurai'}<small>${r === 'ninja' ? 'Kill the target. Blend in.' : 'Escort the target to B.'} ${n} teammate${n === 1 ? '' : 's'}</small>`;
+  el.innerHTML = `<span class="kick">You are</span><span class="big">${r === 'ninja' ? 'Ninja' : 'Samurai'}</span>
+    <span class="line">${r === 'ninja' ? 'Kill the target.' : 'Escort the target to B.'}</span><span class="line">${r === 'ninja' ? 'Blend in.' : 'Spot the ninja.'}</span>
+    <span class="chip">${n} teammate${n === 1 ? '' : 's'}</span>`;
   el.classList.remove('gone'); clearTimeout(el._t); el._t = setTimeout(() => el.classList.add('gone'), world.T.team_banner_s * 1000);
 }
 // #205 death moment: a banner says who killed you and how to keep watching (Tab = next player). Shown once per death.
 export function showDeathBanner(world) {
-  const p = world.player, last = world.feed.filter(f => f.victim === p.id).pop(), el = $('banner');
-  el.innerHTML = `You died<small>${last ? last.text + '. ' : ''}Spectating. ${typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches ? 'Double-tap to switch player' : 'Tab: next player'}.</small>`;
+  const p = world.player, last = world.feed.filter(f => f.victim === p.id).pop(), el = $('banner'), touch = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
+  el.innerHTML = `<span class="kick">${last ? last.text : 'Defeated'}</span><span class="big">You died</span>
+    <span class="line">Now spectating</span><span class="chip">${touch ? 'Double-tap: next player' : 'Tab: next player'}</span>`;
   el.classList.remove('gone'); clearTimeout(el._t); el._t = setTimeout(() => el.classList.add('gone'), world.T.death_banner_s * 1000);
 }
 export const teamRows = world => world.entities.filter(e => e.role === world.player.role).map(e => ({ name: e.name, alive: e.alive }));

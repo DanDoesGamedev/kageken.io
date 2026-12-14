@@ -52,7 +52,8 @@ export function draw(ctx, canvas, world, cam, input) {
   const st = p.sprinting ? 'sprint' : p.speed ? (p.speed > p.unit.walk_speed ? 'run' : 'walk') : 'idle';
   const top = Math.min(...['route', 'bar'].map(id => globalThis.document?.getElementById(id)?.getBoundingClientRect().top ?? Infinity));
   const y = (Number.isFinite(top) ? top - T.status_gap_px : canvas.height / d - 12) * d;
-  ctx.fillText(`${world.player.alive ? '' : 'spectating · '}${p.role} · ${st} · seed ${v.seed}`, 12 * d, y);
+  ctx.font = `bold ${12 * d}px system-ui`; ctx.fillText(`${world.player.alive ? '' : 'SPECTATING · '}${p.role.toUpperCase()} · ${st.toUpperCase()}`, 12 * d, y - 14 * d);
+  ctx.globalAlpha = 0.55; ctx.font = `${11 * d}px system-ui`; ctx.fillText(`seed ${v.seed}`, 12 * d, y); ctx.globalAlpha = 1;
 }
 
 function drawMap(ctx, world) {
