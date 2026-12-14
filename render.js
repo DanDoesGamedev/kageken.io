@@ -135,7 +135,16 @@ export function rollSquish(T, u) {
   const along = 1 + sq * Math.sin(Math.PI * u) - sq * 0.6 * land;
   return { along, across: 1 / along, hop: 0.3 * Math.sin(Math.PI * u) };
 }
+// #222: sprinting units trail three speed streaks behind them (visible to anyone who can see the unit).
+function drawSprintStreaks(ctx, world, e) {
+  const T = world.T, a = Math.atan2(e.dir.y, e.dir.x), r = bodyR(world, e), wob = (world.time * 14) % 1;
+  ctx.save(); ctx.strokeStyle = T.ink; ctx.lineCap = 'round'; ctx.lineWidth = 0.14;
+  for (const k of [-1, 0, 1]) { const len = T.sprint_streak_len * (0.7 + 0.3 * ((wob + k * 0.33 + 1) % 1)), ox = -Math.sin(a) * k * r * 0.6, oy = Math.cos(a) * k * r * 0.6, sx = e.x - Math.cos(a) * (r + 0.3) + ox, sy = e.y - Math.sin(a) * (r + 0.3) + oy;
+    ctx.globalAlpha = 0.55; ctx.beginPath(); ctx.moveTo(sx, sy); ctx.lineTo(sx - Math.cos(a) * len, sy - Math.sin(a) * len); ctx.stroke(); }
+  ctx.restore();
+}
 export function drawEntity(ctx, world, e, outline = false) {
+  if (e.sprinting && !outline) drawSprintStreaks(ctx, world, e);
   if (!e.roll) return drawEntityBody(ctx, world, e, outline);
   const s = rollSquish(world.T, e.roll.t / e.roll.dur), a = Math.atan2(e.roll.dy, e.roll.dx);
   ctx.save(); ctx.translate(e.x, e.y - s.hop); ctx.rotate(a); ctx.scale(s.along, s.across); ctx.rotate(-a); ctx.translate(-e.x, -e.y);
