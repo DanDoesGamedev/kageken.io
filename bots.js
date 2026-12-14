@@ -21,6 +21,23 @@ const toward = (b, p) => ({ x: p.x - b.x, y: p.y - b.y });
 const hostile = (world, b, e) => e.role !== 'samurai' && e.role !== 'target' && (e.pingUntil > world.time || e.markedUntil > world.time || revealedTo(world, b, e) || e.attackUntil > world.time
   || (world.time - (world.target.hurtAt ?? -99) < world.T.bot_alarm_s && Math.hypot(e.x - world.target.x, e.y - world.target.y) < world.T.bot_alarm_radius));
 
+// #225 hunt rule: a samurai bot leaves the escort to patrol when another living samurai is already on the target and is a human or a bot with a lower id (the lowest-id bot always stays).
+function shouldHunt(world, b) {
+  const t = world.target, T = world.T;
+  return world.entities.some(o => o !== b && o.alive && o.role === 'samurai' && (!o.bot || o.id < b.id) && Math.hypot(o.x - t.x, o.y - t.y) <= T.bot_escort_leash * (b.hunt ? 1.5 : 1));
+}
+// Patrol: walk to a waypoint within bot_hunt_radius of the target, scan there a few seconds, pick another. Attacks still go through the shared `foe` check above.
+function hunt(world, b, dt) {
+  const T = world.T, t = world.target, h = b.hunt ??= { wp: null, wait: 0 };
+  if (!h.wp || h.wait < 0) { const pts = routeWaypoints(world).filter(w => Math.hypot(w.x - t.x, w.y - t.y) <= T.bot_hunt_radius); h.wp = pts[Math.floor(world.rand() * pts.length)] ?? { x: t.x, y: t.y }; h.wait = 0; h.at = false; }
+  const d = toward(b, h.wp), dist = Math.hypot(d.x, d.y);
+  if (!h.at && dist > T.civ_arrive) { step(b, { ...d, run: false }, dt, world.village, T); return; }
+  if (!h.at) { h.at = true; h.wait = T.bot_hunt_wait_s[0] + world.rand() * (T.bot_hunt_wait_s[1] - T.bot_hunt_wait_s[0]); }
+  h.wait -= dt; if (h.wait <= 0) { h.wp = null; h.wait = -1; }
+  const ang = Math.atan2(b.dir.y, b.dir.x) + Math.sin(world.time * T.bot_scan_speed * 2 + b.id) * T.bot_scan_rad * dt * 3;
+  b.dir = { x: Math.cos(ang), y: Math.sin(ang) }; step(b, { x: 0, y: 0 }, dt, world.village, T);
+}
+
 export function updateBot(world, b, dt) {
   const T = world.T, t = world.target;
   if (world.time < (b.swingUntil ?? 0)) { step(b, { x: 0, y: 0 }, dt, world.village, T); return; } // rooted while swinging (#54)
@@ -46,6 +63,8 @@ export function updateBot(world, b, dt) {
     const d = toward(b, t); b.dir = { x: d.x / (Math.hypot(d.x, d.y) || 1), y: d.y / (Math.hypot(d.x, d.y) || 1) };
     if (Math.hypot(d.x, d.y) > T.bot_escort_ring) { step(b, { ...d, run: true }, dt, world.village, T); return; }
   }
+  if (shouldHunt(world, b)) { hunt(world, b, dt); return; } // #225
+  b.hunt = null;
   const dt2 = Math.hypot(t.x - b.x, t.y - b.y), a = (b.id * 2.4) % (Math.PI * 2);
   const spot = { x: t.x + Math.cos(a) * T.bot_escort_ring, y: t.y + Math.sin(a) * T.bot_escort_ring }, d = toward(b, spot);
   // #199 hysteresis: start walking to the spot only once it is bot_hold_enter away, stop once within bot_hold_exit, so the samurai never flickers walk/idle.
