@@ -35,6 +35,10 @@ const give = (e, ...ids) => { e.loadout = ids.map(id => ({ id, charges: 3 })); }
   useConsumable(w, n, 'disguise'); run(w, 4.9); t('disguise: still channelling at 4.9 s', !!n.channel && n.markedUntil === 99);
   run(w, 0.2); t('disguise: new look, clears mark and ping after 5 s', n.look !== look && n.markedUntil === 0 && n.pingUntil === 0 && !n.channel);
   t('disguise: clears a hit reveal (#177)', Object.keys(n.revealTo).length === 0); }
+{ // #201 a samurai who watches the change keeps a reveal on that ninja; one who does not see it does not
+  const w = mk(), n = ninja(w); give(n, 'disguise'); const eye = spawn(w, 'samurai', n.x - 5, n.y, { dir: { x: 1, y: 0 } }), blind = spawn(w, 'samurai', n.x + 5, n.y, { dir: { x: 1, y: 0 } });
+  useConsumable(w, n, 'disguise'); run(w, 5.2);
+  t('disguise: samurai who watched knows the ninja afterwards (#201)', (n.nearTo?.[eye.id] ?? 0) > w.time && !(n.nearTo?.[blind.id] > w.time)); }
 { const w = mk(), n = ninja(w); give(n, 'smoke'); n.loadout[0].charges = 0; t('no charges, no use', !useConsumable(w, n, 'smoke')); }
 { const w = mk(), n = ninja(w); give(n, 'smoke'); useConsumable(w, n, 'smoke'); t('smoke queues its data animation (#61)', w.fx.some(f => f.kind === 'ring' && f.r === 4)); }
 for (const [n, r] of res) console.log(r ? 'PASS' : 'FAIL', n);
