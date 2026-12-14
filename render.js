@@ -183,7 +183,7 @@ function drawEntityBody(ctx, world, e, outline = false) {
   { // facing arrow (#90): identical on every unit, so it is never a tell
     const a = Math.atan2(e.dir.y, e.dir.x), o = T.facing_offset + r - T.body_r, z = T.facing_size, cx = e.x + Math.cos(a) * o, cy = e.y + Math.sin(a) * o;
     ctx.globalAlpha = T.facing_alpha; ctx.fillStyle = T.ink; ctx.beginPath();
-    ctx.moveTo(cx + Math.cos(a) * z, cy + Math.sin(a) * z); ctx.lineTo(cx + Math.cos(a + 2.4) * z, cy + Math.sin(a + 2.4) * z); ctx.lineTo(cx + Math.cos(a - 2.4) * z, cy + Math.sin(a - 2.4) * z); ctx.fill(); ctx.globalAlpha = 1;
+    ctx.moveTo(cx + Math.cos(a) * z, cy + Math.sin(a) * z); ctx.lineTo(cx + Math.cos(a + 2.4) * z, cy + Math.sin(a + 2.4) * z); ctx.lineTo(cx + Math.cos(a - 2.4) * z, cy + Math.sin(a - 2.4) * z); ctx.closePath(); ctx.fill(); ctx.strokeStyle = T.background; ctx.lineWidth = 0.07; ctx.lineJoin = 'round'; ctx.stroke(); ctx.globalAlpha = 1; // #198 bolder, paper outline so it reads on any ground
   }
   if (swordShown(world, e)) { // held sword (#84): samurai always, ninja for sword_show_s after a swipe or kunai
     const a = Math.atan2(e.dir.y, e.dir.x) + 0.9, L = T.sword_len; ctx.strokeStyle = T.ink; ctx.lineWidth = T.sword_w;
