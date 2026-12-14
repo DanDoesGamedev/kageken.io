@@ -62,6 +62,13 @@ export function updateBot(world, b, dt) {
     return;
   }
   if (!t.alive) return;
+  // #203 investigate: a visible person this samurai is suspicious of (>= bot suspicion threshold) gets a look: turn to them and close to inspecting range, no attack.
+  const sus = world.entities.filter(e => e.alive && e !== b && e.sus && (e.sus[b.id] ?? 0) >= T.suspicion_investigate && canSee(world, b, e))
+    .sort((p, q) => q.sus[b.id] - p.sus[b.id])[0];
+  if (sus && Math.hypot(sus.x - t.x, sus.y - t.y) <= T.bot_escort_leash * 1.5) {
+    const d = toward(b, sus), dist = Math.hypot(d.x, d.y); b.dir = { x: d.x / (dist || 1), y: d.y / (dist || 1) };
+    step(b, dist > T.bot_inspect_dist ? { ...d, run: false } : { x: 0, y: 0 }, dt, world.village, T); return;
+  }
   if (world.time - (t.hurtAt ?? -99) < T.bot_alarm_s) { // target under attack: turn towards it and look for the attacker
     const d = toward(b, t); b.dir = { x: d.x / (Math.hypot(d.x, d.y) || 1), y: d.y / (Math.hypot(d.x, d.y) || 1) };
     if (Math.hypot(d.x, d.y) > T.bot_escort_ring) { step(b, { ...d, run: true }, dt, world.village, T); return; }

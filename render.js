@@ -23,6 +23,7 @@ export function draw(ctx, canvas, world, cam, input) {
     ctx.strokeStyle = T.ink; ctx.lineWidth = 0.25; ctx.strokeRect(b.walls[0], b.walls[1], b.walls[2], b.walls[3]);
   }
   for (const e of shown) if (e.onRoof) drawEntity(ctx, world, e, inCloud(world, e));
+  if (p.role === 'samurai') for (const e of shown) if ((e.sus?.[p.id] ?? 0) > 0.08) drawSuspicion(ctx, world, e, e.sus[p.id]);
   for (const e of shown) if (e.role === 'civilian' && (e.ai?.state === 'scared' || e.ai?.state === 'flee')) drawPanic(ctx, world, e);
   for (const c of world.clouds) { ctx.fillStyle = 'rgba(120,120,120,0.55)'; ctx.beginPath(); ctx.arc(c.x, c.y, c.r, 0, 7); ctx.fill(); }
   drawFog(ctx, world, p);
@@ -316,6 +317,15 @@ function drawMarkFail(ctx, world, p) {
   const g = (world.time - f.at) / T.mark_fail_s; ctx.save(); ctx.globalAlpha = 1 - g * g; ctx.fillStyle = T.accent; ctx.strokeStyle = T.accent; ctx.lineWidth = 0.2; ctx.lineCap = 'round';
   const x = f.x, y = f.y - 1.4 - g * 0.8; ctx.beginPath(); ctx.moveTo(x - 0.4, y - 0.4); ctx.lineTo(x + 0.4, y + 0.4); ctx.moveTo(x + 0.4, y - 0.4); ctx.lineTo(x - 0.4, y + 0.4); ctx.stroke();
   ctx.font = '0.9px system-ui'; ctx.textAlign = 'center'; ctx.textBaseline = 'bottom'; ctx.fillText(f.why, x, y - 0.6); ctx.restore();
+}
+
+// #203: a samurai's suspicion of someone: a "?" with a filling arc above them. Same for civilians and ninja (behaviour only), so it is never a tell by itself.
+function drawSuspicion(ctx, world, e, v) {
+  const T = world.T, x = e.x, y = e.y - bodyR(world, e) - 1.0;
+  ctx.save(); ctx.globalAlpha = 0.5 + v * 0.5; ctx.lineWidth = 0.16; ctx.lineCap = 'round';
+  ctx.strokeStyle = '#2b2b2b33'; ctx.beginPath(); ctx.arc(x, y, 0.5, 0, 7); ctx.stroke();
+  ctx.strokeStyle = v >= 1 ? T.accent : '#d9a400'; ctx.beginPath(); ctx.arc(x, y, 0.5, -Math.PI / 2, -Math.PI / 2 + v * Math.PI * 2); ctx.stroke();
+  ctx.fillStyle = T.ink; ctx.font = 'bold 0.7px system-ui'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('?', x, y + 0.03); ctx.restore();
 }
 
 // #219: panicking civilians (scared, then fleeing) wear a bobbing "!" bubble; it flashes while they are still in the scared delay.

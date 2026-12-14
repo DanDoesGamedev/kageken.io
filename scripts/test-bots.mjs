@@ -43,6 +43,16 @@ const res = [], t = (n, r) => res.push([n, r]);
   for (let i = 0; i < 400 && tg.hp === tg.maxHp; i++) { tick(w); tg.dir = { x: 1, y: 0 }; if (n.sprinting || n.speed > T.ninja_walk_speed + 0.01 && Math.hypot(n.x - tg.x, n.y - tg.y) > T.bot_commit_dist) ranEarly = true; }
   t('ninja bot does not run at the target from afar (#224)', !ranEarly);
   t('ninja bot reaches the target and hits it from behind (#224)', tg.hp < tg.maxHp && n.x < tg.x); }
+{ // #203 suspicion: a running person near a samurai becomes suspicious, a walking one does not; a ninja at full suspicion is revealed to that samurai only
+  const w = make('b'); w.village.buildings = []; const sm = w.entities.find(e => e.bot && e.role === 'samurai'), nj = w.entities.find(e => e.bot && e.role === 'ninja'), tg = w.target;
+  w.entities.filter(e => ![sm, nj, tg].includes(e)).forEach(e => { e.alive = false; });
+  tg.order = { type: 'stop' }; tg.x = 90; tg.y = 90; sm.x = 60; sm.y = 60; sm.dir = { x: 1, y: 0 }; nj.ai = null; nj.bot = false; nj.x = 64; nj.y = 60;
+  for (let i = 0; i < 20; i++) { nj.speed = 0; sm.x = 60; sm.y = 60; sm.dir = { x: 1, y: 0 }; tick(w); }
+  t('standing still is not suspicious (#203)', (nj.sus?.[sm.id] ?? 0) === 0);
+  for (let i = 0; i < 60 * 1; i++) { nj.speed = nj.unit.run_speed; sm.x = 60; sm.y = 60; sm.dir = { x: 1, y: 0 }; tick(w); }
+  t('running next to a samurai builds suspicion (#203)', nj.sus[sm.id] > 0.5 || nj.nearTo?.[sm.id] > w.time);
+  for (let i = 0; i < 60 * 6; i++) { nj.speed = nj.unit.run_speed; sm.x = 60; sm.y = 60; sm.dir = { x: 1, y: 0 }; tick(w); }
+  t('full suspicion reveals a ninja to that samurai (#203)', nj.sus[sm.id] >= 1 && Object.keys(nj.nearTo ?? {}).includes(String(sm.id))); }
 const outcomes = {}; let longest = 0;
 for (const seed of ['s1', 's2', 's3', 's4', 's5', 's6']) { const r = runRound(seed, 8); outcomes[r.team] = (outcomes[r.team] ?? 0) + 1; longest = Math.max(longest, r.time); }
 console.log('6 bot-only rounds (8 players):', JSON.stringify(outcomes), 'longest', longest.toFixed(0) + ' s');
