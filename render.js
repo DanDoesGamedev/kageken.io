@@ -14,7 +14,7 @@ export function draw(ctx, canvas, world, cam, input) {
   const inside = insideBuilding(v, p.x, p.y);
   // Units: only what the viewer's cone and line of sight reveal. Samurai always know the target (#68); ninja must find it (#69).
   const shown = world.entities.filter(e => e.alive && (targetKnown(world, p, e) || canSee(world, p, e) || (p.role === 'samurai' && (e.markedUntil > world.time || revealedTo(world, p, e)))));
-  for (const e of world.entities) if (!e.alive && world.time - (e.diedAt ?? -99) < T.death_anim_s && (targetKnown(world, p, e) || canSee(world, p, e))) drawDeath(ctx, world, e);
+  for (const e of world.entities) if (!e.alive && world.time - (e.diedAt ?? -99) < deathDur(T, e) && (targetKnown(world, p, e) || canSee(world, p, e))) drawDeath(ctx, world, e);
   for (const e of shown) if (!e.onRoof) drawEntity(ctx, world, e, inCloud(world, e));
   for (const k of world.projectiles) { ctx.strokeStyle = T.ink; ctx.lineWidth = 0.2; ctx.beginPath(); ctx.moveTo(k.x, k.y); ctx.lineTo(k.x - k.dx, k.y - k.dy); ctx.stroke(); }
   for (const b of v.buildings) { // roofs hide interiors unless the viewer is inside or a door is open
@@ -105,14 +105,26 @@ function drawSwipe(ctx, world, e) {
 
 // #64 death: blink, then collapse flat and fade, over death_anim_s. Reduced motion: a plain fade.
 const reducedMotion = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+// #223: seppuku (permanentDeath) gets its own, longer animation: the samurai kneels, a blade flashes across, a red ring spreads, then it fades.
+const deathDur = (T, e) => e.permanentDeath ? T.seppuku_anim_s : T.death_anim_s;
+function drawSeppuku(ctx, world, e) {
+  const T = world.T, f = (world.time - e.diedAt) / T.seppuku_anim_s, kneel = Math.min(1, f / 0.25), fade = f < 0.7 ? 1 : 1 - (f - 0.7) / 0.3, r = bodyR(world, e);
+  ctx.save(); ctx.globalAlpha = fade; ctx.translate(e.x, e.y); ctx.scale(1 + kneel * 0.15, 1 - kneel * 0.45); ctx.translate(-e.x, -e.y);
+  drawEntity(ctx, world, { ...e, attackUntil: 0, swipeAt: -99, blockedAt: -99, hitAt: -99, channel: null, hp: e.maxHp, sprinting: false }, false); ctx.restore();
+  ctx.save(); ctx.strokeStyle = T.accent; ctx.lineCap = 'round';
+  if (f > 0.2 && f < 0.5) { const g = (f - 0.2) / 0.3; ctx.globalAlpha = 1 - g; ctx.lineWidth = 0.2; ctx.strokeStyle = '#fff'; ctx.beginPath(); ctx.moveTo(e.x - r * 1.4 + g * r * 1.6, e.y); ctx.lineTo(e.x - r * 0.4 + g * r * 1.6, e.y); ctx.stroke(); ctx.strokeStyle = T.accent; }
+  if (f > 0.3) { const g = (f - 0.3) / 0.7; ctx.globalAlpha = (1 - g) * 0.8; ctx.lineWidth = 0.2 * (1 - g) + 0.05; ctx.beginPath(); ctx.arc(e.x, e.y, r + g * 2.2, 0, 7); ctx.stroke(); }
+  ctx.restore();
+}
 function drawDeath(ctx, world, e) {
+  if (e.permanentDeath) return drawSeppuku(ctx, world, e);
   const T = world.T, f = (world.time - e.diedAt) / T.death_anim_s, rm = reducedMotion();
   const blink = !rm && f < T.death_blink_frac && Math.floor(f * T.death_anim_s * T.death_blink_hz * 2) % 2 === 1;
   if (blink) return;
   const squash = rm || f < T.death_blink_frac ? 1 : 1 - (f - T.death_blink_frac) / (1 - T.death_blink_frac);
   ctx.save(); ctx.globalAlpha = 1 - (rm ? f : Math.max(0, f - T.death_blink_frac) / (1 - T.death_blink_frac)) * 0.9;
   ctx.translate(e.x, e.y); ctx.scale(1 + (1 - squash) * 0.6, Math.max(0.08, squash)); ctx.translate(-e.x, -e.y);
-  drawEntity(ctx, world, { ...e, attackUntil: 0, swipeAt: -99, blockedAt: -99, hitAt: -99, channel: null, hp: e.maxHp }, false);
+  drawEntity(ctx, world, { ...e, attackUntil: 0, swipeAt: -99, blockedAt: -99, hitAt: -99, channel: null, hp: e.maxHp, sprinting: false }, false);
   ctx.restore();
 }
 
