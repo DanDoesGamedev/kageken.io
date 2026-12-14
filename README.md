@@ -117,7 +117,7 @@ Seeded JSON chunks are placed along a generated road. The seed picks A and B, an
 
 | Biome | Features | Status |
 |---|---|---|
-| **Village** (~30 civilians on routine loops) | Rooftops (ninja grapple), ladders at fixed points (both teams), interiors with doors that hide the outside behind fog | **MVP** |
+| **Village** (~70 civilians on routine loops) | Rooftops (ninja grapple), ladders at fixed points (both teams), interiors with doors that hide the outside behind fog | **MVP** |
 | City | Crowded, few roof routes, narrow alleys, so ambushes come fast for both sides | Later |
 | Wilderness | Road route. Trees block sight; rivers are loud to cross; bridges, ditches and banks give hiding spots; underbrush is noisy; bushes hide ninja; scattered houses | Later |
 
