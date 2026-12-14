@@ -31,6 +31,7 @@ export function createInput(canvas, T, toWorld) {
       b.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse') { clearTimeout(b._t); hideTip(); } });
       bar.appendChild(b);
     });
+    refresh();
   };
   // Selecting a slot: abilities with no target fire instantly via callback; others wait for a target tap.
   inp.pick = id => {
@@ -41,7 +42,13 @@ export function createInput(canvas, T, toWorld) {
   };
   inp.onSlot = cb => { inp._slotCb = cb; };
   inp.slotState = (id, text, ready, frac = 0) => { const b = bar.querySelector(`[data-id="${id}"]`); if (b) { b.querySelector('.cd').textContent = text ?? ''; b.classList.toggle('off', !ready); b.style.setProperty('--f', frac); } };
-  function refresh() { for (const b of bar.children) b.classList.toggle('sel', b.dataset.id === inp.selected); }
+  // #196: a selected slot lifts, pulses and gets a tick, and a hint above the bar says what to do next.
+  const hint = document.getElementById('selhint');
+  function refresh() {
+    for (const b of bar.children) b.classList.toggle('sel', b.dataset.id === inp.selected);
+    const s = inp.slots.find(x => x.id === inp.selected);
+    if (hint) { hint.hidden = !s; if (s) { hint.textContent = `${s.label} selected: ${matchMedia('(pointer: coarse)').matches ? 'tap' : 'click'} ${s.aim ?? 'a target'}. ${matchMedia('(pointer: coarse)').matches ? 'Tap the icon again' : 'Esc'} cancels.`; hint.style.bottom = (innerHeight - bar.getBoundingClientRect().top + 14) + 'px'; } }
+  }
 
   inp.consumeAttack = () => { const a = inp._attack; inp._attack = null; return a; };
   inp.consumeTap = () => { const a = inp._tap; inp._tap = null; return a; };
