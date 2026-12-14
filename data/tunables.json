@@ -50,6 +50,8 @@
   "samurai_view_deg": 110,
   "samurai_view_range": 20,
   "civilian_count": 70,
+  "civ_react_radius": 6,
+  "civ_react_delay_s": 0.8,
   "target_hp_base": 4,
   "target_hp_per_ninja": 3,
   "target_regen_per_s": 0.0333,

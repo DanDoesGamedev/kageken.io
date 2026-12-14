@@ -27,6 +27,11 @@ export function scare(world, x, y, radius, maxDelay = 0) {
 
 export function updateCivilian(world, c, dt) {
   const T = world.T, ai = c.ai; let dx = 0, dy = 0, run = false;
+  // #206 civilians react to a ninja who shows a weapon (sword swipe or kunai) close by: they get scared and run from that spot. Samurai always carry swords, so they do not trigger this.
+  if (c.role === 'civilian' && ai.state === 'routine') {
+    const w = world.entities.find(e => e.alive && e.role === 'ninja' && world.time - (e.armedAt ?? -99) < T.ninja_sword_show_s && Math.hypot(e.x - c.x, e.y - c.y) <= T.civ_react_radius);
+    if (w) { ai.delay = world.rand() * T.civ_react_delay_s; ai.from = { x: w.x, y: w.y }; ai.state = 'scared'; }
+  }
   if (ai.state === 'scared') { ai.delay -= dt; if (ai.delay <= 0) { ai.state = 'flee'; ai.until = world.time + T.civ_flee_s; } }
   const lure = ai.state !== 'flee' && world.lures.find(l => l.until > world.time && Math.hypot(l.x - c.x, l.y - c.y) <= l.radius);
   if (ai.state === 'flee') {
