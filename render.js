@@ -34,6 +34,7 @@ export function draw(ctx, canvas, world, cam, input) {
   for (const e of shown) if (isTeammate(p, e)) drawNameplate(ctx, world, e);
   const pick = pickedUnit(world, p, cam, canvas, input?.pointer, shown);
   if (pick) drawReticle(ctx, world, pick.e, pick.alpha);
+  drawAimGuide(ctx, world, p, cam, canvas, input);
   for (const [e, k] of marks) drawRing(ctx, world, e, k);
   for (const [e, k] of marks) if (k === 'mark') drawMarkTimer(ctx, world, e);
   if (p.markedUntil > world.time && p.role === 'ninja') drawMarkTimer(ctx, world, p); // #59: a ninja sees its own mark
@@ -271,6 +272,18 @@ export function pickedUnit(world, viewer, cam, canvas, ptr, shown) {
   const e = shown.filter(e => e !== viewer && (e.role === 'civilian' || e.role === 'ninja') && Math.hypot(e.x - wx, e.y - wy) <= T.tap_pick_radius)
     .sort((a, b) => Math.hypot(a.x - wx, a.y - wy) - Math.hypot(b.x - wx, b.y - wy))[0];
   return e ? { e, alpha } : null;
+}
+
+// #195: with a thrown item selected, a dashed line from the player toward the pointer (or facing, if no pointer) out to the item's range, with an arrowhead.
+function drawAimGuide(ctx, world, p, cam, canvas, input) {
+  const row = input?.selected && world.data.consumables[input.selected]; if (!row || row.effect !== 'projectile' || !p.alive) return;
+  const T = world.T, ptr = input.pointer, d = devicePixelRatio; let dx = p.dir.x, dy = p.dir.y;
+  if (ptr) { const wx = cam.x + (ptr.x * d - canvas.width / 2) / cam.s, wy = cam.y + (ptr.y * d - canvas.height / 2) / cam.s, l = Math.hypot(wx - p.x, wy - p.y); if (l > 0.3) { dx = (wx - p.x) / l; dy = (wy - p.y) / l; } }
+  const R = row.range, ex = p.x + dx * R, ey = p.y + dy * R, a = Math.atan2(dy, dx);
+  ctx.save(); ctx.strokeStyle = T.accent; ctx.fillStyle = T.accent; ctx.lineWidth = 0.14; ctx.globalAlpha = 0.8; ctx.setLineDash([0.5, 0.4]);
+  ctx.beginPath(); ctx.moveTo(p.x + dx * 0.8, p.y + dy * 0.8); ctx.lineTo(ex, ey); ctx.stroke(); ctx.setLineDash([]);
+  ctx.beginPath(); ctx.moveTo(ex, ey); ctx.lineTo(ex - Math.cos(a - 0.4) * 0.9, ey - Math.sin(a - 0.4) * 0.9); ctx.lineTo(ex - Math.cos(a + 0.4) * 0.9, ey - Math.sin(a + 0.4) * 0.9); ctx.closePath(); ctx.fill();
+  ctx.restore();
 }
 
 function drawReticle(ctx, world, e, alpha) {
