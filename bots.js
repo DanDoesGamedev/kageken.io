@@ -44,7 +44,10 @@ export function updateBot(world, b, dt) {
   }
   const dt2 = Math.hypot(t.x - b.x, t.y - b.y), a = (b.id * 2.4) % (Math.PI * 2);
   const spot = { x: t.x + Math.cos(a) * T.bot_escort_ring, y: t.y + Math.sin(a) * T.bot_escort_ring }, d = toward(b, spot);
-  if (dt2 > T.bot_escort_leash || Math.hypot(d.x, d.y) > 1.5) {
+  // #199 hysteresis: start walking to the spot only once it is bot_hold_enter away, stop once within bot_hold_exit, so the samurai never flickers walk/idle.
+  const off = Math.hypot(d.x, d.y);
+  if (dt2 > T.bot_escort_leash) b.escorting = true; else if (off > T.bot_hold_enter) b.escorting = true; else if (off < T.bot_hold_exit) b.escorting = false;
+  if (b.escorting) {
     step(b, { ...d, run: dt2 > T.bot_escort_leash * 2 }, dt, world.village, T);
   } else { // hold position and scan, so the cone sweeps the crowd
     const base = Math.atan2(t.y - b.y, t.x - b.x) + Math.PI, ang = base + Math.sin(world.time * T.bot_scan_speed + b.id) * T.bot_scan_rad;

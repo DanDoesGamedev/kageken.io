@@ -147,6 +147,8 @@
   "spawn_spacing": 1.6,
   "bot_escort_ring": 4,
   "bot_escort_leash": 7,
+  "bot_hold_enter": 2.5,
+  "bot_hold_exit": 0.8,
   "bot_scan_rad": 0.6,
   "bot_scan_speed": 0.7,
   "bot_engage_ratio": 0.85,
