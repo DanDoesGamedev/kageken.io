@@ -17,6 +17,7 @@
   "samurai_sprint_delay_s": 0.6,
   "sprint_streak_len": 2.2,
   "mark_fail_s": 1.4,
+  "panic_bob_hz": 2,
   "samurai_sprint_turn_deg": 20,
   "backstab_bonus": 1,
   "marked_ninja_bonus": 1,

@@ -23,6 +23,7 @@ export function draw(ctx, canvas, world, cam, input) {
     ctx.strokeStyle = T.ink; ctx.lineWidth = 0.25; ctx.strokeRect(b.walls[0], b.walls[1], b.walls[2], b.walls[3]);
   }
   for (const e of shown) if (e.onRoof) drawEntity(ctx, world, e, inCloud(world, e));
+  for (const e of shown) if (e.role === 'civilian' && (e.ai?.state === 'scared' || e.ai?.state === 'flee')) drawPanic(ctx, world, e);
   for (const c of world.clouds) { ctx.fillStyle = 'rgba(120,120,120,0.55)'; ctx.beginPath(); ctx.arc(c.x, c.y, c.r, 0, 7); ctx.fill(); }
   drawFog(ctx, world, p);
   drawRoute(ctx, world, p);
@@ -302,6 +303,15 @@ function drawMarkFail(ctx, world, p) {
   const g = (world.time - f.at) / T.mark_fail_s; ctx.save(); ctx.globalAlpha = 1 - g * g; ctx.fillStyle = T.accent; ctx.strokeStyle = T.accent; ctx.lineWidth = 0.2; ctx.lineCap = 'round';
   const x = f.x, y = f.y - 1.4 - g * 0.8; ctx.beginPath(); ctx.moveTo(x - 0.4, y - 0.4); ctx.lineTo(x + 0.4, y + 0.4); ctx.moveTo(x + 0.4, y - 0.4); ctx.lineTo(x - 0.4, y + 0.4); ctx.stroke();
   ctx.font = '0.9px system-ui'; ctx.textAlign = 'center'; ctx.textBaseline = 'bottom'; ctx.fillText(f.why, x, y - 0.6); ctx.restore();
+}
+
+// #219: panicking civilians (scared, then fleeing) wear a bobbing "!" bubble; it flashes while they are still in the scared delay.
+function drawPanic(ctx, world, e) {
+  const T = world.T, fleeing = e.ai.state === 'flee', bob = Math.sin(world.time * T.panic_bob_hz * 6.28 + e.id) * 0.12, x = e.x, y = e.y - bodyR(world, e) - 1.1 + bob;
+  if (!fleeing && Math.floor(world.time * 6) % 2) return;
+  ctx.save(); ctx.fillStyle = '#f4efe2'; ctx.strokeStyle = T.accent; ctx.lineWidth = 0.14; ctx.beginPath(); ctx.arc(x, y, 0.5, 0, 7); ctx.fill(); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(x - 0.15, y + 0.45); ctx.lineTo(x, y + 0.75); ctx.lineTo(x + 0.15, y + 0.45); ctx.fill();
+  ctx.fillStyle = T.accent; ctx.font = 'bold 0.8px system-ui'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('!', x, y + 0.04); ctx.restore();
 }
 
 function drawReticle(ctx, world, e, alpha) {
