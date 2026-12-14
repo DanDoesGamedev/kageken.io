@@ -22,9 +22,11 @@ const data = await loadData(), T = data.tunables;
 for (const [k, v] of [['--slot-max', T.bar_slot_max_px], ['--slot-min', T.bar_slot_min_px], ['--bar-edge', T.bar_edge_px], ['--bar-gap', T.bar_gap_px]]) document.documentElement.style.setProperty(k, v + 'px');
 setUnitData(data);
 { const l = document.getElementById('loading'); l.insertAdjacentHTML('beforeend', unitCards(data)); drawUnitCards(l); l.classList.add('ready'); setTimeout(() => { l.classList.add('done'); setTimeout(() => l.remove(), 600); }, T.loading_hold_ms); } // #115
-let world, cfg, cycle = false;
+let world, cfg, cycle = false, inMenu = false;
 const settings = loadSettings(T);
 document.getElementById('gear').onclick = () => showSettings(settings, ch => { Object.assign(settings, ch); saveSettings(settings); });
+// #213: the corner Quit returns to the title screen mid-round (round pauses); the title card's Quit goes to the hub. The href stays "/" as the hub fallback.
+document.querySelector('.quit').addEventListener('click', e => { if (!world || inMenu) return; e.preventDefault(); inMenu = true; showMenu(T, startRound, cfg); });
 addEventListener('keydown', e => { if (e.key === 'Escape') document.getElementById('overlay').hidden = document.getElementById('overlay').querySelector('#s-close') ? true : document.getElementById('overlay').hidden; });
 
 const cam = { x: 0, y: 0, s: 1 };
@@ -37,7 +39,7 @@ input.onSlot(s => useSlot(s.id, null));
 addEventListener('keydown', e => { if (e.key === 'Tab') { e.preventDefault(); cycle = true; } });
 
 function startRound(c) {
-  cfg = c; world = setupRound(data, cfg);
+  inMenu = false; cfg = c; world = setupRound(data, cfg);
   world.entities.forEach(e => e.bot && initBot(world, e));
   const p = world.player;
   input.selected = null;
@@ -71,7 +73,7 @@ let last = performance.now(), shownResult = false;
 function frame(now = last) {
   const dt = Math.min((now - last) / 1000, 0.1); last = now;
   if (world) {
-    if (!world.winner) update(dt);
+    if (!world.winner) { if (!inMenu) update(dt); }
     else if (!shownResult) { shownResult = true; showResult(world, cfg, () => { shownResult = false; startRound({ ...cfg, seed: Math.random().toString(36).slice(2, 7) }); }, () => { shownResult = false; showMenu(T, startRound, cfg); }); }
     const p = world.player, v = world.view;
     for (const s of input.slots) {
