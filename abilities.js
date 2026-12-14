@@ -19,6 +19,11 @@ export function useAbility(world, user, id, tap = null) {
     user.yellAt = world.time; user.yellDir = Math.atan2(tap.y - user.y, tap.x - user.x); // #57 shout animation
     const e = nearestTo(world, tap.x, tap.y, T.tap_pick_radius, x => x !== user && Math.hypot(x.x - user.x, x.y - user.y) <= T.yell_range && canSee(world, user, x));
     if (e && e.role === 'ninja') { e.markedUntil = world.time + a.duration; e.markedAt = world.time; result = 'hit'; } else result = 'miss'; // marking a civilian does nothing
+    if (result === 'miss') { // #220: say why, at the tapped spot
+      const near = nearestTo(world, tap.x, tap.y, T.tap_pick_radius, x => x !== user);
+      const why = !near ? 'Nobody there' : near.role !== 'ninja' && near.role !== 'civilian' ? 'Not a ninja' : Math.hypot(near.x - user.x, near.y - user.y) > T.yell_range ? 'Too far' : !canSee(world, user, near) ? "Can't see them" : 'Not a ninja';
+      user.markFail = { at: world.time, why, x: near?.x ?? tap.x, y: near?.y ?? tap.y };
+    }
     if (result === 'miss' && !a.cooldown_on_miss) return result;
   } else if (a.effect === 'order_target') {
     if (!tap || !world.target?.alive) return false;

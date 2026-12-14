@@ -35,6 +35,7 @@ export function draw(ctx, canvas, world, cam, input) {
   const pick = pickedUnit(world, p, cam, canvas, input?.pointer, shown);
   if (pick) drawReticle(ctx, world, pick.e, pick.alpha);
   drawAimGuide(ctx, world, p, cam, canvas, input);
+  drawMarkFail(ctx, world, p);
   for (const [e, k] of marks) drawRing(ctx, world, e, k);
   for (const [e, k] of marks) if (k === 'mark') drawMarkTimer(ctx, world, e);
   if (p.markedUntil > world.time && p.role === 'ninja') drawMarkTimer(ctx, world, p); // #59: a ninja sees its own mark
@@ -293,6 +294,14 @@ function drawAimGuide(ctx, world, p, cam, canvas, input) {
   ctx.beginPath(); ctx.moveTo(p.x + dx * 0.8, p.y + dy * 0.8); ctx.lineTo(ex, ey); ctx.stroke(); ctx.setLineDash([]);
   ctx.beginPath(); ctx.moveTo(ex, ey); ctx.lineTo(ex - Math.cos(a - 0.4) * 0.9, ey - Math.sin(a - 0.4) * 0.9); ctx.lineTo(ex - Math.cos(a + 0.4) * 0.9, ey - Math.sin(a + 0.4) * 0.9); ctx.closePath(); ctx.fill();
   ctx.restore();
+}
+
+// #220: a failed Yell shows a floating cross and the reason where it landed (own shout only).
+function drawMarkFail(ctx, world, p) {
+  const f = p.markFail, T = world.T; if (!f || world.time - f.at > T.mark_fail_s) return;
+  const g = (world.time - f.at) / T.mark_fail_s; ctx.save(); ctx.globalAlpha = 1 - g * g; ctx.fillStyle = T.accent; ctx.strokeStyle = T.accent; ctx.lineWidth = 0.2; ctx.lineCap = 'round';
+  const x = f.x, y = f.y - 1.4 - g * 0.8; ctx.beginPath(); ctx.moveTo(x - 0.4, y - 0.4); ctx.lineTo(x + 0.4, y + 0.4); ctx.moveTo(x + 0.4, y - 0.4); ctx.lineTo(x - 0.4, y + 0.4); ctx.stroke();
+  ctx.font = '0.9px system-ui'; ctx.textAlign = 'center'; ctx.textBaseline = 'bottom'; ctx.fillText(f.why, x, y - 0.6); ctx.restore();
 }
 
 function drawReticle(ctx, world, e, alpha) {

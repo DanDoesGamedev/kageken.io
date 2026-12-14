@@ -21,6 +21,7 @@ const YC = data.abilities.yell.cooldown_s, CC = data.abilities.clear_area.cooldo
   t('yell on cooldown', useAbility(w, s, 'yell', { x: 108, y: 50 }) === false);
   w.time = YC + 1; t('yell ready after its cooldown', useAbility(w, s, 'yell', { x: 108, y: 56 }) === 'miss' && c.markedUntil === 0);
   t('yell records yellAt for the shout animation', s.yellAt === YC + 1 && Number.isFinite(s.yellDir));
+  t('failed mark records why: civilian (#220)', s.markFail?.why === 'Not a ninja' && s.markFail.at === YC + 1);
   t('miss still starts the cooldown', s.cd.yell === YC + 1 + YC);
   const ninja = spawn(w, 'ninja', 100, 50, {}); t('ninja cannot use samurai abilities', useAbility(w, ninja, 'yell', { x: 108, y: 50 }) === false); }
 { const w = mk(), s = spawn(w, 'samurai', 100, 50, { dir: { x: 1, y: 0 } }), tg = spawnTarget(w, 3); tg.x = 110; tg.y = 50;
