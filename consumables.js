@@ -1,5 +1,5 @@
 // Ninja consumables: smoke, grapple, noisemaker, kunai, disguise (tooltip says Clothes change, #166). Loadout = the unit's fixed `loadout` data row (#112). Pure (no DOM).
-import { insideBuilding } from './vision.js';
+import { insideBuilding, canSee } from './vision.js';
 import { solidAt } from './player.js';
 import { isBlocking, damage, blocked } from './combat.js';
 import { hitPad, playFx } from './world.js';
@@ -49,10 +49,16 @@ export function updateConsumables(world, dt) {
   const T = world.T;
   world.clouds = world.clouds.filter(c => c.until > world.time);
   world.lures = world.lures.filter(l => l.until > world.time);
+  // #201 samurai who watch a clothes change remember who did it: they are noted while the channel runs, and know the ninja for `watched_reveal_s` after the new look.
+  for (const e of world.entities) if (e.channel && e.alive && world.data.consumables[e.channel.id].watched_reveal_s) {
+    e.channel.seenBy ??= new Set(); for (const s of world.entities) if (s.alive && s.role === 'samurai' && canSee(world, s, e)) e.channel.seenBy.add(s.id);
+  }
   for (const e of world.entities) if (e.channel && e.alive && world.time >= e.channel.until) { // disguise done
     e.look = (e.look + 1 + Math.floor(world.rand() * (T.civilian_looks - 1))) % T.civilian_looks;
     playFx(world, world.data.consumables[e.channel.id], e.x, e.y);
     for (const k of world.data.consumables[e.channel.id].clears ?? []) CLEARS[k](e); // data: which timers a finished disguise ends (#177 adds reveal)
+    const wr = world.data.consumables[e.channel.id].watched_reveal_s; // survives the clears above: the watchers saw who changed
+    if (wr && e.channel.seenBy?.size) { e.nearTo ??= {}; for (const id of e.channel.seenBy) e.nearTo[id] = world.time + wr; }
     e.channel = null;
   } else if (e.channel && !e.alive) e.channel = null;
   world.projectiles = world.projectiles.filter(k => {
