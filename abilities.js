@@ -30,7 +30,7 @@ export function useAbility(world, user, id, tap = null) {
     if (Math.hypot(tap.x - user.x, tap.y - user.y) > T.direct_range) return false;
     const onTarget = Math.hypot(tap.x - world.target.x, tap.y - world.target.y) <= T.tap_pick_radius;
     const order = onTarget ? (world.target.order?.type === 'stop' ? { type: 'go' } : { type: 'stop' }) : { type: 'move', x: tap.x, y: tap.y };
-    if (!orderTarget(world, order)) return false; // ignored while cowering
+    if (!orderTarget(world, order, user)) return false; // ignored while cowering
     world.target.lastOrder = { type: order.type, x: tap.x, y: tap.y, by: user, at: world.time }; // #58 feedback
   } else if (a.effect === 'dodge') { // #171 dodge roll: short eased burst along facing; no invulnerability; seen samurai get a reveal (combat.updateReveals)
     if (user.roll) return false;
