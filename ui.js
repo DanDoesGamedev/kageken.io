@@ -85,6 +85,12 @@ export function showTeamBanner(world) {
   el.innerHTML = `You are ${r === 'ninja' ? 'a Ninja' : 'a Samurai'}<small>${r === 'ninja' ? 'Kill the target. Blend in.' : 'Escort the target to B.'} ${n} teammate${n === 1 ? '' : 's'}</small>`;
   el.classList.remove('gone'); clearTimeout(el._t); el._t = setTimeout(() => el.classList.add('gone'), world.T.team_banner_s * 1000);
 }
+// #205 death moment: a banner says who killed you and how to keep watching (Tab = next player). Shown once per death.
+export function showDeathBanner(world) {
+  const p = world.player, last = world.feed.filter(f => f.victim === p.id).pop(), el = $('banner');
+  el.innerHTML = `You died<small>${last ? last.text + '. ' : ''}Spectating. ${typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches ? 'Double-tap to switch player' : 'Tab: next player'}.</small>`;
+  el.classList.remove('gone'); clearTimeout(el._t); el._t = setTimeout(() => el.classList.add('gone'), world.T.death_banner_s * 1000);
+}
 export const teamRows = world => world.entities.filter(e => e.role === world.player.role).map(e => ({ name: e.name, alive: e.alive }));
 export function updateTeamPanel(world) {
   const el = $('team'), html = `<b>${world.player.role === 'ninja' ? 'Ninja' : 'Samurai'}</b><br>` + teamRows(world).map(r => `<span class="${r.alive ? '' : 'dead'}">${r.name}</span>`).join('<br>');

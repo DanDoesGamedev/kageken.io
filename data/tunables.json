@@ -18,6 +18,8 @@
   "sprint_streak_len": 2.2,
   "mark_fail_s": 1.4,
   "panic_bob_hz": 2,
+  "death_banner_s": 4,
+  "result_delay_s": 2.5,
   "samurai_sprint_turn_deg": 20,
   "backstab_bonus": 1,
   "marked_ninja_bonus": 1,
