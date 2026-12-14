@@ -1,10 +1,14 @@
 // Easy bots: they only know what their own vision cone shows them. Pure (no DOM).
 // Ninja bot: blends in as a civilian on routine loops; if it sees the target it hunts it.
 // Samurai bot: escorts the target in a ring around it, scans left and right, and attacks only visible, obviously hostile people.
-import { canSee } from './vision.js';
+import { canSee as coneSees } from './vision.js';
+import { inCloud } from './consumables.js';
 import { attack, revealedTo } from './combat.js';
 import { step } from './player.js';
 import { updateCivilian, routeWaypoints } from './civilians.js';
+
+// #209: smoke blinds bots too: anyone standing inside a cloud is not seen (the cloud draws them as an outline only).
+const canSee = (world, viewer, e) => coneSees(world, viewer, e) && !inCloud(world, e);
 
 export function initBot(world, b) {
   if (b.role !== 'ninja') return;
