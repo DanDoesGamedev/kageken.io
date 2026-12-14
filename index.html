@@ -36,7 +36,11 @@
     #bar .fill { position: absolute; left: 0; right: 0; bottom: 0; height: calc(var(--f, 0) * 100%); background: #b3262b33; border-radius: 0 0 8px 8px; }
     #interact { position: fixed; right: 12px; bottom: calc(max(8px, env(safe-area-inset-bottom)) + 70px); width: 72px; height: 72px; border-radius: 50%; border: 2px solid #b3262b; background: #f3d9d0ee; color: #2b2b2b; font: inherit; font-weight: 700; touch-action: manipulation; }
     #interact[hidden] { display: none; }
-    #bar button.sel { border-color: #b3262b; background: #f3d9d0; }
+    #bar button.sel { border-color: #b3262b; background: #f3d9d0; border-width: 3px; transform: translateY(-8px); box-shadow: 0 0 0 3px #b3262b55, 0 4px 10px #0004; animation: selpulse .9s ease-in-out infinite alternate; }
+    #bar button.sel::after { content: '\2713'; position: absolute; top: -9px; right: -7px; width: 18px; height: 18px; border-radius: 50%; background: #b3262b; color: #fff; font-size: 12px; line-height: 18px; text-align: center; }
+    @keyframes selpulse { to { box-shadow: 0 0 0 6px #b3262b22, 0 4px 10px #0004; } }
+    #selhint { position: fixed; z-index: 4; left: 50%; transform: translateX(-50%); max-width: calc(100vw - 24px); padding: 5px 12px; border: 2px solid #b3262b; border-radius: 16px; background: #f4efe2f5; font-size: 13px; font-weight: 600; pointer-events: none; text-align: center; }
+    #selhint[hidden] { display: none; }
     #bar button.off { opacity: .45; }
     #bar .ico { font-size: calc(var(--s) * 0.39); display: block; line-height: calc(var(--s) * 0.54); } #bar .lbl { font-size: calc(var(--s) * 0.16); display: block; line-height: 1.1; }
     #tip { position: fixed; z-index: 5; max-width: min(260px, calc(100vw - 16px)); background: #f4efe2f5; border: 2px solid #2b2b2b; border-radius: 8px; padding: 6px 9px; font-size: 12px; line-height: 1.35; pointer-events: none; }
@@ -82,6 +86,7 @@
   <a class="quit" href="/">Quit</a>
   <canvas id="game"></canvas>
   <div id="bar"></div>
+  <div id="selhint" hidden></div>
   <div id="tip" hidden role="tooltip"></div>
   <div id="hp"><i></i><span></span></div>
   <button id="gear" aria-label="Settings">⚙</button>
