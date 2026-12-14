@@ -7,6 +7,7 @@ import { updateTarget } from './target.js';
 import { updateNoise } from './noise.js';
 import { updateDoors } from './vision.js';
 import { attack, updateReveals } from './combat.js';
+import { updateSuspicion } from './suspicion.js';
 import { regen } from './world.js';
 import { useAbility, cooldownLeft } from './abilities.js';
 import { useConsumable, updateConsumables } from './consumables.js';
@@ -64,7 +65,7 @@ function update(dt) {
     const tap = input.consumeTap(); if (tap) useSlot(tap.slot, tap);
   } else { cycle = cycle || !!input.consumeAttack(); input.consumeTap(); }
   for (const e of world.entities) if (e.alive) { if (e.bot) updateBot(world, e, dt); else if (e.ai) updateCivilian(world, e, dt); }
-  updateConsumables(world, dt); updateTarget(world, dt); regen(world, dt); updateNoise(world); updateDoors(world); updateReveals(world);
+  updateConsumables(world, dt); updateTarget(world, dt); regen(world, dt); updateNoise(world); updateDoors(world); updateReveals(world); updateSuspicion(world, dt);
   if (!p.alive && !world.deathShown) { world.deathShown = true; input.clearSelection(); showDeathBanner(world); } // #205
   updateView(world, cycle); cycle = false;
   checkWin(world);
