@@ -47,6 +47,11 @@ export function updateCivilian(world, c, dt) {
       else { dx = w.x - c.x; dy = w.y - c.y; }
     }
   }
+  // #216 parting the sea: routine civilians steer away from a samurai close by, like a crowd making room. Lures (noisemakers) win: they skip this because the lure branch above takes over.
+  if (ai.state === 'routine' && !lure) {
+    const sam = world.entities.find(e => e.alive && e.role === 'samurai' && Math.hypot(e.x - c.x, e.y - c.y) < T.civ_part_radius);
+    if (sam) { const sx = c.x - sam.x, sy = c.y - sam.y, sd = Math.hypot(sx, sy) || 1, k = (1 - sd / T.civ_part_radius) * T.civ_part_strength, l = Math.hypot(dx, dy) || 1; dx = dx / l + (sx / sd) * k; dy = dy / l + (sy / sd) * k; }
+  }
   // Stuck on a wall: skip to the next waypoint.
   if (dx || dy) {
     ai.stuckT += dt;

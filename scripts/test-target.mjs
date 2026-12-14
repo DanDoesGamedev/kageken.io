@@ -32,5 +32,13 @@ const r = fresh('a'); r.target.hp = 5; sim(r, 60); ok.push(['regen 1 HP / 30 s',
   const f = fresh('a'); sim(f, 5); const s0 = f.target.routeS, p = pointAt(f, s0 + 40);
   orderTarget(f, { type: 'move', x: p.x, y: p.y }); for (let i = 0; i < 200 && f.target.order; i++) sim(f, 0.5); sim(f, 0.5);
   ok.push(['led along the route then released: resumes ahead, no walk back', f.target.routeS > s0 + 30 && Math.abs(nearestS(f, p.x, p.y) - (s0 + 40)) < 3]); }
+{ // #216 after a samurai moves it, the target follows that samurai off the route; 'go' (or the leader dying) sends it back
+  const f = fresh('a'); sim(f, 5); const t = f.target, sam = spawn(f, 'samurai', t.x, t.y - 20, {});
+  orderTarget(f, { type: 'move', x: t.x, y: t.y - 8 }, sam); sim(f, 40);
+  ok.push(['target follows the commanding samurai off route (#216)', Math.hypot(t.x - sam.x, t.y - sam.y) < T.target_follow_dist + 2 && Math.abs(t.y - pointAt(f, t.routeS).y) > 5]);
+  sam.y -= 15; sim(f, 20); ok.push(['...and keeps following when it walks on (#216)', Math.hypot(t.x - sam.x, t.y - sam.y) < T.target_follow_dist + 2]);
+  orderTarget(f, { type: 'go' }, sam); sim(f, 30); ok.push(['go resumes the route (#216)', !t.leader && Math.hypot(t.x - pointAt(f, t.routeS).x, t.y - pointAt(f, t.routeS).y) < T.target_return_dist + 1]);
+  orderTarget(f, { type: 'move', x: t.x, y: t.y - 6 }, sam); sim(f, 20); sam.alive = false; sim(f, 30);
+  ok.push(['leader dies: target returns to the route (#216)', !t.leader && Math.hypot(t.x - pointAt(f, t.routeS).x, t.y - pointAt(f, t.routeS).y) < T.target_return_dist + 1]); }
 for (const [n, r2] of ok) console.log(r2 ? 'PASS' : 'FAIL', n);
 process.exit(ok.every(x => x[1]) ? 0 : 1);

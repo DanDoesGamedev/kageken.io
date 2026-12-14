@@ -31,9 +31,11 @@ export function nearestS(world, x, y) {
 }
 
 // Samurai "Direct target": {type:'stop'} | {type:'move', x, y} | {type:'go'} (resume). Ignored while cowering.
-export function orderTarget(world, order) {
+export function orderTarget(world, order, by = null) {
   const t = world.target; if (!t?.alive || world.time < t.cowerUntil) return false;
-  t.order = order.type === 'go' ? null : order; return true;
+  t.order = order.type === 'go' ? null : order;
+  t.leader = order.type === 'go' ? null : (by ?? t.leader ?? null); // #216: the last samurai to command it; once a move is done the target follows them until 'go'
+  return true;
 }
 
 export function updateTarget(world, dt) {
@@ -49,6 +51,11 @@ export function updateTarget(world, dt) {
     t.offRoute = true;
     if (Math.hypot(guard.x - t.x, guard.y - t.y) > T.target_flee_arrive) { gx = guard.x - t.x; gy = guard.y - t.y; run = true; }
   } else if (t.arrived || world.time < t.cowerUntil || t.order?.type === 'stop') { if (t.order?.type === 'stop' || guard) t.offRoute = true; }
+  else if (!t.order && t.leader && !t.leader.alive) { t.leader = null; } // #216: leader died: back to the route
+  else if (!t.order && t.leader) { // #216 follow the commanding samurai, holding target_follow_dist away
+    t.offRoute = true; const dx = t.leader.x - t.x, dy = t.leader.y - t.y;
+    if (Math.hypot(dx, dy) > T.target_follow_dist) { gx = dx; gy = dy; }
+  }
   else if (t.order?.type === 'move') {
     t.offRoute = true; gx = t.order.x - t.x; gy = t.order.y - t.y;
     if (Math.hypot(gx, gy) < 1) { t.order = null; gx = gy = 0; }
