@@ -45,7 +45,10 @@ export function updateBot(world, b, dt) {
     if (t.alive && canSee(world, b, t)) { // hunt
       const d = toward(b, t), dist = Math.hypot(d.x, d.y);
       if (dist <= b.unit.sword_range * T.bot_engage_ratio) { b.dir = { x: d.x / dist, y: d.y / dist }; step(b, { x: 0, y: 0 }, dt, world.village, T); attack(world, b, t); }
-      else step(b, { ...d, run: true }, dt, world.village, T);
+      else if (dist > T.bot_commit_dist) { // #224 stalk: walk (silent) to a point behind the target instead of running straight at it, then commit
+        const behind = { x: t.x - t.dir.x * T.bot_stalk_offset, y: t.y - t.dir.y * T.bot_stalk_offset }, w = toward(b, behind);
+        step(b, { ...(Math.hypot(w.x, w.y) < 1 ? d : w), run: false }, dt, world.village, T);
+      } else step(b, { ...d, run: true }, dt, world.village, T);
     } else updateCivilian(world, b, dt);
     return;
   }

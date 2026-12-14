@@ -153,6 +153,8 @@
   "bot_escort_ring": 4,
   "bot_escort_leash": 7,
   "bot_hold_enter": 2.5,
+  "bot_commit_dist": 10,
+  "bot_stalk_offset": 3,
   "bot_hunt_radius": 10,
   "bot_hunt_wait_s": [2, 4],
   "bot_hold_exit": 0.8,

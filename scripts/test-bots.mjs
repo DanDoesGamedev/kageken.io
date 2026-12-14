@@ -36,6 +36,13 @@ const res = [], t = (n, r) => res.push([n, r]);
   const far = sam.map(() => 0); let n = 0; for (let i = 0; i < 20 * 60; i++) { tick(w); if (i > 20 * 10) { n++; sam.forEach((s, k) => { if (Math.hypot(s.x - tg.x, s.y - tg.y) > T.bot_escort_leash) far[k]++; }); } }
   t('lowest-id samurai bot stays on the target (#225)', far[0] / n < 0.1);
   t('other samurai bots patrol away from the target (#225)', far.slice(1).every(f => f / n > 0.3)); }
+{ // #224 a ninja bot stalks: it approaches a walking target from behind (backstab angle) instead of running straight at it
+  const w = make('b'); w.village.buildings = []; const n = w.entities.find(e => e.bot && e.role === 'ninja'), tg = w.target;
+  w.entities.filter(e => e !== n && e !== tg).forEach(e => { e.alive = false; });
+  tg.x = 60; tg.y = 60; tg.dir = { x: 1, y: 0 }; tg.order = { type: 'stop' }; tg.cowerUntil = 1e9; n.x = 44; n.y = 60; n.dir = { x: 1, y: 0 }; let ranEarly = false;
+  for (let i = 0; i < 400 && tg.hp === tg.maxHp; i++) { tick(w); tg.dir = { x: 1, y: 0 }; if (n.sprinting || n.speed > T.ninja_walk_speed + 0.01 && Math.hypot(n.x - tg.x, n.y - tg.y) > T.bot_commit_dist) ranEarly = true; }
+  t('ninja bot does not run at the target from afar (#224)', !ranEarly);
+  t('ninja bot reaches the target and hits it from behind (#224)', tg.hp < tg.maxHp && n.x < tg.x); }
 const outcomes = {}; let longest = 0;
 for (const seed of ['s1', 's2', 's3', 's4', 's5', 's6']) { const r = runRound(seed, 8); outcomes[r.team] = (outcomes[r.team] ?? 0) + 1; longest = Math.max(longest, r.time); }
 console.log('6 bot-only rounds (8 players):', JSON.stringify(outcomes), 'longest', longest.toFixed(0) + ' s');
