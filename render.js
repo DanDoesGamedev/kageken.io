@@ -359,9 +359,11 @@ export function edgeSize(T, kind, e) {
   return Math.max(T.edge_px_min, Math.min(T.edge_px_max, T.edge_px_base * Math.sqrt((e.noise?.r ?? T.edge_ref_radius) / T.edge_ref_radius)));
 }
 
-// #68 samurai always know where their teammates and the target are: hollow edge arrows (filled ones are marks / noise). Ninja get none.
-export const trackArrows = (world, viewer) => viewer.role !== 'samurai' ? [] : world.entities
-  .filter(e => e.alive && e !== viewer && (e.role === 'target' || e.role === 'samurai')).map(e => [e, e.role === 'target' ? 'target' : 'ally']);
+// #68 samurai always know where their teammates and the target are: hollow edge arrows (filled ones are marks / noise).
+// #204 ninja now know their ninja teammates the same way, but never the target (#69).
+export const trackArrows = (world, viewer) => world.entities
+  .filter(e => e.alive && e !== viewer && ((viewer.role === 'samurai' && e.role === 'target') || (e.role === viewer.role && (e.role === 'samurai' || e.role === 'ninja'))))
+  .map(e => [e, e.role === 'target' ? 'target' : 'ally']);
 
 // Off-screen marked people show as arrows on the screen edge.
 function drawEdgeIndicators(ctx, canvas, world, cam, marks) {

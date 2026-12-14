@@ -33,6 +33,7 @@ ok.push(['combat pings everyone', f.pingUntil > world.time]);
   const sam = { role: 'samurai', alive: true }, sam2 = { role: 'samurai', alive: true }, dead = { role: 'samurai', alive: false }, tgt = { role: 'target', alive: true }, nin = { role: 'ninja', alive: true }, civ = { role: 'civilian', alive: true };
   const w = { entities: [sam, sam2, dead, tgt, nin, civ] }, a = trackArrows(w, sam);
   ok.push(['samurai track ally + target only', a.length === 2 && a.some(([e, k]) => e === sam2 && k === 'ally') && a.some(([e, k]) => e === tgt && k === 'target')]);
-  ok.push(['ninja track nobody', trackArrows(w, nin).length === 0]); }
+  const nin2 = { ...nin, id: 99 }; w.entities.push(nin2);
+  ok.push(['ninja track ninja teammates only, never the target (#204)', (a2 => a2.length === 1 && a2[0][0] === nin2 && a2[0][1] === 'ally')(trackArrows(w, nin))]); }
 for (const [n, r] of ok) console.log(r ? 'PASS' : 'FAIL', n);
 process.exit(ok.every(o => o[1]) ? 0 : 1);
