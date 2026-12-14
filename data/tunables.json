@@ -190,6 +190,7 @@
   "block_color": "#f4efe2",
   "hit_flash_s": 0.25,
   "death_anim_s": 0.9,
+  "seppuku_anim_s": 2.2,
   "death_blink_frac": 0.45,
   "death_blink_hz": 6,
   "mark_timer_r": 1.1,
