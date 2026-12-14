@@ -83,9 +83,9 @@ Aim for 5:3. Each team needs at least 2. Never reach 2× ninja to samurai; if a 
 
 | # | Ability | Cooldown | Effect |
 |---|---|---|---|
-| 1 | **Yell (mark)** | 60 s, used on a hit or a miss | Marked ninja is visible to all samurai for 30 s. Marking a civilian does nothing |
+| 1 | **Yell (mark)** | 90 s, used on a hit or a miss | Marked ninja is visible to all samurai for 30 s. Marking a civilian does nothing |
 | 2 | **Direct target** | none | Order the target to stop or move. Off-route, it must return to the route before continuing. Ignored while it cowers |
-| 3 | **Clear area** | 30 s | Nearby civilians flee (each reacts after a random delay of up to 2 s). Ninja who stay are exposed |
+| 3 | **Clear area** | 75 s | Nearby civilians flee (each reacts after a random delay of up to 2 s). Ninja who stay are exposed |
 
 **Seppuku:** killing a civilian or another samurai counts as 1 strike; the 3rd strike triggers seppuku (`samurai_strike_limit`). Seppuku is permanent: that samurai never respawns.
 

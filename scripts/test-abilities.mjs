@@ -15,12 +15,13 @@ const data = { tunables: T, units: by(read('units')), abilities: by(read('abilit
 const mk = () => { const w = makeWorld(data, generateVillage('x', data), 'x'); w.village.buildings = []; return w; };
 const civ = (w, x, y) => spawn(w, 'civilian', x, y, { dir: { x: -1, y: 0 }, ai: { state: 'routine', wps: [], i: 0, wait: 0, delay: 0 } });
 const res = [], t = (n, r) => res.push([n, r]);
+const YC = data.abilities.yell.cooldown_s, CC = data.abilities.clear_area.cooldown_s; // read from data so a retune does not break tests (#218)
 { const w = mk(), s = spawn(w, 'samurai', 100, 50, { dir: { x: 1, y: 0 } }), n = spawn(w, 'ninja', 108, 50), c = civ(w, 108, 56);
   t('yell hits a ninja, 30 s mark', useAbility(w, s, 'yell', { x: 108, y: 50 }) === 'hit' && n.markedUntil === 30);
-  t('yell on cooldown (60 s)', useAbility(w, s, 'yell', { x: 108, y: 50 }) === false);
-  w.time = 61; t('yell ready after 60 s', useAbility(w, s, 'yell', { x: 108, y: 56 }) === 'miss' && c.markedUntil === 0);
-  t('yell records yellAt for the shout animation', s.yellAt === 61 && Number.isFinite(s.yellDir));
-  t('miss still starts the cooldown', s.cd.yell === 121);
+  t('yell on cooldown', useAbility(w, s, 'yell', { x: 108, y: 50 }) === false);
+  w.time = YC + 1; t('yell ready after its cooldown', useAbility(w, s, 'yell', { x: 108, y: 56 }) === 'miss' && c.markedUntil === 0);
+  t('yell records yellAt for the shout animation', s.yellAt === YC + 1 && Number.isFinite(s.yellDir));
+  t('miss still starts the cooldown', s.cd.yell === YC + 1 + YC);
   const ninja = spawn(w, 'ninja', 100, 50, {}); t('ninja cannot use samurai abilities', useAbility(w, ninja, 'yell', { x: 108, y: 50 }) === false); }
 { const w = mk(), s = spawn(w, 'samurai', 100, 50, { dir: { x: 1, y: 0 } }), tg = spawnTarget(w, 3); tg.x = 110; tg.y = 50;
   t('direct: tap ground = move order', useAbility(w, s, 'direct_target', { x: 105, y: 60 }) === 'ok' && tg.order.type === 'move');
@@ -30,11 +31,11 @@ const res = [], t = (n, r) => res.push([n, r]);
   tg.cowerUntil = 99; t('direct ignored while cowering', useAbility(w, s, 'direct_target', { x: 105, y: 60 }) === false); }
 { const w = mk(), s = spawn(w, 'samurai', 100, 50, { dir: { x: 1, y: 0 } }), near = civ(w, 104, 50), far = civ(w, 140, 50);
   t('clear area scares nearby only, delay ≤ 2 s', useAbility(w, s, 'clear_area') === 'ok' && near.ai.state === 'scared' && near.ai.delay <= 2 && far.ai.state === 'routine');
-  t('clear area cooldown 30 s', useAbility(w, s, 'clear_area') === false && s.cd.clear_area === 30); }
+  t('clear area cooldown', useAbility(w, s, 'clear_area') === false && s.cd.clear_area === CC); }
 { // #56 cooldown arcs
   const w = mk(), s = spawn(w, 'samurai', 100, 50, { dir: { x: 1, y: 0 } }); t('no arcs when everything is ready', cooldownArcs(w, s).length === 0);
   useAbility(w, s, 'clear_area'); s.cd.attack = w.time + T.attack_cooldown_s / 2;
-  const a = cooldownArcs(w, s); t('attack + soonest ability arcs', a.length === 2 && Math.abs(a[0].frac - 0.5) < 1e-9 && a[1].secs === 30); }
+  const a = cooldownArcs(w, s); t('attack + soonest ability arcs', a.length === 2 && Math.abs(a[0].frac - 0.5) < 1e-9 && a[1].secs === CC); }
 { // #171 dodge roll
   const w = mk(), n = spawn(w, 'ninja', 100, 50, { dir: { x: 1, y: 0 } }), see = spawn(w, 'samurai', 92, 50, { dir: { x: 1, y: 0 } }), away = spawn(w, 'samurai', 92, 52, { dir: { x: -1, y: 0 } });
   const D = data.abilities.dodge, sam = spawn(w, 'samurai', 130, 50, {});
