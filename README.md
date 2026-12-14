@@ -14,7 +14,7 @@ Inspired by *Hidden in Plain Sight* and *Splinter Cell: Pandora Tomorrow* (Spies
 
 - **Ninja** look like civilians. They see all round but not far (360°, 14 tiles) and move silently when walking. Each ninja starts with the same kit: kunai ×3 plus one each of disguise, smoke, grapple and noisemaker.
 - **Samurai** are strong and see further, but only in a narrow cone (110°, 20 tiles), and sprint only in straight lines. A samurai who kills 3 innocents commits **seppuku**.
-- **Target** walks a set route at 0.6× ninja walking speed. Both teams always know where it is.
+- **Target** walks a set route at 0.5× ninja walking speed. Both teams always know where it is.
 - **Vision and fog of war** are the core of the asymmetry.
 
 ## Win conditions
@@ -24,7 +24,7 @@ Inspired by *Hidden in Plain Sight* and *Splinter Cell: Pandora Tomorrow* (Spies
 | Ninja | The target dies, or every samurai is dead |
 | Samurai | The target reaches B, or every ninja is dead |
 
-- No hard timer. An uninterrupted target reaches B in **3–5 min**, depending on level size.
+- No hard timer. An uninterrupted target reaches B in **3–6 min**, depending on level size.
 - The target **stops and cowers** while combat is happening nearby.
 - When a player dies they **spectate**, and everyone sees "X killed Y".
 

@@ -4,10 +4,10 @@
   "accent": "#b3262b",
   "lobby_cap": 8,
   "min_per_team": 2,
-  "target_speed_mult": 0.6,
+  "target_speed_mult": 0.5,
   "route_walk_minutes": [
     3,
-    5
+    6
   ],
   "ninja_walk_speed": 4,
   "ninja_run_speed": 7,
