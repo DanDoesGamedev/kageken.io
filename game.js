@@ -13,7 +13,7 @@ import { useConsumable, updateConsumables } from './consumables.js';
 import { setupRound, checkWin, updateView } from './round.js';
 import { initBot, updateBot } from './bots.js';
 import { draw } from './render.js';
-import { showMenu, showResult, updateFeed, showSettings, updateHud, updateRouteBar, showTeamBanner, updateTeamPanel, tipLines, setUnitData, unitCards, drawUnitCards } from './ui.js';
+import { showMenu, showResult, updateFeed, showSettings, updateHud, updateRouteBar, showTeamBanner, showDeathBanner, updateTeamPanel, tipLines, setUnitData, unitCards, drawUnitCards } from './ui.js';
 import { loadSettings, saveSettings } from './settings.js';
 
 const canvas = document.getElementById('game'), ctx = canvas.getContext('2d');
@@ -65,6 +65,7 @@ function update(dt) {
   } else { cycle = cycle || !!input.consumeAttack(); input.consumeTap(); }
   for (const e of world.entities) if (e.alive) { if (e.bot) updateBot(world, e, dt); else if (e.ai) updateCivilian(world, e, dt); }
   updateConsumables(world, dt); updateTarget(world, dt); regen(world, dt); updateNoise(world); updateDoors(world); updateReveals(world);
+  if (!p.alive && !world.deathShown) { world.deathShown = true; showDeathBanner(world); } // #205
   updateView(world, cycle); cycle = false;
   checkWin(world);
 }
@@ -73,7 +74,9 @@ let last = performance.now(), shownResult = false;
 function frame(now = last) {
   const dt = Math.min((now - last) / 1000, 0.1); last = now;
   if (world) {
-    if (!world.winner) { if (!inMenu) update(dt); }
+    // #205: after the round ends the world keeps running for result_delay_s so the last kill plays out, then the result card appears.
+    if (world.winner && world.winnerAt === undefined) world.winnerAt = now;
+    if (!world.winner || (now - world.winnerAt < T.result_delay_s * 1000)) { if (!inMenu) update(dt); }
     else if (!shownResult) { shownResult = true; showResult(world, cfg, () => { shownResult = false; startRound({ ...cfg, seed: Math.random().toString(36).slice(2, 7) }); }, () => { shownResult = false; showMenu(T, startRound, cfg); }); }
     const p = world.player, v = world.view;
     for (const s of input.slots) {
