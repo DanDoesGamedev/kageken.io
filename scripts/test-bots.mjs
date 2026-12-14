@@ -24,6 +24,13 @@ const res = [], t = (n, r) => res.push([n, r]);
   const w = make('a'), sam = w.entities.filter(e => e.role === 'samurai' && e.bot), prev = sam.map(() => false); let flips = 0;
   for (let i = 0; i < 20 * 60; i++) { tick(w); sam.forEach((s, k) => { const m = s.speed > 0; if (m !== prev[k]) flips++; prev[k] = m; }); }
   t('samurai bots do not flicker walk/idle (#199)', flips / sam.length / 60 < 3); }
+{ // #209 a marked ninja standing inside a smoke cloud is not attacked by a samurai bot until it steps out
+  const w = make('b'); w.village.buildings = []; const sm = w.entities.find(e => e.bot && e.role === 'samurai'), tg = w.target;
+  const nj = w.entities.find(e => e.bot && e.role === 'ninja'); w.entities.filter(e => ![sm, nj, tg].includes(e)).forEach(e => { e.alive = false; });
+  nj.ai = null; nj.bot = false; tg.order = { type: 'stop' }; tg.x = 60; tg.y = 60; sm.x = 60; sm.y = 64; sm.dir = { x: 1, y: 0 }; nj.x = 64; nj.y = 64; nj.markedUntil = 1e9;
+  w.clouds.push({ x: 64, y: 64, r: 3, until: w.time + 30 }); for (let i = 0; i < 60; i++) tick(w);
+  t('samurai bot does not attack a marked ninja inside smoke (#209)', nj.hp === nj.unit.hp && Math.hypot(sm.x - 64, sm.y - 64) > 2);
+  w.clouds.length = 0; for (let i = 0; i < 100; i++) tick(w); t('...and does once the smoke is gone', !nj.alive); }
 const outcomes = {}; let longest = 0;
 for (const seed of ['s1', 's2', 's3', 's4', 's5', 's6']) { const r = runRound(seed, 8); outcomes[r.team] = (outcomes[r.team] ?? 0) + 1; longest = Math.max(longest, r.time); }
 console.log('6 bot-only rounds (8 players):', JSON.stringify(outcomes), 'longest', longest.toFixed(0) + ' s');
