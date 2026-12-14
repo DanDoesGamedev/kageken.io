@@ -19,6 +19,17 @@ export function pointAt(world, s) {
   return { x: r[i - 1].x + (r[i].x - r[i - 1].x) * f, y: r[i - 1].y + (r[i].y - r[i - 1].y) * f };
 }
 
+// #217: arc length of the route point nearest (x, y), so a target led off the path and back resumes from the closest segment, not its old spot.
+export function nearestS(world, x, y) {
+  const r = world.village.route, { cum } = world.target.route; let best = Infinity, bs = 0;
+  for (let i = 1; i < r.length; i++) {
+    const ax = r[i - 1].x, ay = r[i - 1].y, vx = r[i].x - ax, vy = r[i].y - ay, l2 = vx * vx + vy * vy || 1;
+    const f = Math.max(0, Math.min(1, ((x - ax) * vx + (y - ay) * vy) / l2)), d = Math.hypot(ax + vx * f - x, ay + vy * f - y);
+    if (d < best) { best = d; bs = cum[i - 1] + f * (cum[i] - cum[i - 1]); }
+  }
+  return bs;
+}
+
 // Samurai "Direct target": {type:'stop'} | {type:'move', x, y} | {type:'go'} (resume). Ignored while cowering.
 export function orderTarget(world, order) {
   const t = world.target; if (!t?.alive || world.time < t.cowerUntil) return false;
@@ -35,12 +46,14 @@ export function updateTarget(world, dt) {
   const guard = fleeing && living(world, e => e.role === 'samurai').sort((a, b) => Math.hypot(a.x - t.x, a.y - t.y) - Math.hypot(b.x - t.x, b.y - t.y))[0];
   if (fleeing && !guard) t.cowerUntil = Math.max(t.cowerUntil, world.time + T.target_cower_s);
   if (guard) {
+    t.offRoute = true;
     if (Math.hypot(guard.x - t.x, guard.y - t.y) > T.target_flee_arrive) { gx = guard.x - t.x; gy = guard.y - t.y; run = true; }
-  } else if (t.arrived || world.time < t.cowerUntil || t.order?.type === 'stop') { /* hold still */ }
+  } else if (t.arrived || world.time < t.cowerUntil || t.order?.type === 'stop') { if (t.order?.type === 'stop' || guard) t.offRoute = true; }
   else if (t.order?.type === 'move') {
-    gx = t.order.x - t.x; gy = t.order.y - t.y;
+    t.offRoute = true; gx = t.order.x - t.x; gy = t.order.y - t.y;
     if (Math.hypot(gx, gy) < 1) { t.order = null; gx = gy = 0; }
   } else {
+    if (t.offRoute) { t.routeS = nearestS(world, t.x, t.y); t.offRoute = false; } // #217: resume from the nearest route point
     const here = pointAt(world, t.routeS), far = Math.hypot(here.x - t.x, here.y - t.y) > T.target_return_dist;
     const goal = far ? here : pointAt(world, t.routeS + T.target_lead);
     gx = goal.x - t.x; gy = goal.y - t.y;
