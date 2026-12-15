@@ -1,9 +1,11 @@
-// Usage: node scripts/balance.mjs [--rounds 60] [--seeds a,b,c] [--players 4,6,8] [--tier easy] [--jobs N]
+// Usage: node scripts/balance.mjs [--rounds 60] [--set key=value,...] [--seeds a,b,c] [--players 4,6,8] [--tier easy] [--jobs N]
 // Headless bot-only rounds; prints win % with a 95 % interval, round length, win causes and a PASS/FAIL balance gate (thresholds: tunables gate_*).
 // #174: every round has its own seed (size + round index) so one change in a round's random draws never shifts the rest; rounds run in parallel worker threads; the gate uses the interval, not one number.
 import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads';
 import { cpus } from 'node:os';
 import { T, runRound } from './sim.mjs';
+// --set key=value,key=value overrides tunables for this run only (read at runtime by the sim; unit rows resolved at import keep their values).
+const setArg = process.argv.indexOf('--set'); if (setArg > 0) for (const kv of process.argv[setArg + 1].split(',')) { const [k, v] = kv.split('='); T[k] = JSON.parse(v); }
 if (!isMainThread) { // worker: run one chunk of rounds
   parentPort.postMessage(workerData.jobs.map(j => ({ n: j.n, ...runRound(j.seed, j.n) })));
 } else {
@@ -17,7 +19,7 @@ const wilson = (k, n) => { if (!n) return [0, 1]; const z = 1.96, p = k / n, d =
 const t0 = Date.now(), list = [];
 for (const n of players) for (let i = 0; i < (seeds ? seeds.length : rounds); i++) list.push({ n, seed: seeds ? seeds[i] : `bal${n}-${i}` });
 const chunks = Array.from({ length: jobsN }, (_, k) => list.filter((_, i) => i % jobsN === k)).filter(c => c.length);
-const parts = await Promise.all(chunks.map(jobs => new Promise((res, rej) => { const w = new Worker(new URL(import.meta.url), { workerData: { jobs } }); w.on('message', res); w.on('error', rej); })));
+const parts = await Promise.all(chunks.map(jobs => new Promise((res, rej) => { const w = new Worker(new URL(import.meta.url), { workerData: { jobs }, argv: process.argv.slice(2) }); w.on('message', res); w.on('error', rej); })));
 const all = parts.flat(), simS = all.reduce((s, r) => s + r.time, 0);
 const rows = players.map(n => ({ n, rs: all.filter(r => r.n === n) }));
 const stat = rs => { const times = rs.map(r => r.time).sort((a, b) => a - b), nj = rs.filter(r => r.team === 'ninja').length, sm = rs.filter(r => r.team === 'samurai').length;
@@ -26,7 +28,7 @@ const stat = rs => { const times = rs.map(r => r.time).sort((a, b) => a - b), nj
 // Gate: pass unless the interval is wholly outside the allowed band (a noisy small sample cannot fail a side; a clear miss does).
 const inBand = ([lo, hi]) => hi >= T.gate_win_min && lo <= T.gate_win_max;
 const gate = s => inBand(s.nI) && inBand(s.sI) && s.median >= T.gate_median_min_s && s.median <= T.gate_median_max_s && s.early < T.gate_early_max;
-const iv = ([lo, hi]) => `${(lo * 100).toFixed(0)}-${(hi * 100).toFixed(0)}%`;
+const iv = ([lo, hi]) => `${Math.max(0, lo * 100).toFixed(0)}-${Math.min(100, hi * 100).toFixed(0)}%`;
 console.log(`${all.length} rounds, tier ${tier}, ${jobsN} workers, ${(simS / ((Date.now() - t0) / 1000)).toFixed(0)}x real time\n`);
 console.log('players | n | ninja (95%) | samurai | median s | p10 s | <60s | gate');
 for (const r of [...rows.map(r => ({ label: r.n, rs: r.rs })), { label: 'all', rs: all }]) { const s = stat(r.rs);
