@@ -12,7 +12,7 @@ export const cooldownLeft = (world, user, id) => Math.max(0, (user.cd[id] ?? 0) 
 // tap = {x, y} world point for targeted abilities. Returns 'hit' | 'miss' | 'ok' | false (not usable).
 export function useAbility(world, user, id, tap = null) {
   const T = world.T, a = world.data.abilities[id];
-  if (!user.alive || !a || !user.unit.abilities.includes(id) || cooldownLeft(world, user, id) > 0) return false;
+  if (!user.alive || !a || a.enabled === false || !user.unit.abilities.includes(id) || cooldownLeft(world, user, id) > 0) return false;
   let result = 'ok';
   if (a.effect === 'mark') {
     if (!tap) return false;

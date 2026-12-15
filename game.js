@@ -45,7 +45,7 @@ function startRound(c) {
   const p = world.player;
   input.selected = null;
   // Bar: abilities marked slot "first" (ninja Dodge roll, #171), Attack, other abilities, then consumables. All from data.
-  const ab = p.unit.abilities.map(id => data.abilities[id]).map(a => ({ id: a.id, label: a.name, key: a.key, first: a.slot === 'first', aim: a.aim, needsTarget: ['mark', 'order_target'].includes(a.effect), tip: () => tipLines(a, T) }));
+  const ab = p.unit.abilities.map(id => data.abilities[id]).filter(a => a.enabled !== false).map(a => ({ id: a.id, label: a.name, key: a.key, first: a.slot === 'first', aim: a.aim, needsTarget: ['mark', 'order_target'].includes(a.effect), tip: () => tipLines(a, T) }));
   input.setSlots([...ab.filter(s => s.first), { ...ATTACK_SLOT, tip: () => tipLines(ATTACK_ROW, T, { attack: true }) }, ...ab.filter(s => !s.first),
     ...(p.loadout ?? []).map(l => ({ id: l.id, label: data.consumables[l.id].name, aim: data.consumables[l.id].aim, needsTarget: ['lure', 'projectile'].includes(data.consumables[l.id].effect), tip: () => tipLines(data.consumables[l.id], T, { charges: l.charges }) }))]);
   showTeamBanner(world);

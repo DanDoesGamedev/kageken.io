@@ -97,6 +97,8 @@ Aim for 5:3. Each team needs at least 2. Never reach 2× ninja to samurai; if a 
 
 ### Ninja consumables (fixed loadout, the `loadout` row on the ninja in `data/units.json`): kunai ×3, disguise, smoke bomb, grapple, noisemaker ×1 each. More via the shop later (#95)
 
+Every ability and consumable row in `data/abilities.json` and `data/consumables.json` has `"enabled": true` (#172). Set `false` to remove it from the bar, the loadout and bot use. Cooldown, duration, radius, damage and `charges` (a loadout slot without its own `charges` uses the row's, default 1) are all on the row.
+
 | Item | Effect |
 |---|---|
 | **Smoke bomb** | Stationary cloud for 5 s. Inside it, everyone sees outlines only. Off-screen indicators and target sense don't work on anyone in the cloud |

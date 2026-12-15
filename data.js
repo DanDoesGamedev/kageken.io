@@ -44,6 +44,10 @@ export function validate(raw, tunables) {
   for (const u of raw.units ?? []) if (!['circle', 'square', 'diamond'].includes(u.shape)) errors.push(`unit ${u.id}: shape must be circle, square or diamond (#165)`);
   for (const f of ['abilities', 'consumables']) for (const r of raw[f] ?? []) for (const k of ['desc', 'use']) if (typeof r[k] !== 'string' || !r[k]) errors.push(`${f}.${r.id}: needs a ${k} string (#166 tooltip)`);
   for (const r of raw.consumables ?? []) for (const k of r.clears ?? []) if (!['mark', 'ping', 'reveal'].includes(k)) errors.push(`consumables.${r.id}: unknown clears '${k}'`); // #177
+  for (const f of ['abilities', 'consumables']) for (const r of raw[f] ?? []) { // #172: switchable and tunable as data
+    if ('enabled' in r && typeof r.enabled !== 'boolean') errors.push(`${f}.${r.id}: enabled must be true or false`);
+    if ('charges' in r && !(Number.isInteger(r.charges) && r.charges >= 0)) errors.push(`${f}.${r.id}: charges must be a whole number`);
+  }
   for (const c of raw.chunks ?? []) {
     if (!Array.isArray(c.size) || c.size[0] !== tunables.chunk_size || c.size[1] !== tunables.chunk_size) errors.push(`chunk ${c.id}: size must be chunk_size square`);
     for (const d of c.doors ?? []) if (d.x < 0 || d.y < 0 || d.x >= c.size[0] || d.y >= c.size[1]) errors.push(`chunk ${c.id}: door outside chunk`);

@@ -41,5 +41,9 @@ const give = (e, ...ids) => { e.loadout = ids.map(id => ({ id, charges: 3 })); }
   t('disguise: samurai who watched knows the ninja afterwards (#201)', (n.nearTo?.[eye.id] ?? 0) > w.time && !(n.nearTo?.[blind.id] > w.time)); }
 { const w = mk(), n = ninja(w); give(n, 'smoke'); n.loadout[0].charges = 0; t('no charges, no use', !useConsumable(w, n, 'smoke')); }
 { const w = mk(), n = ninja(w); give(n, 'smoke'); useConsumable(w, n, 'smoke'); t('smoke queues its data animation (#61)', w.fx.some(f => f.kind === 'ring' && f.r === 4)); }
+{ // #172 a row with enabled:false is not in the loadout and cannot be used
+  const w = mk(), n = ninja(w); w.data.consumables.smoke.enabled = false; assignLoadout(w, n);
+  t('disabled consumable is not in the loadout (#172)', !n.loadout.some(s => s.id === 'smoke') && n.loadout.length > 0);
+  n.loadout.push({ id: 'smoke', charges: 1 }); t('disabled consumable cannot be used (#172)', !useConsumable(w, n, 'smoke')); }
 for (const [n, r] of res) console.log(r ? 'PASS' : 'FAIL', n);
 process.exit(res.every(x => x[1]) ? 0 : 1);
