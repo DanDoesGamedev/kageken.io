@@ -6,7 +6,8 @@ import { hitPad, playFx } from './world.js';
 const CLEARS = { mark: e => { e.markedUntil = 0; }, ping: e => { e.pingUntil = 0; }, reveal: e => { e.revealTo = {}; e.nearTo = {}; } }; // #178: reveals are per samurai
 
 export function assignLoadout(world, e) {
-  e.loadout = (e.unit.loadout ?? []).map(s => ({ id: s.id, charges: s.charges }));
+  // #172: rows with `enabled: false` are dropped; a loadout slot without `charges` takes the consumable row's `charges` (default 1).
+  e.loadout = (e.unit.loadout ?? []).filter(s => world.data.consumables[s.id]?.enabled !== false).map(s => ({ id: s.id, charges: s.charges ?? world.data.consumables[s.id].charges ?? 1 }));
 }
 
 export const inCloud = (world, e) => world.clouds.some(c => c.until > world.time && Math.hypot(c.x - e.x, c.y - e.y) <= c.r);
@@ -14,7 +15,7 @@ export const inCloud = (world, e) => world.clouds.some(c => c.until > world.time
 // tap = {x, y} world point (aim for kunai, drop point for noisemaker). Returns true if a charge was spent.
 export function useConsumable(world, user, id, tap = null) {
   const T = world.T, c = world.data.consumables[id], slot = user.loadout?.find(s => s.id === id);
-  if (!user.alive || !c || !slot || slot.charges <= 0 || user.channel) return false;
+  if (!user.alive || !c || c.enabled === false || !slot || slot.charges <= 0 || user.channel) return false;
   const dirTo = p => { const d = Math.hypot(p.x - user.x, p.y - user.y) || 1; return { x: (p.x - user.x) / d, y: (p.y - user.y) / d }; };
   const aim = tap ? dirTo(tap) : null;
   switch (c.effect) {

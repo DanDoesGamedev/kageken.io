@@ -34,6 +34,11 @@
     #hp { position: fixed; top: 52px; left: 12px; width: 150px; height: 18px; border: 2px solid #2b2b2b; border-radius: 6px; background: #e8dfc8cc; overflow: hidden; font-size: 11px; line-height: 18px; pointer-events: none; }
     #hp i { position: absolute; inset: 0 auto 0 0; background: #b3262b66; } #hp span { position: relative; padding-left: 6px; white-space: nowrap; }
     #gear { position: fixed; top: 12px; left: 84px; width: 34px; height: 34px; border: 1px solid #2b2b2b; border-radius: 6px; background: #e8dfc8cc; color: #2b2b2b; font-size: 18px; padding: 0; }
+    #dbgbtn { position: fixed; top: 12px; left: 124px; height: 34px; padding: 0 8px; border: 1px solid #2b2b2b; border-radius: 6px; background: #e8dfc8cc; color: #b3262b; font-weight: 800; font-size: 12px; }
+    #dbgbtn[hidden], #debug[hidden] { display: none; }
+    #debug { position: fixed; z-index: 6; top: 52px; right: 8px; display: grid; gap: 4px; max-width: min(240px, calc(100vw - 16px)); max-height: calc(100vh - 70px); overflow: auto; padding: 8px; background: #f4efe2f5; border: 2px solid #2b2b2b; border-radius: 6px; box-shadow: 3px 3px 0 #2b2b2b; font-size: 12px; }
+    #debug b { color: #b3262b; text-transform: uppercase; letter-spacing: .08em; } #debug button { font: inherit; padding: 8px; border: 1px solid #2b2b2b; border-radius: 4px; background: #e8dfc8; color: #2b2b2b; text-align: left; } #dbgmsg { opacity: .7; min-height: 1em; }
+    .adv { max-width: min(460px, 92vw); } .adv textarea { font: 12px ui-monospace, monospace; width: 100%; box-sizing: border-box; padding: 6px; background: #f4efe2; border: 2px solid #2b2b2b; border-radius: 4px; } .adv code { font-size: 10px; } #a-msg { white-space: pre-line; }
     .keys { font-size: 12px; border-collapse: collapse; } .keys td { padding: 2px 6px 2px 0; vertical-align: top; }
     #bar .fill { position: absolute; left: 0; right: 0; bottom: 0; height: calc(var(--f, 0) * 100%); background: #b3262b33; border-radius: 0 0 8px 8px; }
     #interact { position: fixed; right: 12px; bottom: calc(max(8px, env(safe-area-inset-bottom)) + 70px); width: 72px; height: 72px; border-radius: 50%; border: 2px solid #b3262b; background: #f3d9d0ee; color: #2b2b2b; font: inherit; font-weight: 700; touch-action: manipulation; }
@@ -97,6 +102,8 @@
   <div id="tip" hidden role="tooltip"></div>
   <div id="hp"><i></i><span></span></div>
   <button id="gear" aria-label="Settings">⚙</button>
+  <button id="dbgbtn" hidden aria-label="Debug commands">DBG</button>
+  <div id="debug" hidden></div>
   <div id="feed"></div>
   <div id="team"></div>
   <div id="banner" class="gone"></div>

@@ -28,6 +28,7 @@ export function setupRound(data, cfg) {
   world.view = world.player;
   spawnCivilians(world);
   const t = spawnTarget(world, ninjas); t.name = 'the target';
+  if (cfg.role === 'watch') { world.watch = true; world.player.bot = true; world.player.name = 'Bot 1'; world.view = world.player; } // #119: every slot is a bot; the caller runs initBot on bots
   return world;
 }
 
@@ -48,6 +49,10 @@ export function checkWin(world) {
 // Spectate: while the local player is dead, follow a living teammate (else anyone); `next` cycles.
 export function updateView(world, next = false) {
   const p = world.player;
+  if (world.watch) { // #119 bot-vs-bot: Tab / tap cycles through every living ninja and samurai; the view moves on when its unit dies
+    const pool = living(world, e => e.role === 'ninja' || e.role === 'samurai'), i = pool.indexOf(world.view);
+    if (pool.length) world.view = i < 0 ? pool[0] : next ? pool[(i + 1) % pool.length] : world.view; return;
+  }
   if (p.alive) { world.view = p; return; }
   const pool = living(world, e => e.role === p.role).concat(living(world, e => e.role === 'ninja' || e.role === 'samurai'));
   if (!pool.length) return;

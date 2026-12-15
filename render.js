@@ -13,7 +13,7 @@ export function draw(ctx, canvas, world, cam, input) {
   drawMap(ctx, world);
   const inside = insideBuilding(v, p.x, p.y);
   // Units: only what the viewer's cone and line of sight reveal. Samurai always know the target (#68); ninja must find it (#69).
-  const shown = world.entities.filter(e => e.alive && (targetKnown(world, p, e) || canSee(world, p, e) || (p.role === 'samurai' && (e.markedUntil > world.time || revealedTo(world, p, e)))));
+  const shown = world.entities.filter(e => e.alive && (world.debug?.revealAll || targetKnown(world, p, e) || canSee(world, p, e) || (p.role === 'samurai' && (e.markedUntil > world.time || revealedTo(world, p, e)))));
   for (const e of world.entities) if (!e.alive && world.time - (e.diedAt ?? -99) < deathDur(T, e) && (targetKnown(world, p, e) || canSee(world, p, e))) drawDeath(ctx, world, e);
   for (const e of shown) if (!e.onRoof) drawEntity(ctx, world, e, inCloud(world, e));
   for (const k of world.projectiles) { ctx.strokeStyle = T.ink; ctx.lineWidth = 0.2; ctx.beginPath(); ctx.moveTo(k.x, k.y); ctx.lineTo(k.x - k.dx, k.y - k.dy); ctx.stroke(); }
@@ -25,6 +25,7 @@ export function draw(ctx, canvas, world, cam, input) {
   for (const e of shown) if (e.onRoof) drawEntity(ctx, world, e, inCloud(world, e));
   if (p.role === 'samurai') for (const e of shown) if ((e.sus?.[p.id] ?? 0) > 0.08) drawSuspicion(ctx, world, e, e.sus[p.id]);
   for (const e of shown) if (e.role === 'civilian' && (e.ai?.state === 'scared' || e.ai?.state === 'flee')) drawPanic(ctx, world, e);
+  if (world.debug?.ai && !world.online) for (const e of shown) if (e.bot && e.role === 'samurai' && e.aiState) drawAiState(ctx, world, e); // #91 debug overlay
   for (const c of world.clouds) { ctx.fillStyle = 'rgba(120,120,120,0.55)'; ctx.beginPath(); ctx.arc(c.x, c.y, c.r, 0, 7); ctx.fill(); }
   drawFog(ctx, world, p);
   drawRoute(ctx, world, p);
@@ -335,6 +336,13 @@ function drawPanic(ctx, world, e) {
   ctx.save(); ctx.fillStyle = '#f4efe2'; ctx.strokeStyle = T.accent; ctx.lineWidth = 0.14; ctx.beginPath(); ctx.arc(x, y, 0.5, 0, 7); ctx.fill(); ctx.stroke();
   ctx.beginPath(); ctx.moveTo(x - 0.15, y + 0.45); ctx.lineTo(x, y + 0.75); ctx.lineTo(x + 0.15, y + 0.45); ctx.fill();
   ctx.fillStyle = T.accent; ctx.font = 'bold 0.8px system-ui'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('!', x, y + 0.04); ctx.restore();
+}
+
+// #91 debug overlay: "!" while an AI samurai is aware of a ninja (chasing), "?" while it searches or checks a suspect. Reads `aiState` set by bots.js; no logic here.
+function drawAiState(ctx, world, e) {
+  const T = world.T, aware = e.aiState === 'aware', x = e.x, y = e.y - bodyR(world, e) - 1.1 + Math.sin(world.time * T.panic_bob_hz * 6.28 + e.id) * 0.1;
+  ctx.save(); ctx.fillStyle = aware ? T.accent : T.ink; ctx.beginPath(); ctx.arc(x, y, 0.5, 0, 7); ctx.fill();
+  ctx.fillStyle = T.background; ctx.font = 'bold 0.8px system-ui'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(aware ? '!' : '?', x, y + 0.04); ctx.restore();
 }
 
 function drawReticle(ctx, world, e, alpha) {

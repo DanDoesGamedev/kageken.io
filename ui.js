@@ -20,26 +20,31 @@ export function drawUnitCards(root, data = unitData) {
   }
 }
 
-export function showMenu(T, onStart, defaults = {}) {
+export function showMenu(T, onStart, defaults = {}, adv = null) {
   const o = $('overlay');
   o.hidden = false;
   o.innerHTML = `<div class="card"><h1>Kageken</h1><p>Hide in the crowd, or tell who is who.</p>
-    <label>Role <select id="m-role"><option value="random">Random</option><option value="ninja">Ninja</option><option value="samurai">Samurai</option></select></label>
+    <label>Role <select id="m-role"><option value="random">Random</option><option value="ninja">Ninja</option><option value="samurai">Samurai</option><option value="watch">Watch (bots only)</option></select></label>
+    <label>Match <select id="m-wins">${[1, 2, 3].map(n => `<option value="${n}" ${n === (defaults.toWin ?? T.rounds_to_win) ? 'selected' : ''}>Best of ${2 * n - 1}</option>`).join('')}</select></label>
     <label>Players <select id="m-players">${[4, 5, 6, 7, 8].map(n => `<option ${n === (defaults.players ?? 6) ? 'selected' : ''}>${n}</option>`).join('')}</select></label>
     <label>Seed <input id="m-seed" value="${defaults.seed ?? Math.random().toString(36).slice(2, 7)}" maxlength="16"></label>
     ${unitCards()}
-    <button id="m-go">Play</button><a class="cardquit" href="/">Quit</a><small class="lines"><span>Bots fill empty slots.</span><span>${controlsHint()}</span></small></div>`;
+    <button id="m-go">Play</button>${adv ? `<button id="m-adv" class="alt">Advanced options${adv.active() ? ' (custom)' : ''}</button>` : ''}<a class="cardquit" href="/">Quit</a><small class="lines"><span>Bots fill empty slots.</span><span>${controlsHint()}</span></small></div>`;
   drawUnitCards(o);
   $('m-role').value = defaults.role ?? 'random';
-  $('m-go').onclick = () => { o.hidden = true; onStart({ role: $('m-role').value, players: +$('m-players').value, seed: $('m-seed').value || 'kageken' }); };
+  if (adv) $('m-adv').onclick = () => { const keep = { ...defaults, role: $('m-role').value, players: +$('m-players').value, seed: $('m-seed').value, toWin: +$('m-wins').value }; showAdvanced(adv, () => showMenu(T, onStart, keep, adv)); };
+  $('m-go').onclick = () => { o.hidden = true; onStart({ role: $('m-role').value, players: +$('m-players').value, seed: $('m-seed').value || 'kageken', toWin: +$('m-wins').value }); };
 }
 
-export function showResult(world, cfg, onAgain, onMenu) {
-  const w = world.winner, mine = world.player.role === 'ninja' ? 'ninja' : 'samurai', o = $('overlay');
+// match = { round, rounds, wins: {you, them}, over } or null (single round / watch mode, #96, #119).
+export function showResult(world, cfg, onAgain, onMenu, match = null) {
+  const w = world.winner, mine = world.player.role === 'ninja' ? 'ninja' : 'samurai', o = $('overlay'), won = w.team === mine;
   o.hidden = false;
-  o.innerHTML = `<div class="card"><h1>${w.team === mine ? 'Victory' : 'Defeat'}</h1><p class="lines"><b>${w.team === 'ninja' ? 'Ninja' : 'Samurai'} win.</b><span>${w.why}.</span></p>
+  const title = world.watch ? `${w.team === 'ninja' ? 'Ninja' : 'Samurai'} win` : match?.over ? (match.wins.you > match.wins.them ? 'Match won' : 'Match lost') : won ? 'Victory' : 'Defeat';
+  const score = match ? `<span>Round ${match.round} of ${match.rounds} · You ${match.wins.you} – ${match.wins.them} Them</span>` : '';
+  o.innerHTML = `<div class="card"><h1>${title}</h1><p class="lines"><b>${w.team === 'ninja' ? 'Ninja' : 'Samurai'} win.</b><span>${w.why}.</span>${score}</p>
     <p class="mini">${world.feed.slice(-5).map(f => f.text).join('<br>')}</p>
-    <button id="r-again">Play again</button><button id="r-menu" class="alt">Menu</button><a class="cardquit" href="/">Quit</a></div>`;
+    <button id="r-again">${match ? (match.over ? 'New match' : 'Next round (switch sides)') : world.watch ? 'Watch again' : 'Play again'}</button><button id="r-menu" class="alt">Menu</button><a class="cardquit" href="/">Quit</a></div>`;
   $('r-again').onclick = () => { o.hidden = true; onAgain(); };
   $('r-menu').onclick = onMenu;
 }
@@ -47,8 +52,8 @@ export function showResult(world, cfg, onAgain, onMenu) {
 // #212: show only the controls for the device in use (coarse pointer = touch). Rows are [keys, what, device] with device 'k' (keyboard) or 't' (touch).
 export const isTouch = () => typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
 export const CONTROLS = [['W A S D / arrows', 'Move (walk)', 'k'], ['Shift', 'Run', 'k'], ['Space, F or click', 'Attack', 'k'], ['1 – 9', 'Select ability or item, then click the target', 'k'],
-  ['E', 'Interact: climb a ladder, drop from a roof', 'k'], ['Tab', 'Spectate: next player', 'k'], ['Esc', 'Cancel selection', 'k'],
-  ['Drag', 'Move (short walks, long runs)', 't'], ['Double-tap', 'Attack', 't'], ['Icon, then tap', 'Use ability or item on a target', 't'], ['Climb / Drop button', 'Interact (shown when available)', 't']];
+  ['E', 'Interact: climb a ladder, jump down from a roof (landing is noisy)', 'k'], ['Tab', 'Spectate: next player', 'k'], ['Esc', 'Cancel selection', 'k'],
+  ['Drag', 'Move (short walks, long runs)', 't'], ['Double-tap', 'Attack', 't'], ['Icon, then tap', 'Use ability or item on a target', 't'], ['Climb / Jump down button', 'Interact (shown when available)', 't']];
 export const HOTKEYS = (touch = isTouch()) => CONTROLS.filter(r => r[2] === (touch ? 't' : 'k'));
 const controlsHint = () => isTouch() ? 'Touch: drag to move, double-tap to attack, tap a bottom-bar icon then a target.' : 'Desktop: WASD, Shift run, Space, F or click attack, 1-9 slots.';
 
@@ -57,10 +62,14 @@ export function showSettings(settings, onChange) {
   o.innerHTML = `<div class="card"><h1>Settings</h1>
     <label>SFX volume <input id="s-sfx" type="range" min="0" max="1" step="0.05" value="${settings.sfx}"></label>
     <label>Music volume <input id="s-music" type="range" min="0" max="1" step="0.05" value="${settings.music}"></label>
+    <label>Debug: show AI samurai state (! / ?) <input id="s-dbgai" type="checkbox" ${settings.debugAI ? 'checked' : ''}></label>
+    <label>Debug: commands panel (key \`) <input id="s-dbg" type="checkbox" ${settings.debug ? 'checked' : ''}></label>
     <table class="keys">${HOTKEYS().map(([k, d]) => `<tr><td><b>${k}</b></td><td>${d}</td></tr>`).join('')}</table>
     <button id="s-close">Close</button></div>`;
   $('s-sfx').oninput = e => onChange({ sfx: +e.target.value });
   $('s-music').oninput = e => onChange({ music: +e.target.value });
+  $('s-dbgai').onchange = e => onChange({ debugAI: e.target.checked });
+  $('s-dbg').onchange = e => onChange({ debug: e.target.checked });
   $('s-close').onclick = () => { o.hidden = true; };
 }
 
@@ -82,6 +91,7 @@ export function updateRouteBar(world) {
 // #98 team banner at round start (team_banner_s), and a small team panel: names and alive / dead only, never positions.
 export function showTeamBanner(world) {
   const el = $('banner'), r = world.player.role, n = world.entities.filter(e => e.role === r).length - 1;
+  if (world.watch) { el.innerHTML = '<span class="kick">Bots only</span><span class="big">Watching</span><span class="line">Tab or double-tap: next unit</span>'; el.classList.remove('gone'); clearTimeout(el._t); el._t = setTimeout(() => el.classList.add('gone'), world.T.team_banner_s * 1000); return; }
   el.innerHTML = `<span class="kick">You are</span><span class="big">${r === 'ninja' ? 'Ninja' : 'Samurai'}</span>
     <span class="line">${r === 'ninja' ? 'Kill the target.' : 'Escort the target to B.'}</span><span class="line">${r === 'ninja' ? 'Blend in.' : 'Spot the ninja.'}</span>
     <span class="chip">${n} teammate${n === 1 ? '' : 's'}</span>`;
@@ -96,7 +106,7 @@ export function showDeathBanner(world) {
 }
 export const teamRows = world => world.entities.filter(e => e.role === world.player.role).map(e => ({ name: e.name, alive: e.alive }));
 export function updateTeamPanel(world) {
-  const el = $('team'), html = `<b>${world.player.role === 'ninja' ? 'Ninja' : 'Samurai'}</b><br>` + teamRows(world).map(r => `<span class="${r.alive ? '' : 'dead'}">${r.name}</span>`).join('<br>');
+  const m = world.match, el = $('team'), html = (m ? `<b>Round ${m.round}/${2 * m.toWin - 1} · ${m.wins.you}–${m.wins.them}</b><br>` : '') + (world.watch ? '<b>Watching</b>' : `<b>${world.player.role === 'ninja' ? 'Ninja' : 'Samurai'}</b><br>` + teamRows(world).map(r => `<span class="${r.alive ? '' : 'dead'}">${r.name}</span>`).join('<br>'));
   if (el.dataset.h !== html) { el.innerHTML = html; el.dataset.h = html; }
 }
 
@@ -114,4 +124,30 @@ export function tipLines(row, T, { charges = null, attack = false } = {}) {
   if (typeof row.duration === 'number') out.push(`Lasts ${row.duration} s`);
   if (typeof row.channel_s === 'number') out.push(`Takes ${row.channel_s} s`);
   return out.filter(Boolean);
+}
+
+// #118 debug commands panel: one button per row of data/debug.json. `run(id)` returns a message or null. Never built in online play (caller checks).
+export function toggleDebugPanel(rows, run, show = null) {
+  const el = $('debug'); el.hidden = show === null ? !el.hidden : !show; if (el.hidden) return;
+  el.innerHTML = `<b>Debug</b>${rows.map(r => `<button data-id="${r.id}">${r.label}</button>`).join('')}<span id="dbgmsg"></span>`;
+  el.onclick = e => { const id = e.target.dataset?.id; if (!id) return; const m = run(id); $('dbgmsg').textContent = m ?? 'Not available'; };
+}
+
+// #173 advanced options: edit tunables and ability / item rows as JSON, export or import a file, reset. `adv` = { get(): text, set(text): errors[], reset(): void, active(): bool }.
+export function showAdvanced(adv, onBack) {
+  const o = $('overlay'); o.hidden = false;
+  o.innerHTML = `<div class="card adv"><h1>Advanced</h1>
+    <small>JSON with <code>tunables</code>, <code>abilities</code> and <code>consumables</code>. Only existing keys, same type. Example: <code>{"tunables":{"samurai_walk_speed":3.5},"abilities":{"yell":{"cooldown_s":60}}}</code></small>
+    <textarea id="a-text" spellcheck="false" rows="9"></textarea><p id="a-msg" class="mini"></p>
+    <button id="a-apply">Apply</button><button id="a-export" class="alt">Export JSON</button><button id="a-import" class="alt">Import JSON</button><button id="a-reset" class="alt">Reset to defaults</button><button id="a-back" class="alt">Back</button>
+    <input id="a-file" type="file" accept="application/json,.json" hidden></div>`;
+  const text = $('a-text'), msg = $('a-msg'), say = (m, bad = false) => { msg.textContent = m; msg.style.color = bad ? '#b3262b' : ''; };
+  text.value = adv.get();
+  const apply = src => { const errs = adv.set(src); if (errs.length) { say(errs.slice(0, 6).join('\n') + (errs.length > 6 ? `\n+${errs.length - 6} more` : ''), true); return false; } text.value = adv.get(); say('Applied.'); return true; };
+  $('a-apply').onclick = () => apply(text.value);
+  $('a-export').onclick = () => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text.value || '{}'], { type: 'application/json' })); a.download = 'kageken-options.json'; a.click(); URL.revokeObjectURL(a.href); };
+  $('a-import').onclick = () => $('a-file').click();
+  $('a-file').onchange = async e => { const f = e.target.files[0]; if (!f) return; if (f.size > 200000) { say('File too large', true); return; } const src = await f.text(); text.value = src; apply(src); };
+  $('a-reset').onclick = () => { adv.reset(); text.value = adv.get(); say('Back to defaults.'); };
+  $('a-back').onclick = onBack;
 }

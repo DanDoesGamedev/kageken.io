@@ -3,7 +3,10 @@
 // Samurai bot: escorts the target in a ring around it, scans left and right, and attacks only visible, obviously hostile people.
 import { canSee as coneSees } from './vision.js';
 import { inCloud } from './consumables.js';
-import { attack, revealedTo } from './combat.js';
+import { attack, revealedTo, isRevealed } from './combat.js';
+import { useAbility, cooldownLeft } from './abilities.js';
+import { useConsumable } from './consumables.js';
+import { pointAt } from './target.js';
 import { step } from './player.js';
 import { updateCivilian, routeWaypoints } from './civilians.js';
 
@@ -13,7 +16,7 @@ const canSee = (world, viewer, e) => coneSees(world, viewer, e) && !inCloud(worl
 export function initBot(world, b) {
   if (b.role !== 'ninja') return;
   const wps = routeWaypoints(world).filter(w => Math.hypot(w.x - b.x, w.y - b.y) < world.T.chunk_size * 2);
-  b.ai = { wps: wps.length ? wps : [{ x: b.x, y: b.y }], i: 0, wait: 0, state: 'routine', until: 0, from: null, delay: 0, stuckT: 0, lx: b.x, ly: b.y };
+  b.ai = { wps: wps.length ? wps : [{ x: b.x, y: b.y }], i: 0, wait: 0, state: 'routine', until: 0, from: null, delay: 0, stuckT: 0, lx: b.x, ly: b.y, kitT: 0, lastKit: 0, waitS: 0 };
 }
 
 const toward = (b, p) => ({ x: p.x - b.x, y: p.y - b.y });
@@ -38,40 +41,121 @@ function hunt(world, b, dt) {
   b.dir = { x: Math.cos(ang), y: Math.sin(ang) }; step(b, { x: 0, y: 0 }, dt, world.village, T);
 }
 
+const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+const exposed = (world, b) => b.markedUntil > world.time || b.pingUntil > world.time || isRevealed(world, b); // a ninja knows when it is marked (HUD) or has been seen
+const seenSamurai = (world, b) => world.entities.filter(e => e.alive && e.role === 'samurai' && canSee(world, b, e));
+const has = (b, id) => b.loadout?.find(s => s.id === id && s.charges > 0);
+
+// #170 fight score: how good a strike on the target looks, from what this bot can see. Allies near the target and a hurt target help; visible samurai near the target hurt. Weights are tunables.
+export function fightScore(world, b, t) {
+  const T = world.T;
+  const sam = seenSamurai(world, b).filter(s => dist(s, t) <= T.bot_gap_radius).length;
+  const ally = world.entities.filter(e => e.alive && e.role === 'ninja' && e !== b && dist(e, t) <= T.bot_ally_radius).length; // ninja know their teammates (#204)
+  return ally * T.bot_w_ally + (1 - t.hp / t.maxHp) * T.bot_w_hurt - sam * T.bot_w_samurai;
+}
+
+// #70 ninja kit rules (checked every bot_kit_check_s). Returns true if something was used.
+function useKit(world, b, t) {
+  const T = world.T, near = seenSamurai(world, b).filter(s => dist(s, b) < T.bot_threat_radius), ex = exposed(world, b);
+  if (ex && near.length) { if (has(b, 'smoke')) return useConsumable(world, b, 'smoke'); if (has(b, 'grapple') && useConsumable(world, b, 'grapple')) return true; } // grapple is an escape: the bot drops again after bot_roof_s
+  if (ex && !near.length && has(b, 'disguise')) return useConsumable(world, b, 'disguise');
+  if (has(b, 'kunai') && t.alive && canSee(world, b, t)) { const d = dist(b, t); // harass the target when a strike would be unwise
+    if (d >= T.bot_kunai_min && d <= T.bot_kunai_max && fightScore(world, b, t) < T.bot_fight_min) { b.dir = { x: (t.x - b.x) / d, y: (t.y - b.y) / d }; return useConsumable(world, b, 'kunai', { x: t.x, y: t.y }); } }
+  if (world.time - b.ai.lastKit > T.bot_kit_idle_s && has(b, 'noisemaker')) return useConsumable(world, b, 'noisemaker', { x: b.x + b.dir.x * 6, y: b.y + b.dir.y * 6 }); // idle: draw a crowd
+  return false;
+}
+// #189 dodge: roll away from a visible samurai that is swinging, or is on top of an exposed ninja. Only senses what the bot sees.
+function tryDodge(world, b) {
+  const T = world.T; if (b.roll || cooldownLeft(world, b, 'dodge') > 0) return false;
+  const s = seenSamurai(world, b).filter(s => dist(s, b) < T.bot_dodge_dist && (s.swingUntil > world.time || (exposed(world, b) && dist(s, b) < s.unit.sword_range + 1)))[0];
+  if (!s || world.rand() > T.bot_dodge_chance) return false;
+  const d = dist(s, b) || 1; b.dir = { x: (b.x - s.x) / d, y: (b.y - s.y) / d };
+  return !!useAbility(world, b, 'dodge');
+}
+
+// #71 samurai ability rules, checked every bot_kit_check_s. Yell: a pinged or highly suspicious unit (a civilian yelled at does nothing, so the bar is high). Clear area: a crowd round the target. Direct target: stop it while a threat is near, resume when clear.
+function useSamuraiKit(world, b, t) {
+  const T = world.T, cands = world.entities.filter(e => e.alive && e !== b && e.role !== 'samurai' && e.role !== 'target' && e.markedUntil <= world.time && canSee(world, b, e) && dist(e, b) <= T.yell_range
+    && ((T.bot_yell_on_ping && e.pingUntil > world.time) || (e.sus?.[b.id] ?? 0) >= T.bot_yell_sus)).sort((p, q) => dist(p, b) - dist(q, b));
+  if (cands[0] && useAbility(world, b, 'yell', { x: cands[0].x, y: cands[0].y })) return true;
+  if (!t.alive) return false;
+  if (world.entities.filter(e => e.alive && e.role === 'civilian' && dist(e, t) <= T.bot_clear_radius).length > T.bot_clear_count && useAbility(world, b, 'clear_area')) return true;
+  const threat = world.entities.some(e => e.alive && e.role !== 'samurai' && e.role !== 'target' && dist(e, t) <= T.bot_stop_radius && canSee(world, b, e) && (hostile(world, b, e) || (e.sus?.[b.id] ?? 0) >= T.suspicion_investigate));
+  if (threat) { b.clearT = world.time; if (t.order?.type !== 'stop' && dist(b, t) <= T.direct_range) return !!useAbility(world, b, 'direct_target', { x: t.x, y: t.y }); }
+  else if (t.order?.type === 'stop' && world.time - (b.clearT ?? -99) > T.bot_go_s && dist(b, t) <= T.direct_range) return !!useAbility(world, b, 'direct_target', { x: t.x, y: t.y }); // toggles: stop -> go
+  return false;
+}
+// #117 scout: one samurai bot at a time stands bot_scout_dist ahead of or behind the target along the route; who and which way rotate every bot_scout_period_s.
+export function scoutSpot(world, b, t) {
+  const T = world.T, bots = world.entities.filter(e => e.alive && e.role === 'samurai' && e.bot).sort((p, q) => p.id - q.id); if (bots.length < 2) return null;
+  const k = Math.floor(world.time / T.bot_scout_period_s);
+  if (bots[k % bots.length] !== b) return null;
+  return pointAt(world, t.routeS + (k % 2 ? T.bot_scout_dist : -T.bot_scout_dist));
+}
+
 export function updateBot(world, b, dt) {
   const T = world.T, t = world.target;
   if (world.time < (b.swingUntil ?? 0)) { step(b, { x: 0, y: 0 }, dt, world.village, T); return; } // rooted while swinging (#54)
   if (b.role === 'ninja') {
+    if (b.channel || b.roll) { step(b, { x: 0, y: 0 }, dt, world.village, T); return; } // changing clothes / rolling
+    if (b.onRoof) { b.ai.roofT = (b.ai.roofT ?? 0) + dt; step(b, { x: 0, y: 0, interact: b.ai.roofT > T.bot_roof_s }, dt, world.village, T); if (!b.onRoof) b.ai.roofT = 0; return; } // grappled to a roof: wait a moment, then climb down
+    if (tryDodge(world, b)) return;
+    b.ai.kitT -= dt; if (b.ai.kitT <= 0) { b.ai.kitT = T.bot_kit_check_s; if (useKit(world, b, t)) { b.ai.lastKit = world.time; b.ai.kitT = T.bot_kit_gap_s; } }
     if (t.alive && canSee(world, b, t)) { // hunt
-      const d = toward(b, t), dist = Math.hypot(d.x, d.y);
-      if (dist <= b.unit.sword_range * T.bot_engage_ratio) { b.dir = { x: d.x / dist, y: d.y / dist }; step(b, { x: 0, y: 0 }, dt, world.village, T); attack(world, b, t); }
-      else if (dist > T.bot_commit_dist) { // #224 stalk: walk (silent) to a point behind the target instead of running straight at it, then commit
+      const d = toward(b, t), dist2 = Math.hypot(d.x, d.y);
+      // #72 / #170: wait for an opening instead of beelining. Commit only when the fight score is good, or after bot_wait_max_s of waiting.
+      const go = fightScore(world, b, t) >= T.bot_fight_min || b.ai.waitS > T.bot_wait_max_s;
+      if (go) b.ai.waitS = 0; else b.ai.waitS += dt;
+      if (!go && dist2 <= T.bot_wait_dist) { b.dir = { x: d.x / dist2, y: d.y / dist2 }; step(b, { x: 0, y: 0 }, dt, world.village, T); return; } // hold, blending in
+      if (dist2 <= b.unit.sword_range * T.bot_engage_ratio) { b.dir = { x: d.x / dist2, y: d.y / dist2 }; step(b, { x: 0, y: 0 }, dt, world.village, T); attack(world, b, t); }
+      else if (!go || dist2 > T.bot_commit_dist) { // #224 stalk: walk (silent) to a point behind the target instead of running straight at it, then commit
         const behind = { x: t.x - t.dir.x * T.bot_stalk_offset, y: t.y - t.dir.y * T.bot_stalk_offset }, w = toward(b, behind);
         step(b, { ...(Math.hypot(w.x, w.y) < 1 ? d : w), run: false }, dt, world.village, T);
       } else step(b, { ...d, run: true }, dt, world.village, T);
-    } else updateCivilian(world, b, dt);
+    } else { b.ai.waitS = 0; updateCivilian(world, b, dt); }
     return;
   }
   // samurai
-  const foe = world.entities.filter(e => e.alive && e !== b && hostile(world, b, e) && canSee(world, b, e))
+  b.aiState = null; // #91: read by the debug overlay ('aware' = chasing, 'lost' = searching or investigating)
+  b.kitT = (b.kitT ?? 0) - dt; if (b.kitT <= 0) { b.kitT = T.bot_kit_check_s; useSamuraiKit(world, b, t); }
+  const foe = world.entities.filter(e => e.alive && e !== b && hostile(world, b, e) && canSee(world, b, e) && (!t.alive || dist(e, t) <= T.bot_chase_leash))
     .sort((p, q) => Math.hypot(p.x - b.x, p.y - b.y) - Math.hypot(q.x - b.x, q.y - b.y))[0];
   if (foe) {
-    const d = toward(b, foe), dist = Math.hypot(d.x, d.y);
-    if (dist <= b.unit.sword_range * T.bot_engage_ratio) { b.dir = { x: d.x / dist, y: d.y / dist }; step(b, { x: 0, y: 0 }, dt, world.village, T); attack(world, b, foe); }
+    b.lead = { x: foe.x, y: foe.y, t: world.time }; b.aiState = 'aware';
+    const d = toward(b, foe), dist2 = Math.hypot(d.x, d.y);
+    if (dist2 <= b.unit.sword_range * T.bot_engage_ratio) { b.dir = { x: d.x / dist2, y: d.y / dist2 }; step(b, { x: 0, y: 0 }, dt, world.village, T); attack(world, b, foe); }
     else step(b, { ...d, run: true }, dt, world.village, T);
     return;
   }
   if (!t.alive) return;
+  // #92 lead: a pinged ninja we cannot see is a lead too; after losing sight, go to where it was last known for bot_lead_s, then return to the target.
+  const heard = world.entities.filter(e => e.alive && e.role !== 'samurai' && e.role !== 'target' && e.pingUntil > world.time && dist(e, t) <= T.bot_chase_leash).sort((p, q) => dist(p, b) - dist(q, b))[0];
+  if (heard && T.bot_lead_on_ping) b.lead = { x: heard.x, y: heard.y, t: world.time };
+  if (b.lead && world.time - b.lead.t < T.bot_lead_s && dist(b.lead, t) <= T.bot_chase_leash) {
+    b.aiState = 'lost'; const d = toward(b, b.lead), dist2 = Math.hypot(d.x, d.y);
+    if (dist2 > T.civ_arrive) { b.dir = { x: d.x / dist2, y: d.y / dist2 }; step(b, { ...d, run: dist2 > 6 }, dt, world.village, T); return; }
+    const ang = Math.atan2(b.dir.y, b.dir.x) + Math.sin(world.time * T.bot_scan_speed * 2 + b.id) * T.bot_scan_rad * dt * 3; b.dir = { x: Math.cos(ang), y: Math.sin(ang) }; step(b, { x: 0, y: 0 }, dt, world.village, T); return; // searching on the spot
+  }
   // #203 investigate: a visible person this samurai is suspicious of (>= bot suspicion threshold) gets a look: turn to them and close to inspecting range, no attack.
   const sus = world.entities.filter(e => e.alive && e !== b && e.sus && (e.sus[b.id] ?? 0) >= T.suspicion_investigate && canSee(world, b, e))
     .sort((p, q) => q.sus[b.id] - p.sus[b.id])[0];
   if (sus && Math.hypot(sus.x - t.x, sus.y - t.y) <= T.bot_escort_leash * 1.5) {
-    const d = toward(b, sus), dist = Math.hypot(d.x, d.y); b.dir = { x: d.x / (dist || 1), y: d.y / (dist || 1) };
-    step(b, dist > T.bot_inspect_dist ? { ...d, run: false } : { x: 0, y: 0 }, dt, world.village, T); return;
+    b.aiState = 'lost';
+    const d = toward(b, sus), dist2 = Math.hypot(d.x, d.y); b.dir = { x: d.x / (dist2 || 1), y: d.y / (dist2 || 1) };
+    step(b, dist2 > T.bot_inspect_dist ? { ...d, run: false } : { x: 0, y: 0 }, dt, world.village, T); return;
   }
   if (world.time - (t.hurtAt ?? -99) < T.bot_alarm_s) { // target under attack: turn towards it and look for the attacker
+    b.aiState = 'lost';
     const d = toward(b, t); b.dir = { x: d.x / (Math.hypot(d.x, d.y) || 1), y: d.y / (Math.hypot(d.x, d.y) || 1) };
     if (Math.hypot(d.x, d.y) > T.bot_escort_ring) { step(b, { ...d, run: true }, dt, world.village, T); return; }
+  }
+  const sc = scoutSpot(world, b, t);
+  if (sc) { // #117 the scout holds its spot and scans outward instead of ringing the target
+    const d = toward(b, sc), off = Math.hypot(d.x, d.y);
+    if (off > T.bot_hold_enter) b.escorting = true; else if (off < T.bot_hold_exit) b.escorting = false;
+    if (b.escorting) step(b, { ...d, run: off > T.bot_escort_leash }, dt, world.village, T);
+    else { const base = Math.atan2(sc.y - t.y, sc.x - t.x), ang = base + Math.sin(world.time * T.bot_scan_speed + b.id) * T.bot_scan_rad; b.dir = { x: Math.cos(ang), y: Math.sin(ang) }; step(b, { x: 0, y: 0 }, dt, world.village, T); }
+    return;
   }
   if (shouldHunt(world, b)) { hunt(world, b, dt); return; } // #225
   b.hunt = null;
