@@ -1,5 +1,7 @@
 // Usage: node scripts/test-bots.mjs — bot behaviours and a full bot-only simulation.
 import { T, data, make, tick, runRound } from './sim.mjs';
+import { scoutSpot, fightScore } from '../bots.js';
+import { spawn } from '../world.js';
 const res = [], t = (n, r) => res.push([n, r]);
 { const w = make('b'); w.village.buildings = []; const n = w.entities.find(e => e.bot && e.role === 'ninja'); const tg = w.target;
   n.x = 50; n.y = 50; n.dir = { x: 1, y: 0 }; tg.x = 58; tg.y = 50; tg.order = { type: 'stop' };
@@ -53,6 +55,55 @@ const res = [], t = (n, r) => res.push([n, r]);
   t('running next to a samurai builds suspicion (#203)', nj.sus[sm.id] > 0.5 || nj.nearTo?.[sm.id] > w.time);
   for (let i = 0; i < 60 * 6; i++) { nj.speed = nj.unit.run_speed; sm.x = 60; sm.y = 60; sm.dir = { x: 1, y: 0 }; tick(w); }
   t('full suspicion reveals a ninja to that samurai (#203)', nj.sus[sm.id] >= 1 && Object.keys(nj.nearTo ?? {}).includes(String(sm.id))); }
+
+// --- 1.2 bot tests: abilities, kit, waiting, dodge, leads, scout, debug state
+const clear = (w, keep) => w.entities.filter(e => !keep.includes(e)).forEach(e => { e.alive = false; });
+const charges = (e, id) => e.loadout.find(s => s.id === id).charges;
+{ // #70 an exposed ninja bot with a samurai close uses smoke; every ninja bot uses something in a normal round
+  const w = make('b'); w.village.buildings = []; const n = w.entities.find(e => e.bot && e.role === 'ninja'), sm = w.entities.find(e => e.role === 'samurai'), tg = w.target;
+  clear(w, [n, sm, tg]); tg.order = { type: 'stop' }; tg.x = 90; tg.y = 90; n.x = 50; n.y = 50; sm.x = 54; sm.y = 50; sm.dir = { x: -1, y: 0 }; sm.bot = false; n.markedUntil = 1e9;
+  for (let i = 0; i < 20; i++) tick(w); t('exposed ninja bot with a samurai near uses smoke (#70)', charges(n, 'smoke') === 0 && w.clouds.length > 0);
+  const w2 = make('a'), ninjas = w2.entities.filter(e => e.bot && e.role === 'ninja'); w2.target.order = { type: 'stop' }; for (let i = 0; i < 20 * 70; i++) tick(w2);
+  t('each ninja bot uses at least one consumable in a round (#70)', ninjas.every(e => e.loadout.some(s => s.charges < data.units.ninja.loadout.find(l => l.id === s.id).charges))); }
+{ // #71 samurai bot Yell on a pinged unit, Clear area on a crowd round the target, Direct target stops the target near a threat
+  const w = make('b'); w.village.buildings = []; const sm = w.entities.find(e => e.bot && e.role === 'samurai'), nj = w.entities.find(e => e.role === 'ninja' && e.bot), tg = w.target;
+  clear(w, [sm, nj, tg]); nj.ai = null; nj.bot = false; tg.x = 60; tg.y = 60; sm.x = 60; sm.y = 64; sm.dir = { x: 1, y: 0 }; nj.x = 66; nj.y = 64; nj.pingUntil = 1e9; T.bot_yell_on_ping = true;
+  for (let i = 0; i < 20; i++) tick(w); T.bot_yell_on_ping = false;
+  t('samurai bot yells at a pinged ninja (#71)', nj.markedUntil > 0);
+  const w2 = make('b'); w2.village.buildings = []; const s2 = w2.entities.find(e => e.bot && e.role === 'samurai'), t2 = w2.target; clear(w2, [s2, t2]); t2.x = 60; t2.y = 60; s2.x = 60; s2.y = 64;
+  for (let i = 0; i < 5; i++) spawn(w2, 'civilian', 61 + i * 0.5, 61, { look: 0, ai: { wps: [{ x: 61, y: 61 }], i: 0, wait: 99 } });
+  for (let i = 0; i < 20; i++) tick(w2); t('samurai bot uses Clear area on a crowd round the target (#71)', (s2.cd.clear_area ?? 0) > 0);
+  const w3 = make('b'); w3.village.buildings = []; const s3 = w3.entities.find(e => e.bot && e.role === 'samurai'), t3 = w3.target, n3 = w3.entities.find(e => e.role === 'ninja' && e.bot); clear(w3, [s3, t3, n3]); n3.ai = null; n3.bot = false;
+  t3.x = 60; t3.y = 60; s3.x = 60; s3.y = 64; s3.dir = { x: 1, y: 0 }; n3.x = 66; n3.y = 64; n3.markedUntil = 1e9; for (let i = 0; i < 10; i++) tick(w3);
+  t('samurai bot stops the target while a threat is near it (#71)', t3.order?.type === 'stop' || t3.cowerUntil > 0 || s3.cd.direct_target > 0); }
+{ // #72 / #170 with a samurai weight, a lone ninja bot holds back from a guarded target; an ally near the target makes it go
+  const mk = () => { const w = make('b'); w.village.buildings = []; const n = w.entities.find(e => e.bot && e.role === 'ninja'), sm = w.entities.find(e => e.role === 'samurai'), tg = w.target;
+    clear(w, [n, sm, tg]); n.ai.wait = 0; tg.order = { type: 'stop' }; tg.cowerUntil = 1e9; tg.x = 60; tg.y = 60; tg.dir = { x: 1, y: 0 }; sm.bot = false; sm.x = 61; sm.y = 63; sm.dir = { x: 0, y: -1 }; n.x = 50; n.y = 60; n.dir = { x: 1, y: 0 }; return { w, n, tg, sm }; };
+  T.bot_w_samurai = 2; { const { w, n, tg } = mk(); for (let i = 0; i < 20 * 4; i++) tick(w); t('ninja bot holds back when a samurai guards the target (#72, #170)', tg.hp >= tg.maxHp - 2 && Math.hypot(n.x - tg.x, n.y - tg.y) > 5);
+    t('...fight score is negative (#170)', fightScore(w, n, tg) < 0); }
+  { const { w, n, tg, sm } = mk(); const ally = spawn(w, 'ninja', 56, 58, { look: 0 }); ally.bot = false; sm.x = 61; sm.y = 63; T.bot_w_samurai = 0.5; T.bot_ally_radius = 16;
+    t('an ally near the target lifts the score (#170)', fightScore(w, n, tg) >= 0); }
+  T.bot_w_samurai = 0; T.bot_ally_radius = 16;
+  { const { w, n, tg } = mk(); w.entities.find(e => e.role === 'samurai').alive = false; for (let i = 0; i < 20 * 25 && tg.hp === tg.maxHp; i++) tick(w); t('with no samurai guarding, the ninja bot goes in (#72)', tg.hp < tg.maxHp); } }
+{ // #189 a ninja bot rolls away from a swinging samurai
+  const w = make('b'); w.village.buildings = []; const n = w.entities.find(e => e.bot && e.role === 'ninja'), sm = w.entities.find(e => e.role === 'samurai'), tg = w.target;
+  clear(w, [n, sm, tg]); tg.order = { type: 'stop' }; tg.x = 90; tg.y = 90; n.x = 50; n.y = 50; sm.bot = false; sm.x = 52; sm.y = 50; sm.dir = { x: -1, y: 0 }; sm.swingUntil = w.time + 1; T.bot_dodge_chance = 1;
+  tick(w); T.bot_dodge_chance = 0.3; t('ninja bot dodge-rolls away from a swinging samurai (#189)', !!n.roll && n.dir.x < 0); }
+{ // #92 a samurai loses sight of a ninja, goes to where it was last seen, then returns to the target
+  const w = make('b'); w.village.buildings = []; const sm = w.entities.find(e => e.bot && e.role === 'samurai'), tg = w.target;
+  clear(w, [sm, tg]); tg.order = { type: 'stop' }; tg.x = 60; tg.y = 60; const a = (sm.id * 2.4) % (Math.PI * 2); sm.x = 60 + Math.cos(a) * T.bot_escort_ring; sm.y = 60 + Math.sin(a) * T.bot_escort_ring;
+  sm.lead = { x: 60 + 12, y: 60, t: w.time }; const x0 = Math.hypot(sm.x - 72, sm.y - 60); tick(w, 0.5); tick(w, 0.5);
+  t('samurai bot heads for a lost ninja\'s last position (#92)', Math.hypot(sm.x - 72, sm.y - 60) < x0 && sm.aiState === 'lost');
+  for (let i = 0; i < 20 * 25; i++) tick(w); t('...and returns to the target afterwards (#92)', Math.hypot(sm.x - tg.x, sm.y - tg.y) <= T.bot_escort_leash); }
+{ // #117 one samurai bot at a time is the scout; it rotates every bot_scout_period_s, and the spot is ahead or behind along the route
+  const w = make('a'), bots = w.entities.filter(e => e.role === 'samurai' && e.bot).sort((p, q) => p.id - q.id); w.target.routeS = 50;
+  const s0 = scoutSpot(w, bots[0], w.target); w.time = T.bot_scout_period_s + 1; const s1 = scoutSpot(w, bots[1], w.target), s1b = scoutSpot(w, bots[0], w.target);
+  t('exactly one scout at a time, rotating (#117)', !!s0 && !!s1 && !s1b);
+  t('scout direction alternates between behind and ahead (#117)', Math.hypot(s0.x - w.target.x, s0.y - w.target.y) > 0.5 && Math.hypot(s1.x - s0.x, s1.y - s0.y) > 1); }
+{ // #91 a samurai chasing a revealed ninja exposes aiState 'aware' for the debug overlay
+  const w = make('b'); w.village.buildings = []; const sm = w.entities.find(e => e.bot && e.role === 'samurai'), nj = w.entities.find(e => e.role === 'ninja' && e.bot), tg = w.target;
+  clear(w, [sm, nj, tg]); nj.ai = null; nj.bot = false; tg.order = { type: 'stop' }; tg.x = 60; tg.y = 60; sm.x = 60; sm.y = 64; sm.dir = { x: 1, y: 0 }; nj.x = 72; nj.y = 64; nj.markedUntil = 1e9; tick(w);
+  t('samurai bot state is data for the debug overlay (#91)', sm.aiState === 'aware'); }
 const outcomes = {}; let longest = 0;
 for (const seed of ['s1', 's2', 's3', 's4', 's5', 's6']) { const r = runRound(seed, 8); outcomes[r.team] = (outcomes[r.team] ?? 0) + 1; longest = Math.max(longest, r.time); }
 console.log('6 bot-only rounds (8 players):', JSON.stringify(outcomes), 'longest', longest.toFixed(0) + ' s');

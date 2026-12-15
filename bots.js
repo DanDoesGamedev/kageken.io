@@ -86,7 +86,7 @@ function useSamuraiKit(world, b, t) {
   return false;
 }
 // #117 scout: one samurai bot at a time stands bot_scout_dist ahead of or behind the target along the route; who and which way rotate every bot_scout_period_s.
-function scoutSpot(world, b, t) {
+export function scoutSpot(world, b, t) {
   const T = world.T, bots = world.entities.filter(e => e.alive && e.role === 'samurai' && e.bot).sort((p, q) => p.id - q.id); if (bots.length < 2) return null;
   const k = Math.floor(world.time / T.bot_scout_period_s);
   if (bots[k % bots.length] !== b) return null;
