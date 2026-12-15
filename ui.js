@@ -20,7 +20,7 @@ export function drawUnitCards(root, data = unitData) {
   }
 }
 
-export function showMenu(T, onStart, defaults = {}) {
+export function showMenu(T, onStart, defaults = {}, adv = null) {
   const o = $('overlay');
   o.hidden = false;
   o.innerHTML = `<div class="card"><h1>Kageken</h1><p>Hide in the crowd, or tell who is who.</p>
@@ -29,9 +29,10 @@ export function showMenu(T, onStart, defaults = {}) {
     <label>Players <select id="m-players">${[4, 5, 6, 7, 8].map(n => `<option ${n === (defaults.players ?? 6) ? 'selected' : ''}>${n}</option>`).join('')}</select></label>
     <label>Seed <input id="m-seed" value="${defaults.seed ?? Math.random().toString(36).slice(2, 7)}" maxlength="16"></label>
     ${unitCards()}
-    <button id="m-go">Play</button><a class="cardquit" href="/">Quit</a><small class="lines"><span>Bots fill empty slots.</span><span>${controlsHint()}</span></small></div>`;
+    <button id="m-go">Play</button>${adv ? `<button id="m-adv" class="alt">Advanced options${adv.active() ? ' (custom)' : ''}</button>` : ''}<a class="cardquit" href="/">Quit</a><small class="lines"><span>Bots fill empty slots.</span><span>${controlsHint()}</span></small></div>`;
   drawUnitCards(o);
   $('m-role').value = defaults.role ?? 'random';
+  if (adv) $('m-adv').onclick = () => { const keep = { ...defaults, role: $('m-role').value, players: +$('m-players').value, seed: $('m-seed').value, toWin: +$('m-wins').value }; showAdvanced(adv, () => showMenu(T, onStart, keep, adv)); };
   $('m-go').onclick = () => { o.hidden = true; onStart({ role: $('m-role').value, players: +$('m-players').value, seed: $('m-seed').value || 'kageken', toWin: +$('m-wins').value }); };
 }
 
@@ -51,8 +52,8 @@ export function showResult(world, cfg, onAgain, onMenu, match = null) {
 // #212: show only the controls for the device in use (coarse pointer = touch). Rows are [keys, what, device] with device 'k' (keyboard) or 't' (touch).
 export const isTouch = () => typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
 export const CONTROLS = [['W A S D / arrows', 'Move (walk)', 'k'], ['Shift', 'Run', 'k'], ['Space, F or click', 'Attack', 'k'], ['1 – 9', 'Select ability or item, then click the target', 'k'],
-  ['E', 'Interact: climb a ladder, drop from a roof', 'k'], ['Tab', 'Spectate: next player', 'k'], ['Esc', 'Cancel selection', 'k'],
-  ['Drag', 'Move (short walks, long runs)', 't'], ['Double-tap', 'Attack', 't'], ['Icon, then tap', 'Use ability or item on a target', 't'], ['Climb / Drop button', 'Interact (shown when available)', 't']];
+  ['E', 'Interact: climb a ladder, jump down from a roof (landing is noisy)', 'k'], ['Tab', 'Spectate: next player', 'k'], ['Esc', 'Cancel selection', 'k'],
+  ['Drag', 'Move (short walks, long runs)', 't'], ['Double-tap', 'Attack', 't'], ['Icon, then tap', 'Use ability or item on a target', 't'], ['Climb / Jump down button', 'Interact (shown when available)', 't']];
 export const HOTKEYS = (touch = isTouch()) => CONTROLS.filter(r => r[2] === (touch ? 't' : 'k'));
 const controlsHint = () => isTouch() ? 'Touch: drag to move, double-tap to attack, tap a bottom-bar icon then a target.' : 'Desktop: WASD, Shift run, Space, F or click attack, 1-9 slots.';
 
@@ -130,4 +131,23 @@ export function toggleDebugPanel(rows, run, show = null) {
   const el = $('debug'); el.hidden = show === null ? !el.hidden : !show; if (el.hidden) return;
   el.innerHTML = `<b>Debug</b>${rows.map(r => `<button data-id="${r.id}">${r.label}</button>`).join('')}<span id="dbgmsg"></span>`;
   el.onclick = e => { const id = e.target.dataset?.id; if (!id) return; const m = run(id); $('dbgmsg').textContent = m ?? 'Not available'; };
+}
+
+// #173 advanced options: edit tunables and ability / item rows as JSON, export or import a file, reset. `adv` = { get(): text, set(text): errors[], reset(): void, active(): bool }.
+export function showAdvanced(adv, onBack) {
+  const o = $('overlay'); o.hidden = false;
+  o.innerHTML = `<div class="card adv"><h1>Advanced</h1>
+    <small>JSON with <code>tunables</code>, <code>abilities</code> and <code>consumables</code>. Only existing keys, same type. Example: <code>{"tunables":{"samurai_walk_speed":3.5},"abilities":{"yell":{"cooldown_s":60}}}</code></small>
+    <textarea id="a-text" spellcheck="false" rows="9"></textarea><p id="a-msg" class="mini"></p>
+    <button id="a-apply">Apply</button><button id="a-export" class="alt">Export JSON</button><button id="a-import" class="alt">Import JSON</button><button id="a-reset" class="alt">Reset to defaults</button><button id="a-back" class="alt">Back</button>
+    <input id="a-file" type="file" accept="application/json,.json" hidden></div>`;
+  const text = $('a-text'), msg = $('a-msg'), say = (m, bad = false) => { msg.textContent = m; msg.style.color = bad ? '#b3262b' : ''; };
+  text.value = adv.get();
+  const apply = src => { const errs = adv.set(src); if (errs.length) { say(errs.slice(0, 6).join('\n') + (errs.length > 6 ? `\n+${errs.length - 6} more` : ''), true); return false; } text.value = adv.get(); say('Applied.'); return true; };
+  $('a-apply').onclick = () => apply(text.value);
+  $('a-export').onclick = () => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text.value || '{}'], { type: 'application/json' })); a.download = 'kageken-options.json'; a.click(); URL.revokeObjectURL(a.href); };
+  $('a-import').onclick = () => $('a-file').click();
+  $('a-file').onchange = async e => { const f = e.target.files[0]; if (!f) return; if (f.size > 200000) { say('File too large', true); return; } const src = await f.text(); text.value = src; apply(src); };
+  $('a-reset').onclick = () => { adv.reset(); text.value = adv.get(); say('Back to defaults.'); };
+  $('a-back').onclick = onBack;
 }

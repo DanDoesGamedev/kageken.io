@@ -57,6 +57,13 @@ export function validate(raw, tunables) {
   return errors;
 }
 
+// Resolve every file's rows against the tunables. `tunables` is kept by identity (modules hold it), so overrides mutate it in place (#173).
+export function build(raw, tunables) {
+  const byId = rows => Object.fromEntries(rows.map(r => [r.id, resolve(r, tunables)]));
+  return { tunables, units: byId(raw.units), noise: byId(raw.noise), abilities: byId(raw.abilities),
+           consumables: byId(raw.consumables), chunks: byId(raw.chunks), debug: byId(raw.debug) };
+}
+
 export async function loadData(base = 'data/') {
   const get = async n => (await fetch(`${base}${n}.json`)).json();
   const tunables = await get('tunables');
@@ -64,7 +71,43 @@ export async function loadData(base = 'data/') {
   for (const f of FILES) raw[f] = await get(f);
   const errors = validate(raw, tunables);
   if (errors.length) throw new Error('Data errors:\n' + errors.join('\n'));
-  const byId = rows => Object.fromEntries(rows.map(r => [r.id, resolve(r, tunables)]));
-  return { tunables, units: byId(raw.units), noise: byId(raw.noise), abilities: byId(raw.abilities),
-           consumables: byId(raw.consumables), chunks: byId(raw.chunks), debug: byId(raw.debug) };
+  const data = build(raw, tunables);
+  Object.defineProperty(data, 'base', { value: { tunables: structuredClone(tunables), raw }, enumerable: false }); // defaults, for overrides and reset (#173)
+  return data;
+}
+
+// #173 advanced options: a JSON object { tunables: {key: value}, abilities: {id: {field: value}}, consumables: {id: {field: value}} }.
+// Only keys that already exist, with the same type, are accepted; numbers must be finite and within +-10000. Returns a list of error strings (empty = OK).
+const LIMIT = 10000, SECTIONS = ['tunables', 'abilities', 'consumables'];
+const sameKind = (old, v, tunables) => typeof old === typeof v || (typeof old === 'string' && old in tunables && typeof v === 'number'); // a row field that names a tunable may be set to a number
+function checkValue(where, old, v, tunables, errors) {
+  if (Array.isArray(old)) { if (!Array.isArray(v) || v.length !== old.length || !v.every((x, i) => typeof x === typeof old[i])) errors.push(`${where}: must be a list of ${old.length} ${typeof old[0]}s`); else v.forEach(x => typeof x === 'number' && !(Math.abs(x) <= LIMIT) && errors.push(`${where}: ${x} out of range`)); return; }
+  if (old === null || typeof old === 'object') { errors.push(`${where}: this value cannot be edited here`); return; }
+  if (!sameKind(old, v, tunables)) { errors.push(`${where}: expected ${typeof old}, got ${typeof v}`); return; }
+  if (typeof v === 'number' && !(Math.abs(v) <= LIMIT)) errors.push(`${where}: ${v} out of range (+-${LIMIT})`);
+}
+export function validateOverrides(o, data) {
+  const errors = [], base = data.base;
+  if (!o || typeof o !== 'object' || Array.isArray(o)) return ['Options must be a JSON object'];
+  for (const [sec, body] of Object.entries(o)) {
+    if (!SECTIONS.includes(sec)) { errors.push(`unknown section "${sec}" (use ${SECTIONS.join(', ')})`); continue; }
+    if (!body || typeof body !== 'object' || Array.isArray(body)) { errors.push(`${sec}: must be an object`); continue; }
+    if (sec === 'tunables') { for (const [k, v] of Object.entries(body)) k in base.tunables ? checkValue(`tunables.${k}`, base.tunables[k], v, base.tunables, errors) : errors.push(`tunables.${k}: unknown key`); continue; }
+    for (const [id, fields] of Object.entries(body)) {
+      const row = base.raw[sec].find(r => r.id === id);
+      if (!row) { errors.push(`${sec}.${id}: unknown id`); continue; }
+      if (!fields || typeof fields !== 'object' || Array.isArray(fields)) { errors.push(`${sec}.${id}: must be an object`); continue; }
+      for (const [k, v] of Object.entries(fields)) k === 'id' ? errors.push(`${sec}.${id}.id: cannot change`) : k in row ? checkValue(`${sec}.${id}.${k}`, row[k], v, base.tunables, errors) : errors.push(`${sec}.${id}.${k}: unknown field`);
+    }
+  }
+  return errors;
+}
+// Reset to the defaults, apply `o` (already validated), rebuild the resolved rows in place. Returns errors from the full data check (empty = applied).
+export function applyOverrides(data, o = {}) {
+  const base = data.base, T = data.tunables, rows = structuredClone(base.raw), next = { ...structuredClone(base.tunables), ...(o.tunables ?? {}) };
+  for (const sec of ['abilities', 'consumables']) for (const [id, fields] of Object.entries(o[sec] ?? {})) Object.assign(rows[sec].find(r => r.id === id), fields);
+  const errors = validate(rows, next); if (errors.length) return errors;
+  for (const k of Object.keys(T)) delete T[k]; Object.assign(T, next);
+  Object.assign(data, build(rows, T));
+  return [];
 }

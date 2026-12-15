@@ -58,7 +58,7 @@ export function createInput(canvas, T, toWorld) {
   inp.consumeInteract = () => { const a = inp._interact; inp._interact = false; return a; };
   // Touch interact button: shown only while an action is available (game.js passes the action id or null).
   const ib = document.getElementById('interact');
-  inp.setInteract = act => { ib.hidden = !act; ib.textContent = act === 'drop' ? 'Drop' : act === 'climb' ? 'Climb' : ''; };
+  inp.setInteract = act => { ib.hidden = !act; ib.textContent = act === 'drop' ? 'Jump down' : act === 'climb' ? 'Climb' : ''; ib.title = act === 'drop' ? 'Jump down from the roof. The landing makes noise.' : act === 'climb' ? 'Climb the ladder to the roof' : ''; }; // #200: 'Drop' read like an item action
   ib.addEventListener('pointerdown', e => { e.preventDefault(); inp._interact = true; });
 
   // ---- keyboard ----

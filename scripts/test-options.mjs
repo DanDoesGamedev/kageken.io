@@ -1,0 +1,27 @@
+// Usage: node scripts/test-options.mjs — advanced options overrides (#173): validation, apply, reset.
+import { readFileSync } from 'node:fs';
+import { FILES, build, validateOverrides, applyOverrides } from '../data.js';
+const read = n => JSON.parse(readFileSync(new URL(`../data/${n}.json`, import.meta.url)));
+const T = read('tunables'), raw = Object.fromEntries(FILES.map(f => [f, read(f)])), data = build(raw, T);
+Object.defineProperty(data, 'base', { value: { tunables: structuredClone(T), raw } });
+const res = [], t = (n, r) => res.push([n, r]), v = o => validateOverrides(o, data);
+t('empty options are valid', v({}).length === 0);
+t('a known tunable of the right type is valid', v({ tunables: { samurai_walk_speed: 3 } }).length === 0);
+t('unknown tunable key is rejected', v({ tunables: { nope: 1 } }).length === 1);
+t('wrong type is rejected', v({ tunables: { samurai_walk_speed: 'fast' } }).length === 1);
+t('out-of-range number is rejected', v({ tunables: { samurai_walk_speed: 1e9 } }).length === 1);
+t('NaN-like and null are rejected', v({ tunables: { samurai_walk_speed: null } }).length === 1);
+t('unknown section is rejected', v({ other: {} }).length === 1);
+t('non-object is rejected', v([]).length === 1 && v(null).length === 1);
+t('unknown ability id and field are rejected', v({ abilities: { zzz: { a: 1 } } }).length === 1 && v({ abilities: { yell: { zzz: 1 } } }).length === 1);
+t('ids cannot change', v({ abilities: { yell: { id: 'x' } } }).length === 1);
+t('a list keeps its length and element type', v({ tunables: { route_walk_minutes: [2, 3] } }).length === 0 && v({ tunables: { route_walk_minutes: [2] } }).length === 1);
+t('a row field naming a tunable accepts a number', v({ abilities: { yell: { duration: 12 } } }).length === 0);
+t('enabled must stay boolean', v({ consumables: { smoke: { enabled: 0 } } }).length === 1 && v({ consumables: { smoke: { enabled: false } } }).length === 0);
+const base = data.units.ninja.walk_speed;
+t('apply changes tunables and re-resolves unit rows', applyOverrides(data, { tunables: { ninja_walk_speed: 6 } }).length === 0 && data.units.ninja.walk_speed === 6 && data.tunables === T);
+t('apply changes an ability row', applyOverrides(data, { abilities: { yell: { cooldown_s: 12 } } }).length === 0 && data.abilities.yell.cooldown_s === 12 && data.units.ninja.walk_speed === base);
+t('apply can disable an item', applyOverrides(data, { consumables: { smoke: { enabled: false } } }).length === 0 && data.consumables.smoke.enabled === false);
+t('reset restores defaults', applyOverrides(data, {}).length === 0 && data.units.ninja.walk_speed === base && data.abilities.yell.cooldown_s === 90 && data.consumables.smoke.enabled === true);
+for (const [n, r] of res) console.log(r ? 'PASS' : 'FAIL', n);
+process.exit(res.every(x => x[1]) ? 0 : 1);

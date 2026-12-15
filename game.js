@@ -1,5 +1,5 @@
 // Entry point. Convention: content lives in data/*.json, logic lives in modules beside this file.
-import { loadData } from './data.js';
+import { loadData, validateOverrides, applyOverrides } from './data.js';
 import { step, availableInteract } from './player.js';
 import { createInput } from './input.js';
 import { updateCivilian } from './civilians.js';
@@ -25,6 +25,12 @@ for (const [k, v] of [['--slot-max', T.bar_slot_max_px], ['--slot-min', T.bar_sl
 setUnitData(data);
 { const l = document.getElementById('loading'); l.insertAdjacentHTML('beforeend', unitCards(data)); drawUnitCards(l); l.classList.add('ready'); setTimeout(() => { l.classList.add('done'); setTimeout(() => l.remove(), 600); }, T.loading_hold_ms); } // #115
 let world, cfg, cycle = false, inMenu = false, match = null;
+// #173 advanced options: a JSON override of tunables and ability / item rows, validated before it is applied and kept in localStorage.
+const OPT_KEY = 'kageken.options'; let options = {};
+const setOptions = o => { const errs = validateOverrides(o, data); if (errs.length) return errs; const bad = applyOverrides(data, o); if (bad.length) return bad; options = o; try { Object.keys(o).length ? localStorage.setItem(OPT_KEY, JSON.stringify(o)) : localStorage.removeItem(OPT_KEY); } catch { /* private mode */ } return []; };
+const advanced = { get: () => Object.keys(options).length ? JSON.stringify(options, null, 2) : '', active: () => Object.keys(options).length > 0, reset: () => setOptions({}),
+  set: text => { let o; try { o = text.trim() ? JSON.parse(text) : {}; } catch (e) { return ['Not valid JSON: ' + e.message]; } return setOptions(o); } };
+try { const saved = JSON.parse(localStorage.getItem(OPT_KEY) ?? 'null'); if (saved && setOptions(saved).length) localStorage.removeItem(OPT_KEY); } catch { /* ignore bad saved options */ }
 const settings = loadSettings(T);
 const dbgBtn = document.getElementById('dbgbtn'), debugRows = () => Object.values(data.debug).filter(r => r.enabled !== false);
 const syncDebug = () => { dbgBtn.hidden = !settings.debug; if (!settings.debug) toggleDebugPanel([], null, false); };
@@ -33,7 +39,7 @@ dbgBtn.onclick = () => { if (world && debugAllowed(world)) toggleDebugPanel(debu
 addEventListener('keydown', e => { if (e.code === 'Backquote' && settings.debug && world && debugAllowed(world) && !/^(INPUT|SELECT|TEXTAREA)$/.test(e.target?.tagName)) { e.preventDefault(); dbgBtn.onclick(); } });
 syncDebug();
 // #213: the corner Quit returns to the title screen mid-round (round pauses); the title card's Quit goes to the hub. The href stays "/" as the hub fallback.
-document.querySelector('.quit').addEventListener('click', e => { if (!world || inMenu) return; e.preventDefault(); inMenu = true; showMenu(T, startMatch, cfg); });
+document.querySelector('.quit').addEventListener('click', e => { if (!world || inMenu) return; e.preventDefault(); inMenu = true; showMenu(T, startMatch, cfg, advanced); });
 addEventListener('keydown', e => { if (e.key === 'Escape') document.getElementById('overlay').hidden = document.getElementById('overlay').querySelector('#s-close') ? true : document.getElementById('overlay').hidden; });
 
 const cam = { x: 0, y: 0, s: 1 };
@@ -95,7 +101,7 @@ function frame(now = last) {
         if (!match) startRound({ ...cfg, seed: seed() });                                    // single round or watch mode: go again
         else if (over) startMatch({ ...cfg, seed: seed(), role: cfg.role });                  // match over: a new match
         else { match.round++; startRound({ ...cfg, seed: seed(), role: T.match_flip_sides ? (match.role === 'ninja' ? 'samurai' : 'ninja') : match.role }); } };
-      showResult(world, cfg, again, () => { shownResult = false; match = null; showMenu(T, startMatch, cfg); }, match && { ...match, rounds: matchRounds(match), over }); }
+      showResult(world, cfg, again, () => { shownResult = false; match = null; showMenu(T, startMatch, cfg, advanced); }, match && { ...match, rounds: matchRounds(match), over }); }
     const p = world.player, v = world.view;
     for (const s of input.slots) {
       if (s.id === 'attack') { const cd = cooldownLeft(world, p, 'attack'); input.slotState('attack', cd > 0 ? cd.toFixed(1) : '', cd <= 0 && p.alive, cd / T.attack_cooldown_s); }
@@ -113,4 +119,4 @@ requestAnimationFrame(frame);
 // URL params (?seed=&role=&players=) start straight away; otherwise show the menu.
 const q = new URLSearchParams(location.search);
 if (q.has('seed') || q.has('role') || q.has('players')) startMatch({ seed: q.get('seed') ?? 'kageken', role: q.get('role') ?? 'random', players: +(q.get('players') ?? 6), toWin: q.has('wins') ? +q.get('wins') : q.has('role') ? 1 : undefined });
-else showMenu(T, startMatch);
+else showMenu(T, startMatch, {}, advanced);
