@@ -169,3 +169,9 @@ npx serve .
 | `.github/` | Issue templates; deploy workflow |
 
 Built from the [DDGD.io](https://github.com/DanDoesGamedev/DDGD.io) template. The template README explains how hub listing, versions and screenshots work.
+
+## Match, watch mode and debug
+
+- **Match (#96):** best of 3 by default (`rounds_to_win` 2 in `data/tunables.json`; the menu offers best of 1, 3 or 5). Your side flips after every round (`match_flip_sides`), bots fill the other seats, and the kit refreshes each round. The HUD shows `Round n/N · you–them`; the result card shows the score and a match-end card offers a new match. `?role=ninja&wins=2` in the URL starts a match.
+- **Watch mode (#119):** pick *Watch (bots only)* in the menu or use `?role=watch`. Every slot is a bot; Tab (or double-tap) cycles the camera through living ninja and samurai.
+- **Debug (off by default, never online):** Settings has two switches. *Show AI samurai state* puts a `!` (aware of a ninja) or `?` (lost one or suspects someone) over each bot samurai (#91). *Commands panel* adds a `DBG` button (and the backtick key) that lists the rows of `data/debug.json`: spawn civilians, kill nearest, full HP, reveal everyone, speed, route jump, +1 charge (#118).

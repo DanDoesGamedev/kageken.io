@@ -1,0 +1,9 @@
+[
+  { "id": "spawn_civilians", "label": "Spawn 5 civilians", "effect": "spawn", "unit": "civilian", "count": 5 },
+  { "id": "kill_nearest", "label": "Kill nearest unit", "effect": "kill_nearest" },
+  { "id": "heal", "label": "Full HP", "effect": "heal" },
+  { "id": "reveal_all", "label": "Reveal everyone (toggle)", "effect": "toggle", "flag": "revealAll" },
+  { "id": "speed", "label": "Speed (cycles x1, x2, x0.5)", "effect": "speed", "steps": [1, 2, 0.5] },
+  { "id": "route_jump", "label": "Target +10 % along the route", "effect": "route_jump", "fraction": 0.1 },
+  { "id": "give_charges", "label": "+1 charge on every item", "effect": "charges", "amount": 1 }
+]

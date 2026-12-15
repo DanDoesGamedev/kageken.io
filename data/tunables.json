@@ -66,6 +66,8 @@
   "bot_scout_dist": 4,
   "bot_scout_period_s": 30,
   "bot_roof_s": 6,
+  "rounds_to_win": 2,
+  "match_flip_sides": true,
   "bot_inspect_dist": 3,
   "reveal_color": "#c86a1e",
   "noise_mark_fade_s": 1,

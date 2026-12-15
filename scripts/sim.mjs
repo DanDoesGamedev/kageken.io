@@ -14,7 +14,7 @@ import { updateSuspicion } from '../suspicion.js';
 const read = n => JSON.parse(readFileSync(new URL(`../data/${n}.json`, import.meta.url)));
 export const T = read('tunables');
 const by = rows => Object.fromEntries(rows.map(r => [r.id, resolve(r, T)]));
-export const data = { tunables: T, units: by(read('units')), chunks: by(read('chunks')), consumables: by(read('consumables')), noise: by(read('noise')), abilities: by(read('abilities')) };
+export const data = { tunables: T, units: by(read('units')), chunks: by(read('chunks')), consumables: by(read('consumables')), noise: by(read('noise')), abilities: by(read('abilities')), debug: by(read('debug')) };
 export const make = (seed, players = 6) => { const w = setupRound(data, { seed, role: 'ninja', players }); w.entities.forEach(e => e.bot && initBot(w, e)); return w; };
 export const tick = (w, dt = 1 / 20) => { w.time += dt;
   for (const e of w.entities) if (e.alive && (e.bot || e.ai)) (e.bot ? updateBot : updateCivilian)(w, e, dt);
