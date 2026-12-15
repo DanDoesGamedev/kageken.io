@@ -1,11 +1,11 @@
-// Usage: node scripts/balance.mjs [--rounds 60] [--set key=value,...] [--seeds a,b,c] [--players 4,6,8] [--tier easy] [--jobs N]
+// Usage: node scripts/balance.mjs [--rounds 60] [--set key=value,key=value | key=json;key=json] [--seeds a,b,c] [--players 4,6,8] [--tier easy] [--jobs N]
 // Headless bot-only rounds; prints win % with a 95 % interval, round length, win causes and a PASS/FAIL balance gate (thresholds: tunables gate_*).
 // #174: every round has its own seed (size + round index) so one change in a round's random draws never shifts the rest; rounds run in parallel worker threads; the gate uses the interval, not one number.
 import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads';
 import { cpus } from 'node:os';
 import { T, runRound } from './sim.mjs';
 // --set key=value,key=value overrides tunables for this run only (read at runtime by the sim; unit rows resolved at import keep their values).
-const setArg = process.argv.indexOf('--set'); if (setArg > 0) for (const kv of process.argv[setArg + 1].split(',')) { const [k, v] = kv.split('='); T[k] = JSON.parse(v); }
+const setArg = process.argv.indexOf('--set'); if (setArg > 0) for (const kv of process.argv[setArg + 1].split(process.argv[setArg + 1].includes(';') ? ';' : ',')) { const [k, v] = kv.split('='); T[k] = JSON.parse(v); }
 if (!isMainThread) { // worker: run one chunk of rounds
   parentPort.postMessage(workerData.jobs.map(j => ({ n: j.n, ...runRound(j.seed, j.n) })));
 } else {
