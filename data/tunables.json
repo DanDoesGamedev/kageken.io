@@ -160,6 +160,7 @@
   "swipe_vis_s": 0.5,
   "swipe_swing_frac": 0.6,
   "swipe_fast_arc": 0.85,
+  "swipe_tilt_deg": 10,
   "swipe_fast_time": 0.6,
   "swipe_trail_rad": 1.6,
   "swipe_sheathe_s": 0.3,
@@ -250,6 +251,6 @@
   "sword_w": 0.14,
   "facing_size": 0.36,
   "facing_offset": 0.8,
-  "facing_alpha": 0.95,
+  "facing_alpha": 0.3,
   "interact_priority": ["drop", "climb"]
 }

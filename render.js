@@ -107,12 +107,12 @@ export const swingArc = (T, u) => u < T.swipe_fast_time ? T.swipe_fast_arc * (u 
 export const swordAlpha = (world, e) => { if (e.unit.sword_always) return 1; const T = world.T, el = world.time - (e.armedAt ?? -99), s = e.unit.sword_show_s; return !(s > 0) ? 0 : el < s ? 1 : Math.max(0, 1 - (el - s) / T.swipe_sheathe_s); };
 function drawSwipe(ctx, world, e) {
   const T = world.T, f = (world.time - (e.swipeAt ?? -99)) / T.swipe_vis_s; if (f < 0 || f > 1) return;
-  const a = Math.atan2(e.dir.y, e.dir.x), h = e.unit.sword_arc_deg * Math.PI / 360, R = e.unit.sword_range, H = h * T.swipe_arc_scale, wt = e.unit.swipe_weight ?? 1; // #63: heavier samurai swipe
+  const tilt = (Math.sin(e.id * 12.9898 + (e.swipeAt ?? 0) * 78.233) < 0 ? -1 : 1) * T.swipe_tilt_deg * Math.PI / 180; // varies swing to swing so repeats do not look copied
+  const a = Math.atan2(e.dir.y, e.dir.x) + tilt, h = e.unit.sword_arc_deg * Math.PI / 360, R = e.unit.sword_range, H = h * T.swipe_arc_scale, wt = e.unit.swipe_weight ?? 1; // #63: heavier samurai swipe
   const r0 = bodyR(world, e) * 0.9, RV = r0 + T.sword_len, held = heldPose(world, e), start = a + H, end = a - H, sw = T.swipe_swing_frac;
   let pose, trail = 0, tAng;
   if (f < sw) { const k = swingArc(T, f / sw); tAng = lerp(start, end, k); pose = { ha: tAng, hr: r0, ta: tAng, tr: RV }; trail = 1; }
   else { const k = ease((f - sw) / (1 - sw)); tAng = end; pose = { ha: lerp(end, held.ha, k), hr: lerp(r0, held.hr, k), ta: lerp(end, held.ta, k), tr: lerp(RV, held.tr, k) }; trail = 1 - k; }
-  ctx.save(); ctx.strokeStyle = T.accent; ctx.globalAlpha = 0.5 * (1 - f); ctx.lineWidth = T.swipe_edge_w * wt; ctx.beginPath(); ctx.arc(e.x, e.y, R, a - h, a + h); ctx.stroke(); ctx.restore(); // the real hit arc
   if (trail > 0) { // slash trail: slices behind the blade tip, older = fainter, ending at the blade
     const from = f < sw ? start : start, cur = f < sw ? tAng : end, len = Math.min(Math.abs(from - cur), T.swipe_trail_rad), dir = Math.sign(cur - from) || -1, N = 9;
     for (let n = 0; n < N; n++) { const a0 = cur - dir * len * (n + 1) / N, a1 = cur - dir * len * n / N;
@@ -225,7 +225,6 @@ function drawEntityBody(ctx, world, e, outline = false) {
     ctx.fillStyle = T.ink; ctx.fillRect(e.x - 0.8, e.y - 1.1, 1.6, 0.25);
     ctx.fillStyle = T.accent; ctx.fillRect(e.x - 0.8, e.y - 1.1, 1.6 * Math.max(0, e.hp / e.maxHp), 0.25);
   }
-  if (e === world.view) { ctx.strokeStyle = T.accent; ctx.beginPath(); ctx.moveTo(e.x, e.y); ctx.lineTo(e.x + e.dir.x, e.y + e.dir.y); ctx.stroke(); }
 }
 
 // Dim everything outside the viewer's cone (map stays readable).
