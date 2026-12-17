@@ -1,6 +1,6 @@
 // Data layer: loads data/*.json, resolves tunable references, validates.
 // Pure functions (no DOM) so scripts/validate-data.mjs can import this file in Node.
-export const FILES = ['units', 'noise', 'abilities', 'consumables', 'chunks', 'debug'];
+export const FILES = ['units', 'noise', 'abilities', 'consumables', 'chunks', 'props', 'debug'];
 const DEBUG_EFFECTS = ['spawn', 'kill_nearest', 'heal', 'toggle', 'speed', 'route_jump', 'charges']; // keep in step with debug.js (#118)
 
 // Any string value that names a tunables key is replaced by that value.
@@ -50,7 +50,9 @@ export function validate(raw, tunables) {
     if ('charges' in r && !(Number.isInteger(r.charges) && r.charges >= 0)) errors.push(`${f}.${r.id}: charges must be a whole number`);
   }
   for (const r of raw.debug ?? []) { if (!DEBUG_EFFECTS.includes(r.effect)) errors.push(`debug.${r.id}: unknown effect ${r.effect}`); if (typeof r.label !== 'string') errors.push(`debug.${r.id}: needs a label`); }
+  for (const r of raw.props ?? []) { if (!(r.r > 0)) errors.push(`props.${r.id}: needs r > 0`); if (typeof r.style !== 'string') errors.push(`props.${r.id}: needs a style`); }
   for (const c of raw.chunks ?? []) {
+    for (const p of c.props ?? []) if (!has('props', p.type)) errors.push(`chunk ${c.id}: unknown prop ${p.type}`);
     if (!Array.isArray(c.size) || c.size[0] !== tunables.chunk_size || c.size[1] !== tunables.chunk_size) errors.push(`chunk ${c.id}: size must be chunk_size square`);
     for (const d of c.doors ?? []) if (d.x < 0 || d.y < 0 || d.x >= c.size[0] || d.y >= c.size[1]) errors.push(`chunk ${c.id}: door outside chunk`);
   }
@@ -61,7 +63,7 @@ export function validate(raw, tunables) {
 export function build(raw, tunables) {
   const byId = rows => Object.fromEntries(rows.map(r => [r.id, resolve(r, tunables)]));
   return { tunables, units: byId(raw.units), noise: byId(raw.noise), abilities: byId(raw.abilities),
-           consumables: byId(raw.consumables), chunks: byId(raw.chunks), debug: byId(raw.debug) };
+           consumables: byId(raw.consumables), chunks: byId(raw.chunks), props: byId(raw.props), debug: byId(raw.debug) };
 }
 
 export async function loadData(base = 'data/') {

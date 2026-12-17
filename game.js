@@ -105,7 +105,7 @@ function frame(now = last) {
     const p = world.player, v = world.view;
     for (const s of input.slots) {
       if (s.id === 'attack') { const cd = cooldownLeft(world, p, 'attack'); input.slotState('attack', cd > 0 ? cd.toFixed(1) : '', cd <= 0 && p.alive, cd / T.attack_cooldown_s); }
-      else if (!data.abilities[s.id]) { const n = p.loadout.find(l => l.id === s.id).charges; input.slotState(s.id, '×' + n, n > 0 && p.alive); }
+      else if (!data.abilities[s.id]) { const l = p.loadout.find(l => l.id === s.id), n = l.charges; input.slotState(s.id, '', n > 0 && p.alive, 0, { n, max: l.max ?? n }); }
       else { const cd = cooldownLeft(world, p, s.id); input.slotState(s.id, cd > 0 ? Math.ceil(cd) : '', cd <= 0 && p.alive, cd / (data.abilities[s.id].cooldown_s || 1)); }
     }
     input.setInteract(p.alive && !world.watch && !p.channel && !world.winner ? availableInteract(p, world.village, T) : null);

@@ -34,7 +34,20 @@ export function generateVillage(seed, data) {
   const onRoad = new Set(path.map(p => `${p.c},${p.r}`));
 
   // 2. Fill every other cell: a building if it sits N/S of a road cell, else filler.
-  const cells = [], buildings = [], waypoints = [];
+  const cells = [], buildings = [], waypoints = [], props = [], propRows = Object.values(data.props ?? {});
+  const ring = (rows, key) => { const t = rows.reduce((a, p) => a + (p[key] ?? 0), 0); let x = rand() * t; for (const p of rows) if ((x -= p[key] ?? 0) < 0) return p; return rows[rows.length - 1]; };
+  // #262 scatter: seeded props on open ground (not inside a building ring) and along the street edges (never on the road band, so the route stays clear).
+  function scatterProps(row, ox, oy) {
+    const rows = propRows.filter(p => p.scatter > 0); if (!rows.length) return;
+    for (let i = 0; i < T.prop_per_cell; i++) { const p = ring(rows, 'scatter'), x = ox + 1 + rand() * (S - 2), y = oy + 1 + rand() * (S - 2);
+      if (row.kind === 'building' && x > ox + row.walls[0] - 1.5 && x < ox + row.walls[0] + row.walls[2] + 1.5 && y > oy + row.walls[1] - 1.5 && y < oy + row.walls[1] + row.walls[3] + 1.5) continue;
+      props.push({ type: p.id, x, y }); }
+  }
+  function streetProps(ox, oy) {
+    const rows = propRows.filter(p => p.street > 0); if (!rows.length) return;
+    for (let i = 0; i < T.street_props_per_cell; i++) { const p = ring(rows, 'street'), side = rand() < 0.5 ? -1 : 1;
+      props.push({ type: p.id, x: ox + 1 + rand() * (S - 2), y: oy + S / 2 + side * (T.road_width / 2 + 0.6 + rand() * 0.8) }); }
+  }
   for (let rr = 0; rr < rows; rr++) for (let c = 0; c < cols; c++) {
     const key = `${c},${rr}`, ox = c * S, oy = rr * S;
     let row;
@@ -44,7 +57,8 @@ export function generateVillage(seed, data) {
       const side = northOfRoad ? 'n' : southOfRoad ? 's' : null;
       const fits = chunks.filter(k => side ? k.kind === 'building' && k.side === side : k.kind === 'filler');
       const fill = chunks.filter(k => k.kind === 'filler');
-      row = pick(rand, fits.length && rand() < 0.8 ? fits : fill);
+      const crowded = side && cells.some(k => k.c === c - 1 && k.r === rr && k.kind === 'building'); // #259 gaps: a house next to a house is often swapped for open ground, which makes an alley
+      row = pick(rand, fits.length && rand() < 0.8 && !(crowded && rand() < T.house_gap_chance) ? fits : fill);
     }
     cells.push({ c, r: rr, id: row.id, kind: row.kind });
     if (row.kind === 'building') {
@@ -54,6 +68,9 @@ export function generateVillage(seed, data) {
         ladders: row.ladders.map(l => ({ x: l.x + ox, y: l.y + oy })), roof: row.roof });
     }
     for (const w of row.waypoints ?? []) waypoints.push({ x: w.x + ox, y: w.y + oy });
+    for (const p of row.props ?? []) props.push({ type: p.type, x: p.x + ox, y: p.y + oy });
+    if (row.kind !== 'road') scatterProps(row, ox, oy);
+    else streetProps(ox, oy, c, rr);
   }
 
   // 3. Route: tile-space polyline through road cell centres, A at the west edge, B at the east edge.
@@ -63,8 +80,11 @@ export function generateVillage(seed, data) {
   route.push({ x: cols * S, y: rowB * S + mid });
   const length = route.reduce((s, p, i) => i ? s + Math.hypot(p.x - route[i - 1].x, p.y - route[i - 1].y) : 0, 0);
 
+  const propGrid = {}; // tile -> props overlapping it, so collision and sight checks stay O(1)
+  for (const p of props) { const r = data.props?.[p.type]?.r ?? 0.5; p.r = r; p.solid = !!data.props?.[p.type]?.solid; p.cover = !!data.props?.[p.type]?.cover;
+    for (let tx = Math.floor(p.x - r); tx <= Math.floor(p.x + r); tx++) for (let ty = Math.floor(p.y - r); ty <= Math.floor(p.y + r); ty++) (propGrid[tx + ',' + ty] ??= []).push(p); }
   return { seed: String(seed), cols, rows, chunkSize: S, width: cols * S, height: rows * S,
-           cells, buildings, waypoints, route, A: route[0], B: route[route.length - 1], routeLength: length };
+           cells, buildings, waypoints, props, propGrid, route, A: route[0], B: route[route.length - 1], routeLength: length };
 }
 
 function shift(rect, ox, oy) { return [rect[0] + ox, rect[1] + oy, rect[2], rect[3]]; }

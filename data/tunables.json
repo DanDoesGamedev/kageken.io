@@ -4,7 +4,7 @@
   "accent": "#b3262b",
   "lobby_cap": 8,
   "min_per_team": 2,
-  "target_speed_mult": 0.5,
+  "target_speed_mult": 0.35,
   "route_walk_minutes": [
     3,
     6
@@ -79,7 +79,7 @@
   "ninja_view_range": 14,
   "samurai_view_deg": 110,
   "samurai_view_range": 20,
-  "civilian_count": 70,
+  "civilian_count": 100,
   "civ_react_radius": 6,
   "civ_part_radius": 4,
   "civ_part_strength": 2.5,
@@ -92,8 +92,8 @@
   "smoke_duration_s": 5,
   "noisemaker_duration_s": 15,
   "chunk_size": 16,
-  "village_cols": 28,
-  "village_rows": 8,
+  "village_cols": 20,
+  "village_rows": 6,
   "road_width": 4,
   "road_step_chance": 0.2,
   "road_step_max": 2,
@@ -187,7 +187,10 @@
   "bot_commit_dist": 10,
   "bot_stalk_offset": 3,
   "bot_hunt_radius": 10,
-  "bot_hunt_wait_s": [2, 4],
+  "bot_hunt_wait_s": [
+    2,
+    4
+  ],
   "bot_hold_exit": 0.8,
   "bot_scan_rad": 0.6,
   "bot_scan_speed": 0.7,
@@ -211,7 +214,10 @@
   "gate_early_s": 60,
   "gate_early_max": 0.1,
   "route_line_w": 0.5,
-  "route_dash": [1.2, 1.2],
+  "route_dash": [
+    1.2,
+    1.2
+  ],
   "route_alpha": 0.8,
   "route_done_alpha": 0.25,
   "body_r": 0.5,
@@ -252,5 +258,18 @@
   "facing_size": 0.36,
   "facing_offset": 0.8,
   "facing_alpha": 0.3,
-  "interact_priority": ["drop", "climb"]
+  "interact_priority": [
+    "drop",
+    "climb"
+  ],
+  "sword_grip": 0.22,
+  "sword_guard": 0.2,
+  "bob_hz": 2.2,
+  "bob_amp": 0.1,
+  "wobble_deg": 5,
+  "bob_ref_speed": 8,
+  "house_gap_chance": 0.45,
+  "prop_per_cell": 3,
+  "street_props_per_cell": 3,
+  "roof_see_dist": 4
 }

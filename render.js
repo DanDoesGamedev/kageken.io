@@ -73,7 +73,24 @@ function drawMap(ctx, world) {
     ctx.fillStyle = T.accent; for (const dr of b.doors) ctx.fillRect(dr.x - 1, dr.y, 2, 1);
     ctx.fillStyle = '#e8dfc8'; for (const l of b.ladders) ctx.fillRect(l.x, l.y, 1, 2);
   }
+  drawProps(ctx, world);
   for (const l of world.lures) if (l.until > world.time) { ctx.strokeStyle = T.accent; ctx.lineWidth = 0.2; ctx.beginPath(); ctx.arc(l.x, l.y, 1, 0, 7); ctx.stroke(); }
+}
+
+// #262 props: drawn from data rows (`style`), flat paper-and-ink shapes.
+function drawProps(ctx, world) {
+  const T = world.T, rows = world.data.props ?? {}; ctx.save(); ctx.lineWidth = 0.12; ctx.strokeStyle = T.ink;
+  for (const p of world.village.props ?? []) {
+    const st = rows[p.type]?.style, x = p.x, y = p.y, r = p.r;
+    if (st === 'tree') { ctx.fillStyle = '#9aa17a'; ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fill(); ctx.stroke(); ctx.fillStyle = '#7d6f5a'; ctx.beginPath(); ctx.arc(x, y, 0.2, 0, 7); ctx.fill(); }
+    else if (st === 'well') { ctx.fillStyle = '#b8ae94'; ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fill(); ctx.stroke(); ctx.fillStyle = '#6f8ea0'; ctx.beginPath(); ctx.arc(x, y, r * 0.55, 0, 7); ctx.fill(); }
+    else if (st === 'crate') { ctx.fillStyle = '#a9895a'; ctx.fillRect(x - r, y - r, r * 2, r * 2); ctx.strokeRect(x - r, y - r, r * 2, r * 2); ctx.beginPath(); ctx.moveTo(x - r, y - r); ctx.lineTo(x + r, y + r); ctx.moveTo(x + r, y - r); ctx.lineTo(x - r, y + r); ctx.stroke(); }
+    else if (st === 'barrel') { ctx.fillStyle = '#8a6a4a'; ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fill(); ctx.stroke(); ctx.beginPath(); ctx.arc(x, y, r * 0.6, 0, 7); ctx.stroke(); }
+    else if (st === 'stall') { ctx.fillStyle = T.accent; ctx.fillRect(x - r, y - r * 0.6, r * 2, r * 1.2); ctx.strokeRect(x - r, y - r * 0.6, r * 2, r * 1.2); ctx.fillStyle = T.background; for (let i = -r + 0.3; i < r; i += 0.6) ctx.fillRect(x + i, y - r * 0.6, 0.3, r * 1.2); }
+    else if (st === 'lantern') { ctx.fillStyle = '#e9b44c'; ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fill(); ctx.stroke(); }
+    else if (st === 'laundry') { ctx.beginPath(); ctx.moveTo(x - r, y); ctx.lineTo(x + r, y); ctx.stroke(); ctx.fillStyle = T.background; for (const k of [-0.9, 0, 0.9]) ctx.fillRect(x + k - 0.25, y, 0.5, 0.7); }
+  }
+  ctx.restore();
 }
 
 // #69: the target is always on a samurai's screen (unless in smoke); a ninja sees it only in its own cone and line of sight.
@@ -97,9 +114,15 @@ function drawRoute(ctx, world, viewer) {
 // Timing: the swing is `swipe_swing_frac` of swipe_vis_s, the rest is the return. In the swing, the first `swipe_fast_time` of the time covers `swipe_fast_arc` (85 %) of the arc, the rest is slower but still fast.
 const lerp = (a, b, k) => a + (b - a) * k, ease = k => 1 - (1 - k) * (1 - k);
 const heldPose = (world, e) => { const a = Math.atan2(e.dir.y, e.dir.x), r = bodyR(world, e) * 0.9; return { ha: a + 0.9, hr: 0.45, ta: a - 0.5, tr: 0.45 + world.T.sword_len, r }; }; // hand and tip as polar points round the body
-function drawBlade(ctx, world, e, p, alpha = 1, wt = 1) {
-  const T = world.T; ctx.save(); ctx.globalAlpha = alpha; ctx.strokeStyle = T.ink; ctx.lineWidth = T.sword_w * wt; ctx.lineCap = 'round';
-  ctx.beginPath(); ctx.moveTo(e.x + Math.cos(p.ha) * p.hr, e.y + Math.sin(p.ha) * p.hr); ctx.lineTo(e.x + Math.cos(p.ta) * p.tr, e.y + Math.sin(p.ta) * p.tr); ctx.stroke(); ctx.restore();
+function drawBlade(ctx, world, e, p, alpha = 1, wt = 1) { // #267 a sword: grip, guard (tsuba) and a pale blade with an ink edge
+  const T = world.T, hx = e.x + Math.cos(p.ha) * p.hr, hy = e.y + Math.sin(p.ha) * p.hr, tx = e.x + Math.cos(p.ta) * p.tr, ty = e.y + Math.sin(p.ta) * p.tr;
+  const L = Math.hypot(tx - hx, ty - hy) || 1, ux = (tx - hx) / L, uy = (ty - hy) / L, grip = Math.min(T.sword_grip, L * 0.4), gx = hx + ux * grip, gy = hy + uy * grip, w = T.sword_w * wt;
+  ctx.save(); ctx.globalAlpha = alpha; ctx.lineCap = 'round';
+  ctx.strokeStyle = T.ink; ctx.lineWidth = w * 1.9; ctx.beginPath(); ctx.moveTo(gx, gy); ctx.lineTo(tx, ty); ctx.stroke(); // blade edge
+  ctx.strokeStyle = T.block_color; ctx.lineWidth = w * 0.9; ctx.beginPath(); ctx.moveTo(gx, gy); ctx.lineTo(tx, ty); ctx.stroke(); // blade face
+  ctx.strokeStyle = T.accent; ctx.lineWidth = w * 1.7; ctx.beginPath(); ctx.moveTo(hx, hy); ctx.lineTo(gx, gy); ctx.stroke(); // wrapped grip
+  ctx.strokeStyle = T.ink; ctx.lineWidth = w * 1.1; ctx.lineCap = 'butt'; const gw = T.sword_guard * wt; ctx.beginPath(); ctx.moveTo(gx - uy * gw, gy + ux * gw); ctx.lineTo(gx + uy * gw, gy - ux * gw); ctx.stroke(); // guard
+  ctx.restore();
 }
 // Swing progress 0..1 of the arc at swing time u (0..1): fast first, then slower.
 export const swingArc = (T, u) => u < T.swipe_fast_time ? T.swipe_fast_arc * (u / T.swipe_fast_time) : T.swipe_fast_arc + (1 - T.swipe_fast_arc) * ((u - T.swipe_fast_time) / (1 - T.swipe_fast_time));
@@ -177,7 +200,12 @@ function drawSprintStreaks(ctx, world, e) {
 }
 export function drawEntity(ctx, world, e, outline = false) {
   if (e.sprinting && !outline) drawSprintStreaks(ctx, world, e);
-  if (!e.roll) return drawEntityBody(ctx, world, e, outline);
+  if (!e.roll) { // #266 bob and wobble while moving, scaled by speed; the same for every unit
+    const T = world.T, k = Math.min(1, (e.speed ?? 0) / T.bob_ref_speed); if (!(k > 0.02)) return drawEntityBody(ctx, world, e, outline);
+    const ph = world.time * T.bob_hz * 6.283 * (0.6 + 0.4 * k) + e.id * 1.7;
+    ctx.save(); ctx.translate(e.x, e.y - Math.abs(Math.sin(ph)) * T.bob_amp * k); ctx.rotate(Math.sin(ph) * T.wobble_deg * k * Math.PI / 180); ctx.translate(-e.x, -e.y);
+    drawEntityBody(ctx, world, e, outline); ctx.restore(); return;
+  }
   const s = rollSquish(world.T, e.roll.t / e.roll.dur), a = Math.atan2(e.roll.dy, e.roll.dx);
   ctx.save(); ctx.translate(e.x, e.y - s.hop); ctx.rotate(a); ctx.scale(s.along, s.across); ctx.rotate(-a); ctx.translate(-e.x, -e.y);
   drawEntityBody(ctx, world, e, outline); ctx.restore();

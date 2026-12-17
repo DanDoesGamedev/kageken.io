@@ -8,6 +8,7 @@ export function makePlayer(unit, village) {
 
 // Ground collision: building wall rings are solid except door gaps. Roof walking ignores walls.
 export function solidAt(x, y, village, T) {
+  for (const p of village.propGrid?.[Math.floor(x) + ',' + Math.floor(y)] ?? []) if (p.solid && Math.hypot(x - p.x, y - p.y) < p.r) return true; // #262 crates, barrels, stalls
   for (const b of village.buildings) {
     const [wx, wy, ww, wh] = b.walls;
     if (x < wx || y < wy || x >= wx + ww || y >= wy + wh) continue;

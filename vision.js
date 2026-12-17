@@ -13,6 +13,7 @@ export function updateDoors(world) {
 
 // True if the tile at (x,y) is a wall that blocks sight (the wall ring, except open door gaps).
 export function blocksSight(x, y, village, T) {
+  for (const p of village.propGrid?.[Math.floor(x) + ',' + Math.floor(y)] ?? []) if (p.cover && Math.hypot(x - p.x, y - p.y) < p.r) return true; // #262 cover props
   for (const b of village.buildings) {
     if (!inRect(x, y, b.walls) || inRect(x, y, b.interior)) continue;
     for (const d of b.doors) if (d.open && Math.abs(x - d.x) < T.door_width / 2 + 0.5 && y >= d.y && y < d.y + 1) return false;
@@ -42,6 +43,7 @@ export function inCone(viewer, x, y) {
 export function canSee(world, viewer, e) {
   if (viewer === e) return true;
   if (!viewer.unit.view_range || !inCone(viewer, e.x, e.y)) return false;
+  if (e.onRoof && !viewer.onRoof && Math.hypot(e.x - viewer.x, e.y - viewer.y) > world.T.roof_see_dist) return false; // #257 street level cannot see up onto a roof from afar
   if (viewer.onRoof) return true;
   return lineClear(world.village, world.T, viewer.x, viewer.y, e.x, e.y);
 }
