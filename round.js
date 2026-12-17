@@ -8,7 +8,8 @@ import { assignLoadout } from './consumables.js';
 // cfg: { seed, role: 'ninja'|'samurai'|'random', players: 4..8 }. Everyone except the local player is a bot.
 export function setupRound(data, cfg) {
   const T = data.tunables, n = Math.max(T.min_players, Math.min(T.lobby_cap, cfg.players ?? 6));
-  const [ninjas, samurai] = T.team_split[n];
+  // #221: seats split by `ninja_per_samurai` (default 2 = two ninja per samurai), each side at least `min_per_team`; target HP scales with the ninja count (spawnTarget).
+  const ninjas = Math.max(T.min_per_team, Math.min(n - T.min_per_team, Math.round(n * T.ninja_per_samurai / (1 + T.ninja_per_samurai)))), samurai = n - ninjas;
   const village = generateVillage(cfg.seed, data), world = makeWorld(data, village, cfg.seed);
   const roles = [...Array(ninjas).fill('ninja'), ...Array(samurai).fill('samurai')];
   const mine = cfg.role === 'ninja' || cfg.role === 'samurai' ? cfg.role : roles[Math.floor(world.rand() * roles.length)];

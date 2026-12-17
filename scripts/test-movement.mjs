@@ -35,5 +35,10 @@ const ok = [
   let broke = false; for (let i = 1; i <= steps; i++) { const a = deg * i / steps * Math.PI / 180; step(p, { x: Math.cos(a), y: Math.sin(a), run: true }, 1 / 60, v, T); broke ||= !p.sprinting; }
   stillSprinting = !broke;
   ok.push(['sprint starts on a straight', sprintedStraight], ['slow curve past the turn limit ends the sprint', !stillSprinting]); }
+{ // #197 a stop is a sharp slide, not a freeze: the body keeps moving a little, silently, then rests; walls still stop it
+  const v = generateVillage('slide', { tunables: T, chunks: Object.fromEntries(read('chunks').map(c => [c.id, resolve(c, T)])) }); v.buildings = [];
+  const p = makePlayer(units.ninja, v); p.x = 60; p.y = 40; for (let i = 0; i < 10; i++) step(p, { x: 1, y: 0, run: true }, 0.05, v, T);
+  const x0 = p.x; step(p, { x: 0, y: 0 }, 0.05, v, T); const x1 = p.x; let n = 0; while (Math.hypot(p.vx, p.vy) > 0 && n++ < 100) step(p, { x: 0, y: 0 }, 0.05, v, T);
+  ok.push(['stopping slides on for a moment (#197)', x1 > x0 + 0.1], ['...makes no footstep noise (speed 0)', p.speed === 0], ['...and comes to rest in under half a second', n * 0.05 < 0.5 && p.x - x0 < 2.5]); }
 for (const [n, r] of ok) console.log(r ? 'PASS' : 'FAIL', n);
 process.exit(ok.every(o => o[1]) ? 0 : 1);

@@ -81,8 +81,9 @@ function useSamuraiKit(world, b, t) {
   if (!t.alive) return false;
   if (world.entities.filter(e => e.alive && e.role === 'civilian' && dist(e, t) <= T.bot_clear_radius).length > T.bot_clear_count && useAbility(world, b, 'clear_area')) return true;
   const threat = world.entities.some(e => e.alive && e.role !== 'samurai' && e.role !== 'target' && dist(e, t) <= T.bot_stop_radius && canSee(world, b, e) && (hostile(world, b, e) || (e.sus?.[b.id] ?? 0) >= T.suspicion_investigate));
-  if (threat) { b.clearT = world.time; if (t.order?.type !== 'stop' && dist(b, t) <= T.direct_range) return !!useAbility(world, b, 'direct_target', { x: t.x, y: t.y }); }
-  else if (t.order?.type === 'stop' && world.time - (b.clearT ?? -99) > T.bot_go_s && dist(b, t) <= T.direct_range) return !!useAbility(world, b, 'direct_target', { x: t.x, y: t.y }); // toggles: stop -> go
+  if (threat) { t.threatAt = world.time; if (t.order?.type !== 'stop' && dist(b, t) <= T.direct_range && useAbility(world, b, 'direct_target', { x: t.x, y: t.y })) { t.botStop = true; return true; } }
+  else if (t.botStop && t.order?.type === 'stop' && world.time - (t.threatAt ?? -99) > T.bot_go_s && dist(b, t) <= T.direct_range) { if (useAbility(world, b, 'direct_target', { x: t.x, y: t.y })) { t.botStop = false; return true; } return false; } // retried each check if the target is cowering and ignores it // toggles stop -> go; bots only release a stop a bot gave (a human's stays)
+  else if (t.botStop && t.order?.type !== 'stop') t.botStop = false;
   return false;
 }
 // #117 scout: one samurai bot at a time stands bot_scout_dist ahead of or behind the target along the route; who and which way rotate every bot_scout_period_s.

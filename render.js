@@ -96,13 +96,15 @@ function drawRoute(ctx, world, viewer) {
 // Sword swipe (#62): the exact hit area from units.json (arc, range) outlined, with a blade sweeping across it for swipe_vis_s.
 function drawSwipe(ctx, world, e) {
   const T = world.T, f = (world.time - (e.swipeAt ?? -99)) / T.swipe_vis_s; if (f < 0 || f > 1) return;
-  const a = Math.atan2(e.dir.y, e.dir.x), h = e.unit.sword_arc_deg * Math.PI / 360, R = e.unit.sword_range, k = Math.min(1, f / T.swipe_sweep_frac);
+  // #197: a big swipe from the body. The fan is drawn larger than the hit area (swipe_draw_scale on reach, swipe_arc_scale on angle) and eases out, so the blade whips across; the real hit arc stays as a thin edge.
+  const a = Math.atan2(e.dir.y, e.dir.x), h = e.unit.sword_arc_deg * Math.PI / 360, R = e.unit.sword_range, k0 = Math.min(1, f / T.swipe_sweep_frac), k = 1 - (1 - k0) * (1 - k0);
+  const H = h * T.swipe_arc_scale, RV = R * T.swipe_draw_scale, r0 = bodyR(world, e) * 0.9;
   ctx.globalAlpha = 1 - f;
-  ctx.fillStyle = T.swipe_fill; ctx.beginPath(); ctx.moveTo(e.x, e.y); ctx.arc(e.x, e.y, R, a - h, a - h + 2 * h * k); ctx.closePath(); ctx.fill();
+  ctx.fillStyle = T.swipe_fill; ctx.beginPath(); ctx.arc(e.x, e.y, RV, a - H, a - H + 2 * H * k); ctx.arc(e.x, e.y, r0, a - H + 2 * H * k, a - H, true); ctx.closePath(); ctx.fill();
   const wt = e.unit.swipe_weight ?? 1; // #63: heavier samurai swipe (units.json)
-  ctx.strokeStyle = T.accent; ctx.lineWidth = T.swipe_edge_w * wt; ctx.beginPath(); ctx.arc(e.x, e.y, R, a - h, a + h); ctx.stroke();
-  const b = a - h + 2 * h * k; ctx.lineWidth = T.swipe_blade_w * wt; ctx.strokeStyle = T.ink;
-  ctx.beginPath(); ctx.moveTo(e.x + Math.cos(b) * 0.5, e.y + Math.sin(b) * 0.5); ctx.lineTo(e.x + Math.cos(b) * R, e.y + Math.sin(b) * R); ctx.stroke();
+  ctx.strokeStyle = T.accent; ctx.lineWidth = T.swipe_edge_w * wt; ctx.beginPath(); ctx.arc(e.x, e.y, R, a - h, a + h); ctx.stroke(); // the real hit arc
+  const b = a - H + 2 * H * k; ctx.lineWidth = T.swipe_blade_w * wt * 1.4; ctx.strokeStyle = T.ink; ctx.lineCap = 'round';
+  ctx.beginPath(); ctx.moveTo(e.x + Math.cos(b) * r0, e.y + Math.sin(b) * r0); ctx.lineTo(e.x + Math.cos(b) * RV, e.y + Math.sin(b) * RV); ctx.stroke(); ctx.lineCap = 'butt';
   ctx.globalAlpha = 1;
 }
 

@@ -30,12 +30,12 @@ Inspired by *Hidden in Plain Sight* and *Splinter Cell: Pandora Tomorrow* (Spies
 
 ## Teams (cap 8)
 
-Aim for 5:3. Each team needs at least 2. Never reach 2× ninja to samurai; if a split gets close, round towards samurai.
+Default ratio is **two ninja per samurai** (`ninja_per_samurai` 2 in `data/tunables.json`, #221), each team at least 2. The target's HP always scales with the ninja count.
 
 | Players | 4 | 5 | 6 | 7 | 8 |
 |---|---|---|---|---|---|
-| Ninja | 2 | 3 | 3 | 4 | 5 |
-| Samurai | 2 | 2 | 3 | 3 | 3 |
+| Ninja | 2 | 3 | 4 | 5 | 5 |
+| Samurai | 2 | 2 | 2 | 2 | 3 |
 
 **Bots** fill empty slots at 3 difficulty levels:
 
@@ -51,7 +51,7 @@ Aim for 5:3. Each team needs at least 2. Never reach 2× ninja to samurai; if a 
 |---|---|---|---|---|
 | Ninja | 4 | none | 2 (short sweep) | Kunai 1 dmg |
 | Samurai | 8 | slow | 3 (wide sweep) | **+1 vs marked ninja** (one-hit kill). Auto-blocks when standing still and facing the attack |
-| Target | 4 + 3×ninja | 1 HP / 30 s | — | — |
+| Target | 3 + 1×ninja (`target_hp_base`, `target_hp_per_ninja`) | 1 HP / 30 s | — | — |
 | Civilian | 1 | — | — | — |
 
 - **Backstab:** +1 damage, for everyone.

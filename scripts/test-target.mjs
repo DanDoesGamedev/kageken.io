@@ -21,7 +21,7 @@ orderTarget(o, { type: 'move', x: o.target.x, y: o.target.y + 12 }); sim(o, 8);
 ok.push(['moves off route on order', Math.abs(o.target.y - pointAt(o, o.target.routeS).y) > 5]);
 orderTarget(o, { type: 'go' }); sim(o, 15);
 ok.push(['returns to route and continues', Math.hypot(o.target.x - pointAt(o, o.target.routeS).x, o.target.y - pointAt(o, o.target.routeS).y) < T.target_return_dist + 1 && o.target.routeS > s0]);
-const r = fresh('a'); r.target.hp = 5; sim(r, 60); ok.push(['regen 1 HP / 30 s', Math.abs(r.target.hp - 7) < 0.1]);
+const r = fresh('a'); r.target.hp = r.target.maxHp - 3; sim(r, 60); ok.push(['regen 1 HP / 30 s', Math.abs(r.target.hp - (r.target.maxHp - 1)) < 0.1]);
 { // #110: hit -> runs to the nearest living samurai; none alive -> cowers
   const f = fresh('a'); sim(f, 5); const t = f.target, far = spawn(f, 'samurai', t.x + 20, t.y + 10), near = spawn(f, 'samurai', t.x - 8, t.y + 6);
   t.hurtAt = f.time; const d0 = Math.hypot(near.x - t.x, near.y - t.y); sim(f, 2);
