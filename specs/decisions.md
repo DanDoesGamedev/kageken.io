@@ -61,4 +61,4 @@ Newest at the bottom. Never edit an old entry; add a new one that supersedes it.
 | 2026-12-10 | Particles spawn only for units that are drawn, so fog of war cannot leak through dust or sweat. Particles draw above roofs (minor: ground dust under a roof shows) | Keeps the vision rules intact | |
 | 2026-12-10 | `scripts/art.mjs add/update/list` (Node) copies without overwriting; differing files are reported and kept. Placeholder SVG sprites (ink style) stand in for final art | Matches existing `.mjs` scripts and CI | |
 | 2026-12-10 | Tested at 1280×720 and 844×390 touch: no sideways scroll, no console errors besides the hub's `/ddgd-version.js` 404 off-hub. Sprites are small because `view_tiles` is 32 (camera zoom is #unfiled); desktop-only limitation: none | CLAUDE.md mobile rule | |
-
+| 2026-12-17 | `stack/art/` is now owned by the DDGD.io template (merged in DDGD.io#21); removed from Kageken. `art/modules/` stays as the copied, editable instance | One source of truth | 2026-12-10 prototype layout |

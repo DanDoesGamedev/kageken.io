@@ -1,5 +1,5 @@
 // Usage: node scripts/art.mjs list | add <module...> | update   [--from <dir>]
-// Copies art modules from a source stack (default stack/art, or $DDGD_ART_STACK) into art/modules/.
+// Copies art modules from a source stack (--from <dir>, or $DDGD_ART_STACK, or stack/art; in Kageken that is DDGD.io/stack/art) into art/modules/.
 // Never overwrites: a file that already exists and differs is reported and kept (your local edits win).
 import fs from 'node:fs';
 import path from 'node:path';
