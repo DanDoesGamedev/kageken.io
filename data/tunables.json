@@ -159,7 +159,6 @@
   "attack_root_s": 0.35,
   "swipe_vis_s": 0.35,
   "swipe_sweep_frac": 0.5,
-  "swipe_draw_scale": 1.7,
   "swipe_arc_scale": 1.4,
   "slide_decel": 28,
   "swipe_fill": "rgba(179,38,43,0.35)",

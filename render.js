@@ -96,9 +96,9 @@ function drawRoute(ctx, world, viewer) {
 // Sword swipe (#62): the exact hit area from units.json (arc, range) outlined, with a blade sweeping across it for swipe_vis_s.
 function drawSwipe(ctx, world, e) {
   const T = world.T, f = (world.time - (e.swipeAt ?? -99)) / T.swipe_vis_s; if (f < 0 || f > 1) return;
-  // #197: a big swipe from the body. The fan is drawn larger than the hit area (swipe_draw_scale on reach, swipe_arc_scale on angle) and eases out, so the blade whips across; the real hit arc stays as a thin edge.
+  // #197: a big swipe from the body: the blade is the held sword (never longer than it, so never bigger than the character) and sweeps a wider angle than the hit arc (swipe_arc_scale), easing out; the real hit arc stays as a thin edge.
   const a = Math.atan2(e.dir.y, e.dir.x), h = e.unit.sword_arc_deg * Math.PI / 360, R = e.unit.sword_range, k0 = Math.min(1, f / T.swipe_sweep_frac), k = 1 - (1 - k0) * (1 - k0);
-  const H = h * T.swipe_arc_scale, RV = R * T.swipe_draw_scale, r0 = bodyR(world, e) * 0.9;
+  const H = h * T.swipe_arc_scale, r0 = bodyR(world, e) * 0.9, RV = bodyR(world, e) * 0.9 + T.sword_len;
   ctx.globalAlpha = 1 - f;
   ctx.fillStyle = T.swipe_fill; ctx.beginPath(); ctx.arc(e.x, e.y, RV, a - H, a - H + 2 * H * k); ctx.arc(e.x, e.y, r0, a - H + 2 * H * k, a - H, true); ctx.closePath(); ctx.fill();
   const wt = e.unit.swipe_weight ?? 1; // #63: heavier samurai swipe (units.json)
