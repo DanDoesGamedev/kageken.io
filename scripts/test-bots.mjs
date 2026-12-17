@@ -32,7 +32,7 @@ const res = [], t = (n, r) => res.push([n, r]);
   nj.ai = null; nj.bot = false; tg.order = { type: 'stop' }; tg.x = 60; tg.y = 60; sm.x = 60; sm.y = 64; sm.dir = { x: 1, y: 0 }; nj.x = 64; nj.y = 64; nj.markedUntil = 1e9;
   w.clouds.push({ x: 64, y: 64, r: 3, until: w.time + 30 }); for (let i = 0; i < 60; i++) tick(w);
   t('samurai bot does not attack a marked ninja inside smoke (#209)', nj.hp === nj.unit.hp && Math.hypot(sm.x - 64, sm.y - 64) > 2);
-  w.clouds.length = 0; for (let i = 0; i < 100; i++) tick(w); t('...and does once the smoke is gone', !nj.alive); }
+  w.clouds.length = 0; sm.x = 60; sm.y = 64; sm.dir = { x: 1, y: 0 }; for (let i = 0; i < 100; i++) tick(w); t('...and does once the smoke is gone', !nj.alive); }
 { // #225 with a samurai already on the target, the other samurai bots patrol away from the escort ring but stay within the hunt radius; the lowest-id bot stays on the target
   const w = make('a'), sam = w.entities.filter(e => e.role === 'samurai' && e.bot).sort((a, b) => a.id - b.id), tg = w.target; tg.order = { type: 'stop' };
   const far = sam.map(() => 0); let n = 0; for (let i = 0; i < 20 * 60; i++) { tick(w); if (i > 20 * 10) { n++; sam.forEach((s, k) => { if (Math.hypot(s.x - tg.x, s.y - tg.y) > T.bot_escort_leash) far[k]++; }); } }

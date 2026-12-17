@@ -22,6 +22,7 @@ export function solidAt(x, y, village, T) {
 // #171 dodge roll position: ease in-out (slow, fast, slow) over roll.dur; stops at walls. Input is ignored while rolling.
 export const rollEase = u => (1 - Math.cos(Math.PI * Math.min(1, Math.max(0, u)))) / 2;
 function stepRoll(p, dt, village, T) {
+  p.vx = 0; p.vy = 0;
   const r = p.roll, prev = rollEase(r.t / r.dur); r.t += dt; const k = rollEase(r.t / r.dur), d = (k - prev) * r.dist;
   const nx = p.x + r.dx * d, ny = p.y + r.dy * d;
   if (p.onRoof || !solidAt(nx, ny, village, T)) { p.x = Math.max(0, Math.min(village.width, nx)); p.y = Math.max(0, Math.min(village.height, ny)); } else r.t = r.dur; // hit a wall: roll ends
@@ -48,7 +49,17 @@ export function step(p, input, dt, village, T) {
     if (free(nx, ny)) { p.x = nx; p.y = ny; }
     else if (free(nx, p.y)) p.x = nx;      // slide along walls
     else if (free(p.x, ny)) p.y = ny;
-  } else { p.straightT = 0; p.straightDir = null; p.sprinting = false; p.speed = 0; }
+    p.vx = dx * p.speed; p.vy = dy * p.speed; // last real velocity, for the slide below
+  } else {
+    p.straightT = 0; p.straightDir = null; p.sprinting = false; p.speed = 0;
+    // #197: stopping (no input, rooted for a swing, channelling) is a sharp slide, not a freeze: the last velocity bleeds off at `slide_decel` tiles/s². Speed stays 0 so a slide makes no footstep noise.
+    const s = Math.hypot(p.vx ?? 0, p.vy ?? 0);
+    if (s > 0) {
+      const k = Math.max(0, s - T.slide_decel * dt) / s; p.vx *= k; p.vy *= k;
+      const nx = p.x + p.vx * dt, ny = p.y + p.vy * dt, free = (x, y) => p.onRoof || !solidAt(x, y, village, T);
+      if (free(nx, ny)) { p.x = nx; p.y = ny; } else if (free(nx, p.y)) p.x = nx; else if (free(p.x, ny)) p.y = ny; else { p.vx = 0; p.vy = 0; }
+    }
+  }
   p.x = Math.max(0, Math.min(village.width, p.x)); p.y = Math.max(0, Math.min(village.height, p.y));
 
   if (input.interact) {
