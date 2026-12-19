@@ -197,10 +197,10 @@ function drawEntityBody(ctx, world, e, outline = false) {
   if (e.role === 'samurai' && !outline) { // #65 silhouette: paper crest band, readable at a glance
     ctx.strokeStyle = T.background; ctx.lineWidth = T.samurai_crest_w; ctx.beginPath(); ctx.arc(e.x, e.y, r * 0.55, 0, 7); ctx.stroke(); ctx.strokeStyle = T.ink; ctx.lineWidth = 0.15;
   }
-  { // facing arrow (#90): identical on every unit, so it is never a tell
-    const a = Math.atan2(e.dir.y, e.dir.x), o = T.facing_offset + r - T.body_r, z = T.facing_size, cx = e.x + Math.cos(a) * o, cy = e.y + Math.sin(a) * o;
-    ctx.globalAlpha = T.facing_alpha; ctx.fillStyle = T.ink; ctx.beginPath();
-    ctx.moveTo(cx + Math.cos(a) * z, cy + Math.sin(a) * z); ctx.lineTo(cx + Math.cos(a + 2.4) * z, cy + Math.sin(a + 2.4) * z); ctx.lineTo(cx + Math.cos(a - 2.4) * z, cy + Math.sin(a - 2.4) * z); ctx.closePath(); ctx.fill(); ctx.strokeStyle = T.background; ctx.lineWidth = 0.07; ctx.lineJoin = 'round'; ctx.stroke(); ctx.globalAlpha = 1; // #198 bolder, paper outline so it reads on any ground
+  { // facing cone (#90, replaces the arrowhead): Google Maps style fan, solid at the body fading to nothing; identical on every unit, so it is never a tell
+    const a = Math.atan2(e.dir.y, e.dir.x), half = T.facing_cone_deg * Math.PI / 360, len = T.facing_cone_len, g = ctx.createRadialGradient(e.x, e.y, r * 0.6, e.x, e.y, len);
+    g.addColorStop(0, T.ink); g.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.globalAlpha = T.facing_alpha; ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(e.x, e.y); ctx.arc(e.x, e.y, len, a - half, a + half); ctx.closePath(); ctx.fill(); ctx.globalAlpha = 1;
   }
   const sa = swordAlpha(world, e), swinging = world.time - (e.swipeAt ?? -99) < T.swipe_vis_s && world.time >= (e.swipeAt ?? -99);
   if (sa > 0 && !swinging) { // held sword (#84): samurai always, ninja for sword_show_s after a swipe or kunai, then a short sheathe
