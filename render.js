@@ -15,6 +15,7 @@ export function draw(ctx, canvas, world, cam, input) {
   // Units: only what the viewer's cone and line of sight reveal. Samurai always know the target (#68); ninja must find it (#69).
   const shown = world.entities.filter(e => e.alive && (world.debug?.revealAll || targetKnown(world, p, e) || canSee(world, p, e) || (p.role === 'samurai' && (e.markedUntil > world.time || revealedTo(world, p, e)))));
   for (const e of world.entities) if (!e.alive && world.time - (e.diedAt ?? -99) < deathDur(T, e) && (targetKnown(world, p, e) || canSee(world, p, e))) drawDeath(ctx, world, e);
+  for (const e of shown) if (!e.onRoof) drawFacingCone(ctx, world, e);
   for (const e of shown) if (!e.onRoof) drawEntity(ctx, world, e, inCloud(world, e));
   for (const k of world.projectiles) { ctx.strokeStyle = T.ink; ctx.lineWidth = 0.2; ctx.beginPath(); ctx.moveTo(k.x, k.y); ctx.lineTo(k.x - k.dx, k.y - k.dy); ctx.stroke(); }
   for (const b of v.buildings) { // roofs hide interiors unless the viewer is inside or a door is open
@@ -22,6 +23,7 @@ export function draw(ctx, canvas, world, cam, input) {
     ctx.fillStyle = '#7d6f5a'; ctx.fillRect(...b.walls);
     ctx.strokeStyle = T.ink; ctx.lineWidth = 0.25; ctx.strokeRect(b.walls[0], b.walls[1], b.walls[2], b.walls[3]);
   }
+  for (const e of shown) if (e.onRoof) drawFacingCone(ctx, world, e);
   for (const e of shown) if (e.onRoof) drawEntity(ctx, world, e, inCloud(world, e));
   if (p.role === 'samurai') for (const e of shown) if ((e.sus?.[p.id] ?? 0) > 0.08) drawSuspicion(ctx, world, e, e.sus[p.id]);
   for (const e of shown) if (e.role === 'civilian' && (e.ai?.state === 'scared' || e.ai?.state === 'flee')) drawPanic(ctx, world, e);
@@ -175,6 +177,13 @@ function drawSprintStreaks(ctx, world, e) {
     ctx.globalAlpha = 0.55; ctx.beginPath(); ctx.moveTo(sx, sy); ctx.lineTo(sx - Math.cos(a) * len, sy - Math.sin(a) * len); ctx.stroke(); }
   ctx.restore();
 }
+// #90 facing cone: its own pass, drawn before every body on its layer so it sits underneath all units and never covers one.
+// Google Maps style fan, solid at the body fading to nothing; identical on every unit, so it is never a tell.
+function drawFacingCone(ctx, world, e) {
+  const T = world.T, r = bodyR(world, e), a = Math.atan2(e.dir.y, e.dir.x), half = T.facing_cone_deg * Math.PI / 360, len = T.facing_cone_len, g = ctx.createRadialGradient(e.x, e.y, r * 0.6, e.x, e.y, len);
+  g.addColorStop(0, T.ink); g.addColorStop(1, 'rgba(0,0,0,0)');
+  ctx.globalAlpha = T.facing_alpha; ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(e.x, e.y); ctx.arc(e.x, e.y, len, a - half, a + half); ctx.closePath(); ctx.fill(); ctx.globalAlpha = 1;
+}
 export function drawEntity(ctx, world, e, outline = false) {
   if (e.sprinting && !outline) drawSprintStreaks(ctx, world, e);
   if (!e.roll) return drawEntityBody(ctx, world, e, outline);
@@ -196,11 +205,6 @@ function drawEntityBody(ctx, world, e, outline = false) {
   }
   if (e.role === 'samurai' && !outline) { // #65 silhouette: paper crest band, readable at a glance
     ctx.strokeStyle = T.background; ctx.lineWidth = T.samurai_crest_w; ctx.beginPath(); ctx.arc(e.x, e.y, r * 0.55, 0, 7); ctx.stroke(); ctx.strokeStyle = T.ink; ctx.lineWidth = 0.15;
-  }
-  { // facing cone (#90, replaces the arrowhead): Google Maps style fan, solid at the body fading to nothing; identical on every unit, so it is never a tell
-    const a = Math.atan2(e.dir.y, e.dir.x), half = T.facing_cone_deg * Math.PI / 360, len = T.facing_cone_len, g = ctx.createRadialGradient(e.x, e.y, r * 0.6, e.x, e.y, len);
-    g.addColorStop(0, T.ink); g.addColorStop(1, 'rgba(0,0,0,0)');
-    ctx.globalAlpha = T.facing_alpha; ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(e.x, e.y); ctx.arc(e.x, e.y, len, a - half, a + half); ctx.closePath(); ctx.fill(); ctx.globalAlpha = 1;
   }
   const sa = swordAlpha(world, e), swinging = world.time - (e.swipeAt ?? -99) < T.swipe_vis_s && world.time >= (e.swipeAt ?? -99);
   if (sa > 0 && !swinging) { // held sword (#84): samurai always, ninja for sword_show_s after a swipe or kunai, then a short sheathe
