@@ -1,4 +1,4 @@
-import { canSee, insideBuilding } from './vision.js';
+import { canSee, insideBuilding, rayReach } from './vision.js';
 import { noiseMarked } from './noise.js';
 import { inCloud } from './consumables.js';
 import { bodyR } from './world.js';
@@ -182,7 +182,9 @@ function drawSprintStreaks(ctx, world, e) {
 function drawFacingCone(ctx, world, e) {
   const T = world.T, r = bodyR(world, e), a = Math.atan2(e.dir.y, e.dir.x), half = T.facing_cone_deg * Math.PI / 360, len = T.facing_cone_len, g = ctx.createRadialGradient(e.x, e.y, r * 0.6, e.x, e.y, len);
   g.addColorStop(0, T.ink); g.addColorStop(1, 'rgba(0,0,0,0)');
-  ctx.globalAlpha = T.facing_alpha; ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(e.x, e.y); ctx.arc(e.x, e.y, len, a - half, a + half); ctx.closePath(); ctx.fill(); ctx.globalAlpha = 1;
+  ctx.globalAlpha = T.facing_alpha; ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(e.x, e.y);
+  for (let i = 0, n = T.facing_cone_rays; i <= n; i++) { const b = a - half + 2 * half * i / n, d = rayReach(world.village, T, e.x, e.y, b, len); ctx.lineTo(e.x + Math.cos(b) * d, e.y + Math.sin(b) * d); } // stops at walls
+  ctx.closePath(); ctx.fill(); ctx.globalAlpha = 1;
 }
 export function drawEntity(ctx, world, e, outline = false) {
   if (e.sprinting && !outline) drawSprintStreaks(ctx, world, e);

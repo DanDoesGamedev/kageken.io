@@ -251,6 +251,7 @@
   "sword_w": 0.14,
   "facing_cone_deg": 60,
   "facing_cone_len": 2.2,
+  "facing_cone_rays": 16,
   "facing_alpha": 0.15,
   "interact_priority": ["drop", "climb"]
 }
