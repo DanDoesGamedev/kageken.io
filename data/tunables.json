@@ -94,6 +94,8 @@
   "chunk_size": 16,
   "village_cols": 28,
   "village_rows": 8,
+  "house_gap_min": 7,
+  "alley_chance": 0.15,
   "road_width": 4,
   "road_step_chance": 0.2,
   "road_step_max": 2,
