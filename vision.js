@@ -28,6 +28,13 @@ export function lineClear(village, T, x0, y0, x1, y1) {
   return true;
 }
 
+// Distance a ray from (x,y) along angle `a` travels before a sight-blocking wall, capped at `len` (the facing cone stops at barriers).
+export function rayReach(village, T, x, y, a, len) {
+  const c = Math.cos(a), s = Math.sin(a), n = Math.ceil(len / T.los_step);
+  for (let i = 1; i <= n; i++) { const d = Math.min(len, i * len / n); if (blocksSight(x + c * d, y + s * d, village, T)) return Math.max(0, d - len / n); }
+  return len;
+}
+
 export function insideBuilding(village, x, y) {
   return village.buildings.find(b => inRect(x, y, b.interior)) ?? null;
 }

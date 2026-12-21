@@ -1,7 +1,7 @@
 // Usage: node scripts/test-vision.mjs — cone width, range, walls and doors.
 import { readFileSync } from 'node:fs';
 import { resolve } from '../data.js';
-import { canSee } from '../vision.js';
+import { canSee, rayReach } from '../vision.js';
 const read = n => JSON.parse(readFileSync(new URL(`../data/${n}.json`, import.meta.url)));
 const T = read('tunables'), by = rows => Object.fromEntries(rows.map(r => [r.id, resolve(r, T)]));
 const U = by(read('units'));
@@ -22,6 +22,9 @@ const ok = [ // #176: ninja see all round but short; samurai see further in a na
   ['roof viewer ignores walls', canSee(world, { ...mk('ninja', 33, 15), onRoof: true }, at(45, 15))],
   ['closed door blocks', !canSee(world, mk('ninja', 50, 28, 0, -1), at(50, 15))],
   ['open door lets sight through', (door.open = true, canSee(world, mk('ninja', 50, 28, 0, -1), at(50, 15)))],
+  ['cone ray stops short of a wall', (door.open = false, rayReach(village, T, 38, 15, 0, 5) < 2.1)],
+  ['cone ray in the open is full length', rayReach(village, T, 0, 0, 0, 3) === 3],
+  ['cone ray passes an open door', (door.open = true, rayReach(village, T, 50, 25, -Math.PI / 2, 8) === 8)],
 ];
 for (const [n, r] of ok) console.log(r ? 'PASS' : 'FAIL', n);
 process.exit(ok.every(o => o[1]) ? 0 : 1);

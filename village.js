@@ -50,6 +50,7 @@ export function generateVillage(seed, data) {
       if (vertical && Math.abs(x - (ox + S / 2)) < T.road_width / 2 + 1.2) continue; // keep the road's vertical links clear so the route is never blocked
       props.push({ type: p.id, x, y: oy + S / 2 + side * (T.road_width / 2 + 0.6 + rand() * 0.8) }); }
   }
+  const walls = new Map(); // `${c},${r}` -> outer wall x-end of the building in its cell (for the gap rule)
   for (let rr = 0; rr < rows; rr++) for (let c = 0; c < cols; c++) {
     const key = `${c},${rr}`, ox = c * S, oy = rr * S;
     let row;
@@ -59,9 +60,14 @@ export function generateVillage(seed, data) {
       const side = northOfRoad ? 'n' : southOfRoad ? 's' : null;
       const fits = chunks.filter(k => side ? k.kind === 'building' && k.side === side : k.kind === 'filler');
       const fill = chunks.filter(k => k.kind === 'filler');
-      const crowded = side && cells.some(k => k.c === c - 1 && k.r === rr && k.kind === 'building'); // #259 gaps: a house next to a house is often swapped for open ground, which makes an alley
-      row = pick(rand, fits.length && rand() < 0.8 && !(crowded && rand() < T.house_gap_chance) ? fits : fill);
+      row = pick(rand, fits.length && rand() < 0.8 ? fits : fill);
+      // #259: an alley (filler cell) replaces a house that sits too close to the one before it, or at random.
+      if (row.kind === 'building') {
+        const prev = walls.get(`${c - 1},${rr}`), gap = prev ? ox + row.walls[0] - prev : Infinity;
+        if (rand() < T.alley_chance || gap < T.house_gap_min) row = pick(rand, fill);
+      }
     }
+    if (row.kind === 'building') walls.set(key, ox + row.walls[0] + row.walls[2]);
     cells.push({ c, r: rr, id: row.id, kind: row.kind });
     if (row.kind === 'building') {
       buildings.push({ chunk: row.id, ox, oy,

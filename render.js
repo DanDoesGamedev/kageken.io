@@ -1,4 +1,4 @@
-import { canSee, insideBuilding } from './vision.js';
+import { canSee, insideBuilding, rayReach } from './vision.js';
 import { noiseMarked } from './noise.js';
 import { inCloud } from './consumables.js';
 import { bodyR } from './world.js';
@@ -15,6 +15,7 @@ export function draw(ctx, canvas, world, cam, input) {
   // Units: only what the viewer's cone and line of sight reveal. Samurai always know the target (#68); ninja must find it (#69).
   const shown = world.entities.filter(e => e.alive && (world.debug?.revealAll || targetKnown(world, p, e) || canSee(world, p, e) || (p.role === 'samurai' && (e.markedUntil > world.time || revealedTo(world, p, e)))));
   for (const e of world.entities) if (!e.alive && world.time - (e.diedAt ?? -99) < deathDur(T, e) && (targetKnown(world, p, e) || canSee(world, p, e))) drawDeath(ctx, world, e);
+  for (const e of shown) if (!e.onRoof) drawFacingCone(ctx, world, e);
   for (const e of shown) if (!e.onRoof) drawEntity(ctx, world, e, inCloud(world, e));
   for (const k of world.projectiles) { ctx.strokeStyle = T.ink; ctx.lineWidth = 0.2; ctx.beginPath(); ctx.moveTo(k.x, k.y); ctx.lineTo(k.x - k.dx, k.y - k.dy); ctx.stroke(); }
   for (const b of v.buildings) { // roofs hide interiors unless the viewer is inside or a door is open
@@ -22,6 +23,7 @@ export function draw(ctx, canvas, world, cam, input) {
     ctx.fillStyle = '#7d6f5a'; ctx.fillRect(...b.walls);
     ctx.strokeStyle = T.ink; ctx.lineWidth = 0.25; ctx.strokeRect(b.walls[0], b.walls[1], b.walls[2], b.walls[3]);
   }
+  for (const e of shown) if (e.onRoof) drawFacingCone(ctx, world, e);
   for (const e of shown) if (e.onRoof) drawEntity(ctx, world, e, inCloud(world, e));
   if (p.role === 'samurai') for (const e of shown) if ((e.sus?.[p.id] ?? 0) > 0.08) drawSuspicion(ctx, world, e, e.sus[p.id]);
   for (const e of shown) if (e.chatUntil > world.time) drawChat(ctx, world, e);
@@ -201,6 +203,15 @@ function drawSprintStreaks(ctx, world, e) {
     ctx.globalAlpha = 0.55; ctx.beginPath(); ctx.moveTo(sx, sy); ctx.lineTo(sx - Math.cos(a) * len, sy - Math.sin(a) * len); ctx.stroke(); }
   ctx.restore();
 }
+// #90 facing cone: its own pass, drawn before every body on its layer so it sits underneath all units and never covers one.
+// Google Maps style fan, solid at the body fading to nothing; identical on every unit, so it is never a tell.
+function drawFacingCone(ctx, world, e) {
+  const T = world.T, r = bodyR(world, e), a = Math.atan2(e.dir.y, e.dir.x), half = T.facing_cone_deg * Math.PI / 360, len = T.facing_cone_len, g = ctx.createRadialGradient(e.x, e.y, r * 0.6, e.x, e.y, len);
+  g.addColorStop(0, T.ink); g.addColorStop(1, 'rgba(0,0,0,0)');
+  ctx.globalAlpha = T.facing_alpha; ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(e.x, e.y);
+  for (let i = 0, n = T.facing_cone_rays; i <= n; i++) { const b = a - half + 2 * half * i / n, d = rayReach(world.village, T, e.x, e.y, b, len); ctx.lineTo(e.x + Math.cos(b) * d, e.y + Math.sin(b) * d); } // stops at walls
+  ctx.closePath(); ctx.fill(); ctx.globalAlpha = 1;
+}
 export function drawEntity(ctx, world, e, outline = false) {
   if (e.sprinting && !outline) drawSprintStreaks(ctx, world, e);
   if (!e.roll) { // #266 bob and wobble while moving, scaled by speed; the same for every unit
@@ -229,11 +240,6 @@ function drawEntityBody(ctx, world, e, outline = false) {
   }
   if (e.role === 'samurai' && !outline) { // #65 silhouette: paper crest band, readable at a glance
     ctx.strokeStyle = T.background; ctx.lineWidth = T.samurai_crest_w; ctx.beginPath(); ctx.arc(e.x, e.y, r * 0.55, 0, 7); ctx.stroke(); ctx.strokeStyle = T.ink; ctx.lineWidth = 0.15;
-  }
-  { // facing arrow (#90): identical on every unit, so it is never a tell
-    const a = Math.atan2(e.dir.y, e.dir.x), o = T.facing_offset + r - T.body_r, z = T.facing_size, cx = e.x + Math.cos(a) * o, cy = e.y + Math.sin(a) * o;
-    ctx.globalAlpha = T.facing_alpha; ctx.fillStyle = T.ink; ctx.beginPath();
-    ctx.moveTo(cx + Math.cos(a) * z, cy + Math.sin(a) * z); ctx.lineTo(cx + Math.cos(a + 2.4) * z, cy + Math.sin(a + 2.4) * z); ctx.lineTo(cx + Math.cos(a - 2.4) * z, cy + Math.sin(a - 2.4) * z); ctx.closePath(); ctx.fill(); ctx.strokeStyle = T.background; ctx.lineWidth = 0.07; ctx.lineJoin = 'round'; ctx.stroke(); ctx.globalAlpha = 1; // #198 bolder, paper outline so it reads on any ground
   }
   const sa = swordAlpha(world, e), swinging = world.time - (e.swipeAt ?? -99) < T.swipe_vis_s && world.time >= (e.swipeAt ?? -99);
   if (sa > 0 && !swinging) { // held sword (#84): samurai always, ninja for sword_show_s after a swipe or kunai, then a short sheathe
