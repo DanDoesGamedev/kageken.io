@@ -3,6 +3,9 @@ import { canSee } from './vision.js';
 import { orderTarget } from './target.js';
 import { scare } from './civilians.js';
 import { playFx } from './world.js';
+import { emitNoise } from './noise.js';
+import { answerChat } from './civilians.js';
+import { yellAtBlockade } from './events.js';
 
 const nearestTo = (world, x, y, r, pred) => world.entities.filter(e => e.alive && pred(e) && Math.hypot(e.x - x, e.y - y) <= r)
   .sort((a, b) => Math.hypot(a.x - x, a.y - y) - Math.hypot(b.x - x, b.y - y))[0];
@@ -17,6 +20,7 @@ export function useAbility(world, user, id, tap = null) {
   if (a.effect === 'mark') {
     if (!tap) return false;
     user.yellAt = world.time; user.yellDir = Math.atan2(tap.y - user.y, tap.x - user.x); // #57 shout animation
+    yellAtBlockade(world, user); // #271 a yell near a civilian blockade breaks it up
     const e = nearestTo(world, tap.x, tap.y, T.tap_pick_radius, x => x !== user && Math.hypot(x.x - user.x, x.y - user.y) <= T.yell_range && canSee(world, user, x));
     if (e && e.role === 'ninja') { e.markedUntil = world.time + a.duration; e.markedAt = world.time; result = 'hit'; } else result = 'miss'; // marking a civilian does nothing
     if (result === 'miss') { // #220: say why, at the tapped spot
@@ -35,6 +39,16 @@ export function useAbility(world, user, id, tap = null) {
   } else if (a.effect === 'dodge') { // #171 dodge roll: short eased burst along facing; no invulnerability; seen samurai get a reveal (combat.updateReveals)
     if (user.roll) return false;
     user.roll = { at: world.time, t: 0, dur: a.duration_s, dist: a.distance, dx: user.dir.x, dy: user.dir.y, ox: user.x, oy: user.y, reveal_s: a.reveal_s };
+    playFx(world, a, user.x, user.y);
+  } else if (a.effect === 'chat') { // #265 fake chat: the same vibrate and symbol bubble as civilians, a small noise, civilians may answer
+    user.chatUntil = world.time + T.fake_chat_s; user.shout = false; emitNoise(world, user, 'chat'); answerChat(world, user); playFx(world, a, user.x, user.y);
+  } else if (a.effect === 'inspect') { // #253 Check: look closely at one person within inspect_range; a disguised ninja is revealed to this samurai
+    if (!tap) return false;
+    const e = nearestTo(world, tap.x, tap.y, T.tap_pick_radius, x => x !== user && (x.role === 'ninja' || x.role === 'civilian'));
+    if (e && Math.hypot(e.x - user.x, e.y - user.y) <= T.inspect_range && canSee(world, user, e)) {
+      if (e.role === 'ninja') { e.revealTo ??= {}; e.revealTo[user.id] = world.time + T.inspect_reveal_s; result = 'hit'; } else result = 'miss';
+      if (result === 'miss') user.markFail = { at: world.time, why: 'Just a civilian', x: e.x, y: e.y };
+    } else { result = 'miss'; user.markFail = { at: world.time, why: e ? 'Too far to check' : 'Nobody there', x: e?.x ?? tap.x, y: e?.y ?? tap.y }; }
     playFx(world, a, user.x, user.y);
   } else if (a.effect === 'flee') {
     scare(world, user.x, user.y, a.radius, a.max_delay_s); playFx(world, a, user.x, user.y);

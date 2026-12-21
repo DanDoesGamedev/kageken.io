@@ -4,6 +4,7 @@ import { makeWorld, spawn, living } from './world.js';
 import { spawnCivilians } from './civilians.js';
 import { spawnTarget } from './target.js';
 import { assignLoadout } from './consumables.js';
+import { setupEvents } from './events.js';
 
 // cfg: { seed, role: 'ninja'|'samurai'|'random', players: 4..8 }. Everyone except the local player is a bot.
 export function setupRound(data, cfg) {
@@ -29,6 +30,7 @@ export function setupRound(data, cfg) {
   world.view = world.player;
   spawnCivilians(world);
   const t = spawnTarget(world, ninjas); t.name = 'the target';
+  setupEvents(world); // #271 blockade, #272 target stops, #260 dogs
   if (cfg.role === 'watch') { world.watch = true; world.player.bot = true; world.player.name = 'Bot 1'; world.view = world.player; } // #119: every slot is a bot; the caller runs initBot on bots
   return world;
 }

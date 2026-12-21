@@ -1,6 +1,7 @@
 // Civilian AI: ~civilian_count villagers looping routine waypoints; flee from kills and Clear Area; gather at noisemakers.
 import { spawn, living } from './world.js';
 import { step } from './player.js';
+import { emitNoise } from './noise.js';
 
 export function routeWaypoints(world) {
   const v = world.village;
@@ -33,7 +34,16 @@ export function updateCivilian(world, c, dt) {
     if (w) { ai.delay = world.rand() * T.civ_react_delay_s; ai.from = { x: w.x, y: w.y }; ai.state = 'scared'; }
   }
   if (ai.state === 'scared') { ai.delay -= dt; if (ai.delay <= 0) { ai.state = 'flee'; ai.until = world.time + T.civ_flee_s; } }
-  const lure = ai.state !== 'flee' && world.lures.find(l => l.until > world.time && Math.hypot(l.x - c.x, l.y - c.y) <= l.radius);
+  if (ai.state === 'chat') { // #264 stop and chat: face the partner, vibrate (render), then move on
+    if (world.time >= ai.until) ai.state = 'routine';
+    else { const o = ai.partner; if (o?.alive) { const d = Math.hypot(o.x - c.x, o.y - c.y) || 1; c.dir = { x: (o.x - c.x) / d, y: (o.y - c.y) / d }; } step(c, { x: 0, y: 0 }, dt, world.village, T); return; }
+  }
+  if (ai.state === 'block') { // #271 blockade member: walk to the spot, then stand across the road
+    const g = ai.goal, d = Math.hypot(g.x - c.x, g.y - c.y);
+    if (d > 0.5) step(c, { x: g.x - c.x, y: g.y - c.y }, dt, world.village, T); else { c.dir = ai.face; step(c, { x: 0, y: 0 }, dt, world.village, T); }
+    return;
+  }
+  const lure = c.role !== 'dog' && ai.state !== 'flee' && ai.state !== 'scared' && world.lures.find(l => l.until > world.time && Math.hypot(l.x - c.x, l.y - c.y) <= l.radius);
   if (ai.state === 'flee') {
     if (world.time > ai.until) ai.state = 'routine';
     else { dx = c.x - ai.from.x; dy = c.y - ai.from.y; run = true; }
@@ -47,6 +57,8 @@ export function updateCivilian(world, c, dt) {
       else { dx = w.x - c.x; dy = w.y - c.y; }
     }
   }
+  if (c.role === 'civilian' && ai.state === 'routine' && !lure) maybeChatOrShout(world, c, dt);
+  if (c.role === 'dog') bark(world, c);
   // #216 parting the sea: routine civilians steer away from a samurai close by, like a crowd making room. Lures (noisemakers) win: they skip this because the lure branch above takes over.
   if (ai.state === 'routine' && !lure) {
     const sam = world.entities.find(e => e.alive && e.role === 'samurai' && Math.hypot(e.x - c.x, e.y - c.y) < T.civ_part_radius);
@@ -58,4 +70,32 @@ export function updateCivilian(world, c, dt) {
     if (ai.stuckT > T.civ_stuck_s) { if (Math.hypot(c.x - ai.lx, c.y - ai.ly) < 0.5 && ai.state === 'routine') ai.i = (ai.i + 1) % ai.wps.length; ai.stuckT = 0; ai.lx = c.x; ai.ly = c.y; }
   } else ai.stuckT = 0;
   step(c, { x: dx, y: dy, run }, dt, world.village, T);
+}
+
+// #264 random pair chat and #270 rare shout at a samurai or the target. Both are small noises and show a symbol bubble; a chatting civilian is still a normal civilian.
+function maybeChatOrShout(world, c, dt) {
+  const T = world.T;
+  if (world.rand() < T.chat_chance_per_s * dt) {
+    const o = world.entities.filter(e => e.alive && e !== c && e.role === 'civilian' && e.ai.state === 'routine' && Math.hypot(e.x - c.x, e.y - c.y) <= T.chat_radius)[0];
+    if (o) { const s = T.chat_s[0] + world.rand() * (T.chat_s[1] - T.chat_s[0]); for (const [a, b] of [[c, o], [o, c]]) { a.ai.state = 'chat'; a.ai.until = world.time + s; a.ai.partner = b; a.chatUntil = world.time + s; } return; }
+  }
+  if (world.rand() < T.shout_chance_per_s * dt) {
+    const at = world.entities.find(e => e.alive && (e.role === 'samurai' || e.role === 'target') && Math.hypot(e.x - c.x, e.y - c.y) <= T.shout_range);
+    if (at) { const d = Math.hypot(at.x - c.x, at.y - c.y) || 1; c.dir = { x: (at.x - c.x) / d, y: (at.y - c.y) / d }; c.chatUntil = world.time + T.shout_s; c.shout = true; emitNoise(world, c, 'shout'); }
+  }
+}
+// #265 a ninja's fake chat: nearby civilians may answer (look at the ninja and chat back).
+export function answerChat(world, user) {
+  const T = world.T;
+  for (const c of world.entities) if (c.alive && c.role === 'civilian' && c.ai.state === 'routine' && Math.hypot(c.x - user.x, c.y - user.y) <= T.chat_answer_radius && world.rand() < T.chat_answer_chance) {
+    const s = T.chat_s[0] + world.rand() * (T.chat_s[1] - T.chat_s[0]); c.ai.state = 'chat'; c.ai.until = world.time + s; c.ai.partner = user; c.chatUntil = world.time + s; c.shout = false;
+  }
+}
+// #260 dog: barks at a ninja that comes within dog_bark_radius; the bark is a noise and a call samurai bots go and look at.
+function bark(world, d) {
+  const T = world.T; if (world.time < (d.barkReady ?? 0)) return;
+  const n = world.entities.find(e => e.alive && e.role === 'ninja' && !e.onRoof && Math.hypot(e.x - d.x, e.y - d.y) <= T.dog_bark_radius);
+  if (!n) return;
+  d.barkAt = world.time; d.barkReady = world.time + T.dog_bark_cd_s; emitNoise(world, d, 'bark');
+  world.calls.push({ x: n.x, y: n.y, t: world.time, r: T.bark_noise_radius, kind: 'bark', src: d });
 }

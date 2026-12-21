@@ -1,6 +1,7 @@
 // The target: walks the route at 0.6x ninja walk speed, cowers near combat, runs to a samurai when hit, obeys samurai orders and returns to the route.
 import { spawn, living } from './world.js';
 import { step } from './player.js';
+import { civAi, blockadeHolds } from './events.js';
 
 export function spawnTarget(world, ninjaCount) {
   const T = world.T, v = world.village;
@@ -59,6 +60,15 @@ export function updateTarget(world, dt) {
   else if (t.order?.type === 'move') {
     t.offRoute = true; gx = t.order.x - t.x; gy = t.order.y - t.y;
     if (Math.hypot(gx, gy) < 1) { t.order = null; gx = gy = 0; }
+  } else if (blockadeHolds(world) && Math.hypot(world.blockade.x - t.x, world.blockade.y - t.y) < T.blockade_stop_dist) { t.offRoute = false; // #271 held up by a civilian blockade until it breaks
+  } else if (t.stop || (!t.offRoute && t.stops?.some(x => !x.done && t.routeS >= x.s))) { // #272 step off the route to a house door and chat with a civilian
+    const st = t.stop ??= t.stops.find(x => !x.done && t.routeS >= x.s); t.offRoute = true;
+    if (!st.at) { if (Math.hypot(st.x - t.x, st.y - t.y) > 1) { gx = st.x - t.x; gy = st.y - t.y; } else { st.at = world.time; t.chatUntil = world.time + T.target_stop_s; st.pal = spawn(world, 'civilian', st.x + 1, st.y, { look: Math.floor(world.rand() * T.civilian_looks), ai: civAi(st.x + 1, st.y, { state: 'chat', until: world.time + T.target_stop_s, partner: t }) }); st.pal.chatUntil = t.chatUntil; } }
+    else if (world.time - st.at >= T.target_stop_s) { st.done = true; t.stop = null; if (st.pal?.alive && st.pal.ai.state === 'chat') st.pal.ai.state = 'routine'; }
+  } else if (world.lures.some(l => l.until > world.time && l !== t.lureDone && Math.hypot(l.x - t.x, l.y - t.y) <= T.target_lure_radius)) { // #269 a noisemaker draws the target too: walk over, linger, resume
+    const l = world.lures.find(l => l.until > world.time && l !== t.lureDone && Math.hypot(l.x - t.x, l.y - t.y) <= T.target_lure_radius); t.offRoute = true;
+    if (Math.hypot(l.x - t.x, l.y - t.y) > T.target_lure_arrive) { gx = l.x - t.x; gy = l.y - t.y; t.lureHold = null; }
+    else { t.lureHold ??= world.time + T.target_lure_pause_s; if (world.time >= t.lureHold) { t.lureDone = l; t.lureHold = null; } }
   } else {
     if (t.offRoute) { t.routeS = nearestS(world, t.x, t.y); t.offRoute = false; } // #217: resume from the nearest route point
     const here = pointAt(world, t.routeS), far = Math.hypot(here.x - t.x, here.y - t.y) > T.target_return_dist;

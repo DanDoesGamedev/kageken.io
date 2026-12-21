@@ -14,7 +14,7 @@ const res = [], t = (n, r) => res.push([n, r]);
   const c0 = p.loadout[0].charges; runDebug(w, 'give_charges'); t('give_charges adds a charge to each slot', p.loadout[0].charges === c0 + 1);
   w.online = true; t('never available in online play', !debugAllowed(w) && runDebug(w, 'heal') === null); }
 { const w = setupRound(data, { seed: 'w', role: 'watch', players: 6 }); w.entities.forEach(e => e.bot && initBot(w, e));
-  t('watch: every player slot is a bot, including the local one', w.watch && w.entities.filter(e => e.role !== 'civilian' && e.role !== 'target').every(e => e.bot));
+  t('watch: every player slot is a bot, including the local one', w.watch && w.entities.filter(e => e.role !== 'civilian' && e.role !== 'dog' && e.role !== 'target').every(e => e.bot));
   let win = null; for (let i = 0; i < 20 * 400 && !win; i++) win = tick(w); t('watch: the round plays out with no input', !!win || w.time >= 400);
   const w2 = setupRound(data, { seed: 'w', role: 'watch', players: 6 }); w2.player.alive = false; updateView(w2, false); t('watch: the view leaves a dead unit', w2.view !== w2.player && w2.view.alive);
   const v = w2.view; updateView(w2, true); t('watch: Tab cycles to another unit', w2.view !== v); }

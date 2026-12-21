@@ -16,7 +16,7 @@ export function createInput(canvas, T, toWorld) {
   }
   function hideTip() { if (tip) tip.hidden = true; }
   inp.setSlots = slots => { hideTip();
-    inp.slots = slots; bar.innerHTML = ''; document.documentElement.style.setProperty('--n', slots.length); // #168: slot size depends on the count
+    inp.slots = slots; bar.innerHTML = ''; const rows = slots.length > 8 ? 2 : 1; document.documentElement.style.setProperty('--n', Math.ceil(slots.length / rows)); document.documentElement.style.setProperty('--rows', rows); // #168: slot size depends on the count
     let n = 0;
     slots.forEach(s => {
       const b = document.createElement('button');

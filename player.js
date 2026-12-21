@@ -44,7 +44,7 @@ export function step(p, input, dt, village, T) {
     p.straightT = turned ? 0 : p.straightT + dt;
     p.dir = { x: dx, y: dy };
     p.sprinting = !!(input.run && u.sprint_speed && p.straightT >= T.samurai_sprint_delay_s);
-    p.speed = (p.sprinting ? u.sprint_speed : input.run ? u.run_speed : u.walk_speed) * (p.speedMult ?? u.speed_mult ?? 1); // speedMult: debug command (#118)
+    p.speed = (p.sprinting ? u.sprint_speed : input.run ? u.run_speed : u.walk_speed) * (p.speedMult ?? u.speed_mult ?? 1) * (p.slowMult ?? 1); // speedMult: debug command (#118)
     const nx = p.x + dx * p.speed * dt, ny = p.y + dy * p.speed * dt;
     const free = (x, y) => p.onRoof || !solidAt(x, y, village, T);
     if (free(nx, ny)) { p.x = nx; p.y = ny; }
