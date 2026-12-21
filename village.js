@@ -43,10 +43,12 @@ export function generateVillage(seed, data) {
       if (row.kind === 'building' && x > ox + row.walls[0] - 1.5 && x < ox + row.walls[0] + row.walls[2] + 1.5 && y > oy + row.walls[1] - 1.5 && y < oy + row.walls[1] + row.walls[3] + 1.5) continue;
       props.push({ type: p.id, x, y }); }
   }
-  function streetProps(ox, oy) {
+  function streetProps(ox, oy, c, rr) {
     const rows = propRows.filter(p => p.street > 0); if (!rows.length) return;
     for (let i = 0; i < T.street_props_per_cell; i++) { const p = ring(rows, 'street'), side = rand() < 0.5 ? -1 : 1;
-      props.push({ type: p.id, x: ox + 1 + rand() * (S - 2), y: oy + S / 2 + side * (T.road_width / 2 + 0.6 + rand() * 0.8) }); }
+      const x = ox + 1 + rand() * (S - 2), vertical = onRoad.has(`${c},${rr - 1}`) || onRoad.has(`${c},${rr + 1}`);
+      if (vertical && Math.abs(x - (ox + S / 2)) < T.road_width / 2 + 1.2) continue; // keep the road's vertical links clear so the route is never blocked
+      props.push({ type: p.id, x, y: oy + S / 2 + side * (T.road_width / 2 + 0.6 + rand() * 0.8) }); }
   }
   for (let rr = 0; rr < rows; rr++) for (let c = 0; c < cols; c++) {
     const key = `${c},${rr}`, ox = c * S, oy = rr * S;

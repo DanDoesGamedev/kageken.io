@@ -305,7 +305,7 @@
   ],
   "target_stops": 2,
   "target_stop_s": 6,
-  "target_stop_reach": 10,
+  "target_stop_reach": 14,
   "target_stop_detour": 1.6,
   "dog_max": 2,
   "dog_chance": 0.6,
@@ -325,5 +325,7 @@
   "bot_inspect_use": true,
   "bark_noise_radius": 22,
   "blockade_max_s": 40,
-  "bot_call_s": 8
+  "bot_call_s": 8,
+  "target_stop_timeout_s": 12,
+  "target_stuck_s": 2.5
 }
