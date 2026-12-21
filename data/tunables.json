@@ -4,7 +4,7 @@
   "accent": "#b3262b",
   "lobby_cap": 8,
   "min_per_team": 2,
-  "target_speed_mult": 0.35,
+  "target_speed_mult": 0.37,
   "route_walk_minutes": [
     3,
     6
@@ -85,7 +85,7 @@
   "civ_part_strength": 2.5,
   "target_follow_dist": 3.5,
   "civ_react_delay_s": 0.8,
-  "target_hp_base": 3,
+  "target_hp_base": 9,
   "target_hp_per_ninja": 1,
   "target_regen_per_s": 0.0333,
   "disguise_channel_s": 5,
@@ -289,7 +289,7 @@
   "target_lure_radius": 10,
   "target_lure_arrive": 2.5,
   "target_lure_pause_s": 5,
-  "blockade_chance": 0.35,
+  "blockade_chance": 0.2,
   "blockade_size": 3,
   "blockade_trigger_dist": 26,
   "blockade_form_s": 3,
@@ -304,7 +304,7 @@
     0.65
   ],
   "target_stops": 2,
-  "target_stop_s": 6,
+  "target_stop_s": 4,
   "target_stop_reach": 14,
   "target_stop_detour": 1.6,
   "dog_max": 2,
