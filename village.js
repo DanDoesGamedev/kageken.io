@@ -35,6 +35,7 @@ export function generateVillage(seed, data) {
 
   // 2. Fill every other cell: a building if it sits N/S of a road cell, else filler.
   const cells = [], buildings = [], waypoints = [];
+  const walls = new Map(); // `${c},${r}` -> [x0, x1] of the building's outer wall inside its cell (for the gap rule)
   for (let rr = 0; rr < rows; rr++) for (let c = 0; c < cols; c++) {
     const key = `${c},${rr}`, ox = c * S, oy = rr * S;
     let row;
@@ -45,7 +46,13 @@ export function generateVillage(seed, data) {
       const fits = chunks.filter(k => side ? k.kind === 'building' && k.side === side : k.kind === 'filler');
       const fill = chunks.filter(k => k.kind === 'filler');
       row = pick(rand, fits.length && rand() < 0.8 ? fits : fill);
+      // #259: an alley (filler cell) replaces a house that sits too close to the one before it, or at random.
+      if (row.kind === 'building') {
+        const prev = walls.get(`${c - 1},${rr}`), gap = prev ? ox + row.walls[0] - prev : Infinity;
+        if (rand() < T.alley_chance || gap < T.house_gap_min) row = pick(rand, fill);
+      }
     }
+    if (row.kind === 'building') walls.set(key, ox + row.walls[0] + row.walls[2]);
     cells.push({ c, r: rr, id: row.id, kind: row.kind });
     if (row.kind === 'building') {
       buildings.push({ chunk: row.id, ox, oy,
