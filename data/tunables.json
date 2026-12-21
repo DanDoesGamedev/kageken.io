@@ -85,7 +85,7 @@
   "civ_part_strength": 2.5,
   "target_follow_dist": 3.5,
   "civ_react_delay_s": 0.8,
-  "target_hp_base": 9,
+  "target_hp_base": 6,
   "target_hp_per_ninja": 1,
   "target_regen_per_s": 0.0333,
   "disguise_channel_s": 5,
