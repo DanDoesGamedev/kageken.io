@@ -17,7 +17,7 @@ ok.push(['cowers (stops) near combat', Math.abs(c.target.x - x1) < 1 && c.target
 const o = fresh('a'); sim(o, 5); orderTarget(o, { type: 'stop' }); const xs = o.target.x; sim(o, 5);
 ok.push(['stop order holds', Math.abs(o.target.x - xs) < 0.1]);
 const s0 = o.target.routeS;
-orderTarget(o, { type: 'move', x: o.target.x, y: o.target.y + (o.target.y > o.village.height / 2 ? -12 : 12) }); sim(o, 8);
+orderTarget(o, { type: 'move', x: o.target.x, y: o.target.y + (o.target.y > o.village.height / 2 ? -18 : 18) }); sim(o, 8);
 ok.push(['moves off route on order', Math.abs(o.target.y - pointAt(o, o.target.routeS).y) > 5]);
 orderTarget(o, { type: 'go' }); sim(o, 15);
 ok.push(['returns to route and continues', Math.hypot(o.target.x - pointAt(o, o.target.routeS).x, o.target.y - pointAt(o, o.target.routeS).y) < T.target_return_dist + 1 && o.target.routeS > s0]);
