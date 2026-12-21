@@ -16,11 +16,11 @@ export function createInput(canvas, T, toWorld) {
   }
   function hideTip() { if (tip) tip.hidden = true; }
   inp.setSlots = slots => { hideTip();
-    inp.slots = slots; bar.innerHTML = ''; document.documentElement.style.setProperty('--n', slots.length); // #168: slot size depends on the count
+    inp.slots = slots; bar.innerHTML = ''; const rows = slots.length > 8 ? 2 : 1; document.documentElement.style.setProperty('--n', Math.ceil(slots.length / rows)); document.documentElement.style.setProperty('--rows', rows); // #168: slot size depends on the count
     let n = 0;
     slots.forEach(s => {
       const b = document.createElement('button');
-      b.dataset.id = s.id; b.innerHTML = `<span class="ico">${s.icon ?? s.label[0]}</span><span class="lbl">${s.label}</span><span class="key">${s.key ?? ++n}</span><span class="cd"></span><span class="fill"></span>`;
+      b.dataset.id = s.id; b.innerHTML = `<span class="ico">${s.icon ?? s.label[0]}</span><span class="lbl">${s.label}</span><span class="key">${s.key ?? ++n}</span><span class="cd"></span><span class="pips"></span><span class="fill"></span>`;
       // #166 tooltip: hover (mouse) or long-press (touch). Touch fires on release so a long-press only shows the tip.
       b.addEventListener('pointerdown', e => { e.preventDefault();
         if (e.pointerType === 'mouse') { inp.pick(s.id); return; }
@@ -42,7 +42,9 @@ export function createInput(canvas, T, toWorld) {
   };
   inp.clearSelection = () => { inp.selected = null; refresh(); };
   inp.onSlot = cb => { inp._slotCb = cb; };
-  inp.slotState = (id, text, ready, frac = 0) => { const b = bar.querySelector(`[data-id="${id}"]`); if (b) { b.querySelector('.cd').textContent = text ?? ''; b.classList.toggle('off', !ready); b.style.setProperty('--f', frac); } };
+  inp.slotState = (id, text, ready, frac = 0, pips = null) => { const b = bar.querySelector(`[data-id="${id}"]`); if (b) { b.querySelector('.cd').textContent = text ?? '';
+    if (pips) { const el = b.querySelector('.pips'), key = pips.n + '/' + pips.max; if (el.dataset.k !== key) { el.dataset.k = key; el.innerHTML = Array.from({ length: pips.max }, (_, i) => `<i class="${i < pips.n ? 'on' : ''}"></i>`).join(''); } } // #256 one pip per charge: filled = left, hollow = used
+ b.classList.toggle('off', !ready); b.style.setProperty('--f', frac); } };
   // #196: a selected slot lifts, pulses and gets a tick, and a hint above the bar says what to do next.
   const hint = document.getElementById('selhint');
   function refresh() {

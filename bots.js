@@ -30,9 +30,9 @@ function shouldHunt(world, b) {
   return world.entities.some(o => o !== b && o.alive && o.role === 'samurai' && (!o.bot || o.id < b.id) && Math.hypot(o.x - t.x, o.y - t.y) <= T.bot_escort_leash * (b.hunt ? 1.5 : 1));
 }
 // Patrol: walk to a waypoint within bot_hunt_radius of the target, scan there a few seconds, pick another. Attacks still go through the shared `foe` check above.
-function hunt(world, b, dt) {
+function hunt(world, b, dt, far = false) {
   const T = world.T, t = world.target, h = b.hunt ??= { wp: null, wait: 0 };
-  if (!h.wp || h.wait < 0) { const pts = routeWaypoints(world).filter(w => Math.hypot(w.x - t.x, w.y - t.y) <= T.bot_hunt_radius); h.wp = pts[Math.floor(world.rand() * pts.length)] ?? { x: t.x, y: t.y }; h.wait = 0; h.at = false; }
+  if (!far && (!h.wp || h.wait < 0)) { const pts = routeWaypoints(world).filter(w => Math.hypot(w.x - t.x, w.y - t.y) <= T.bot_hunt_radius); h.wp = pts[Math.floor(world.rand() * pts.length)] ?? { x: t.x, y: t.y }; h.wait = 0; h.at = false; }
   const d = toward(b, h.wp), dist = Math.hypot(d.x, d.y);
   if (!h.at && dist > T.civ_arrive) { step(b, { ...d, run: false }, dt, world.village, T); return; }
   if (!h.at) { h.at = true; h.wait = T.bot_hunt_wait_s[0] + world.rand() * (T.bot_hunt_wait_s[1] - T.bot_hunt_wait_s[0]); }
@@ -41,6 +41,12 @@ function hunt(world, b, dt) {
   b.dir = { x: Math.cos(ang), y: Math.sin(ang) }; step(b, { x: 0, y: 0 }, dt, world.village, T);
 }
 
+// #261 patrol: like hunt, but waypoints anywhere in the village (up to bot_patrol_radius from the target). Foes, leads, noise and suspicion are checked before this in updateBot, so a patrol still reacts.
+function patrol(world, b, dt) {
+  const T = world.T, t = world.target, h = b.hunt ??= { wp: null, wait: 0 };
+  if (!h.wp || h.wait < 0) { const pts = routeWaypoints(world).filter(w => Math.hypot(w.x - t.x, w.y - t.y) <= T.bot_patrol_radius); h.wp = pts[Math.floor(world.rand() * pts.length)] ?? { x: t.x, y: t.y }; h.wait = 0; h.at = false; }
+  hunt(world, b, dt, true);
+}
 const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 const exposed = (world, b) => b.markedUntil > world.time || b.pingUntil > world.time || isRevealed(world, b); // a ninja knows when it is marked (HUD) or has been seen
 const seenSamurai = (world, b) => world.entities.filter(e => e.alive && e.role === 'samurai' && canSee(world, b, e));
@@ -57,7 +63,8 @@ export function fightScore(world, b, t) {
 // #70 ninja kit rules (checked every bot_kit_check_s). Returns true if something was used.
 function useKit(world, b, t) {
   const T = world.T, near = seenSamurai(world, b).filter(s => dist(s, b) < T.bot_threat_radius), ex = exposed(world, b);
-  if (ex && near.length) { if (has(b, 'smoke')) return useConsumable(world, b, 'smoke'); if (has(b, 'grapple') && useConsumable(world, b, 'grapple')) return true; } // grapple is an escape: the bot drops again after bot_roof_s
+  if (ex && near.length) { if (has(b, 'smoke')) return useConsumable(world, b, 'smoke'); if (has(b, 'grapple') && useConsumable(world, b, 'grapple')) return true;
+    if (has(b, 'rope') && near.some(s => dist(s, b) < T.bot_threat_radius * 0.7)) return useConsumable(world, b, 'rope'); if (has(b, 'caltrops')) return useConsumable(world, b, 'caltrops'); } // #254 traps slow a chaser // grapple is an escape: the bot drops again after bot_roof_s
   if (ex && !near.length && has(b, 'disguise')) return useConsumable(world, b, 'disguise');
   if (has(b, 'kunai') && t.alive && canSee(world, b, t)) { const d = dist(b, t); // harass the target when a strike would be unwise
     if (d >= T.bot_kunai_min && d <= T.bot_kunai_max && fightScore(world, b, t) < T.bot_fight_min) { b.dir = { x: (t.x - b.x) / d, y: (t.y - b.y) / d }; return useConsumable(world, b, 'kunai', { x: t.x, y: t.y }); } }
@@ -102,6 +109,10 @@ export function updateBot(world, b, dt) {
     if (b.onRoof) { b.ai.roofT = (b.ai.roofT ?? 0) + dt; step(b, { x: 0, y: 0, interact: b.ai.roofT > T.bot_roof_s }, dt, world.village, T); if (!b.onRoof) b.ai.roofT = 0; return; } // grappled to a roof: wait a moment, then climb down
     if (tryDodge(world, b)) return;
     b.ai.kitT -= dt; if (b.ai.kitT <= 0) { b.ai.kitT = T.bot_kit_check_s; if (useKit(world, b, t)) { b.ai.lastKit = world.time; b.ai.kitT = T.bot_kit_gap_s; } }
+    if (b.ai.retreatUntil > world.time) { // #251 hurt after a strike: break away from the nearest samurai (or the target) and blend back in
+      const s = seenSamurai(world, b).sort((p, q) => dist(p, b) - dist(q, b))[0] ?? t, d = toward(s, b); step(b, { ...d, run: true }, dt, world.village, T); return;
+    }
+    if (exposed(world, b) && b.hp <= b.maxHp * T.bot_retreat_hp && seenSamurai(world, b).some(s => dist(s, b) < T.bot_threat_radius)) { b.ai.retreatUntil = world.time + T.bot_retreat_s; return; }
     if (t.alive && canSee(world, b, t)) { // hunt
       const d = toward(b, t), dist2 = Math.hypot(d.x, d.y);
       // #72 / #170: wait for an opening instead of beelining. Commit only when the fight score is good, or after bot_wait_max_s of waiting.
@@ -128,11 +139,13 @@ export function updateBot(world, b, dt) {
     else step(b, { ...d, run: true }, dt, world.village, T);
     return;
   }
+  const call = world.calls.find(k => world.time - k.t < 1.5 && !(k.heard ??= new Set()).has(b.id) && dist(k, b) <= k.r && k.src !== b); // #254/#260 a whistle or a dog bark: go and look
+  if (call) { call.heard.add(b.id); b.lead = { x: call.x, y: call.y, t: world.time + T.bot_call_s - T.bot_lead_s, call: true }; }
   if (!t.alive) return;
   // #92 lead: a pinged ninja we cannot see is a lead too; after losing sight, go to where it was last known for bot_lead_s, then return to the target.
   const heard = world.entities.filter(e => e.alive && e.role !== 'samurai' && e.role !== 'target' && e.pingUntil > world.time && dist(e, t) <= T.bot_chase_leash).sort((p, q) => dist(p, b) - dist(q, b))[0];
   if (heard && T.bot_lead_on_ping) b.lead = { x: heard.x, y: heard.y, t: world.time };
-  if (b.lead && world.time - b.lead.t < T.bot_lead_s && dist(b.lead, t) <= T.bot_chase_leash) {
+  if (b.lead && world.time - b.lead.t < T.bot_lead_s && (b.lead.call || dist(b.lead, t) <= T.bot_chase_leash)) {
     b.aiState = 'lost'; const d = toward(b, b.lead), dist2 = Math.hypot(d.x, d.y);
     if (dist2 > T.civ_arrive) { b.dir = { x: d.x / dist2, y: d.y / dist2 }; step(b, { ...d, run: dist2 > 6 }, dt, world.village, T); return; }
     const ang = Math.atan2(b.dir.y, b.dir.x) + Math.sin(world.time * T.bot_scan_speed * 2 + b.id) * T.bot_scan_rad * dt * 3; b.dir = { x: Math.cos(ang), y: Math.sin(ang) }; step(b, { x: 0, y: 0 }, dt, world.village, T); return; // searching on the spot
@@ -143,6 +156,7 @@ export function updateBot(world, b, dt) {
   if (sus && Math.hypot(sus.x - t.x, sus.y - t.y) <= T.bot_escort_leash * 1.5) {
     b.aiState = 'lost';
     const d = toward(b, sus), dist2 = Math.hypot(d.x, d.y); b.dir = { x: d.x / (dist2 || 1), y: d.y / (dist2 || 1) };
+    if (dist2 <= T.bot_inspect_dist && T.bot_inspect_use) useAbility(world, b, 'inspect', { x: sus.x, y: sus.y }); // #253 a close look: a disguised ninja is revealed to this samurai
     step(b, dist2 > T.bot_inspect_dist ? { ...d, run: false } : { x: 0, y: 0 }, dt, world.village, T); return;
   }
   if (world.time - (t.hurtAt ?? -99) < T.bot_alarm_s) { // target under attack: turn towards it and look for the attacker
@@ -158,7 +172,8 @@ export function updateBot(world, b, dt) {
     else { const base = Math.atan2(sc.y - t.y, sc.x - t.x), ang = base + Math.sin(world.time * T.bot_scan_speed + b.id) * T.bot_scan_rad; b.dir = { x: Math.cos(ang), y: Math.sin(ang) }; step(b, { x: 0, y: 0 }, dt, world.village, T); }
     return;
   }
-  if (shouldHunt(world, b)) { hunt(world, b, dt); return; } // #225
+  if (shouldHunt(world, b)) { // #225 / #261: with an escort in place, some bots patrol the whole village instead of staying near the target
+    b.patrol ??= world.rand() < T.bot_patrol_share; if (b.patrol) patrol(world, b, dt); else hunt(world, b, dt); return; }
   b.hunt = null;
   const dt2 = Math.hypot(t.x - b.x, t.y - b.y), a = (b.id * 2.4) % (Math.PI * 2);
   const spot = { x: t.x + Math.cos(a) * T.bot_escort_ring, y: t.y + Math.sin(a) * T.bot_escort_ring }, d = toward(b, spot);

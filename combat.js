@@ -21,7 +21,7 @@ export function attack(world, a, aim = null) {
   a.cd.attack = world.time + T.attack_cooldown_s; a.attackUntil = world.time + T.attack_flash_s; a.swingUntil = world.time + T.attack_root_s; a.swipeAt = world.time; a.armedAt = world.time; // rooted while swinging (#54); swipeAt drives the arc (#62)
   emitNoise(world, a, 'combat');
   for (const v of world.entities) {
-    if (v === a || !v.alive || v.onRoof !== a.onRoof) continue;
+    if (v === a || !v.alive || v.role === 'dog' || v.onRoof !== a.onRoof) continue;
     const dx = v.x - a.x, dy = v.y - a.y;
     if (a.role === 'samurai' && v.unit.samurai_immune) continue; // data flag: the target they guard
     if (Math.hypot(dx, dy) > u.sword_range + hitPad(world, v) || angleBetween(a.dir.x, a.dir.y, dx, dy) > u.sword_arc_deg / 2) continue;

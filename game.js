@@ -8,6 +8,7 @@ import { updateNoise } from './noise.js';
 import { updateDoors } from './vision.js';
 import { attack, updateReveals } from './combat.js';
 import { updateSuspicion } from './suspicion.js';
+import { updateEvents } from './events.js';
 import { regen } from './world.js';
 import { useAbility, cooldownLeft } from './abilities.js';
 import { useConsumable, updateConsumables } from './consumables.js';
@@ -60,9 +61,9 @@ function startRound(c) {
   const p = world.player; world.match = match; if (match) { match.role = p.role; match.counted = false; }
   input.selected = null;
   // Bar: abilities marked slot "first" (ninja Dodge roll, #171), Attack, other abilities, then consumables. All from data.
-  const ab = world.watch ? [] : p.unit.abilities.map(id => data.abilities[id]).filter(a => a.enabled !== false).map(a => ({ id: a.id, label: a.name, key: a.key, first: a.slot === 'first', aim: a.aim, needsTarget: ['mark', 'order_target'].includes(a.effect), tip: () => tipLines(a, T) }));
+  const ab = world.watch ? [] : p.unit.abilities.map(id => data.abilities[id]).filter(a => a.enabled !== false).map(a => ({ id: a.id, label: a.name, key: a.key, first: a.slot === 'first', aim: a.aim, needsTarget: ['mark', 'order_target', 'inspect'].includes(a.effect), tip: () => tipLines(a, T) }));
   input.setSlots(world.watch ? [] : [...ab.filter(s => s.first), { ...ATTACK_SLOT, tip: () => tipLines(ATTACK_ROW, T, { attack: true }) }, ...ab.filter(s => !s.first),
-    ...(world.watch ? [] : p.loadout ?? []).map(l => ({ id: l.id, label: data.consumables[l.id].name, aim: data.consumables[l.id].aim, needsTarget: ['lure', 'projectile'].includes(data.consumables[l.id].effect), tip: () => tipLines(data.consumables[l.id], T, { charges: l.charges }) }))]);
+    ...(world.watch ? [] : p.loadout ?? []).map(l => ({ id: l.id, label: data.consumables[l.id].name, aim: data.consumables[l.id].aim, needsTarget: ['lure', 'projectile', 'whistle'].includes(data.consumables[l.id].effect), tip: () => tipLines(data.consumables[l.id], T, { charges: l.charges }) }))]);
   if (world.watch) world.debug = { ...(world.debug ?? {}) };
   showTeamBanner(world);
   window.__kk = { world, player: p, village: world.village }; // debug/test hook
@@ -82,7 +83,7 @@ function update(dt) {
     const tap = input.consumeTap(); if (tap) useSlot(tap.slot, tap);
   } else { cycle = cycle || !!input.consumeAttack(); input.consumeTap(); }
   for (const e of world.entities) if (e.alive) { if (e.bot) updateBot(world, e, dt); else if (e.ai) updateCivilian(world, e, dt); }
-  updateConsumables(world, dt); updateTarget(world, dt); regen(world, dt); updateNoise(world); updateDoors(world); updateReveals(world); updateSuspicion(world, dt);
+  updateConsumables(world, dt); updateEvents(world, dt); updateTarget(world, dt); regen(world, dt); updateNoise(world); updateDoors(world); updateReveals(world); updateSuspicion(world, dt);
   if (!p.alive && !world.watch && !world.deathShown) { world.deathShown = true; input.clearSelection(); showDeathBanner(world); } // #205
   updateView(world, cycle); cycle = false;
   checkWin(world);
@@ -105,7 +106,7 @@ function frame(now = last) {
     const p = world.player, v = world.view;
     for (const s of input.slots) {
       if (s.id === 'attack') { const cd = cooldownLeft(world, p, 'attack'); input.slotState('attack', cd > 0 ? cd.toFixed(1) : '', cd <= 0 && p.alive, cd / T.attack_cooldown_s); }
-      else if (!data.abilities[s.id]) { const n = p.loadout.find(l => l.id === s.id).charges; input.slotState(s.id, '×' + n, n > 0 && p.alive); }
+      else if (!data.abilities[s.id]) { const l = p.loadout.find(l => l.id === s.id), n = l.charges; input.slotState(s.id, '', n > 0 && p.alive, 0, { n, max: l.max ?? n }); }
       else { const cd = cooldownLeft(world, p, s.id); input.slotState(s.id, cd > 0 ? Math.ceil(cd) : '', cd <= 0 && p.alive, cd / (data.abilities[s.id].cooldown_s || 1)); }
     }
     input.setInteract(p.alive && !world.watch && !p.channel && !world.winner ? availableInteract(p, world.village, T) : null);

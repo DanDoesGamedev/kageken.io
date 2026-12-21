@@ -1,0 +1,70 @@
+[
+ {
+  "id": "tree",
+  "style": "tree",
+  "r": 1.1,
+  "solid": false,
+  "cover": false,
+  "scatter": 3,
+  "desc": "Decor"
+ },
+ {
+  "id": "well",
+  "style": "well",
+  "r": 0.9,
+  "solid": true,
+  "cover": false,
+  "scatter": 0,
+  "desc": "Stone well"
+ },
+ {
+  "id": "crate",
+  "style": "crate",
+  "r": 0.6,
+  "solid": true,
+  "cover": true,
+  "scatter": 3,
+  "street": 3,
+  "desc": "Crate: blocks movement and sight"
+ },
+ {
+  "id": "barrel",
+  "style": "barrel",
+  "r": 0.45,
+  "solid": true,
+  "cover": true,
+  "scatter": 3,
+  "street": 3,
+  "desc": "Barrel: blocks movement and sight"
+ },
+ {
+  "id": "stall",
+  "style": "stall",
+  "r": 1.2,
+  "solid": true,
+  "cover": true,
+  "scatter": 1,
+  "street": 2,
+  "desc": "Market stall: blocks movement and sight"
+ },
+ {
+  "id": "lantern",
+  "style": "lantern",
+  "r": 0.25,
+  "solid": false,
+  "cover": false,
+  "scatter": 0,
+  "street": 3,
+  "desc": "Decor"
+ },
+ {
+  "id": "laundry",
+  "style": "laundry",
+  "r": 1.6,
+  "solid": false,
+  "cover": false,
+  "scatter": 1,
+  "street": 1,
+  "desc": "Decor"
+ }
+]

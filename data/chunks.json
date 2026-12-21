@@ -23,6 +23,11 @@
     "x": 8,
     "y": 11,
     "open": false
+   },
+   {
+    "x": 8,
+    "y": 3,
+    "open": false
    }
   ],
   "interior": {
@@ -74,6 +79,11 @@
     "x": 8,
     "y": 4,
     "open": false
+   },
+   {
+    "x": 8,
+    "y": 12,
+    "open": false
    }
   ],
   "interior": {
@@ -98,6 +108,718 @@
    {
     "x": 3,
     "y": 2
+   }
+  ]
+ },
+ {
+  "id": "long_house_n",
+  "kind": "building",
+  "side": "n",
+  "weight": 2,
+  "size": [
+   16,
+   16
+  ],
+  "roof": {
+   "height": 1,
+   "grapple": true
+  },
+  "walls": [
+   1,
+   5,
+   14,
+   7
+  ],
+  "doors": [
+   {
+    "x": 4,
+    "y": 11,
+    "open": false
+   },
+   {
+    "x": 11,
+    "y": 11,
+    "open": false
+   },
+   {
+    "x": 8,
+    "y": 5,
+    "open": false
+   }
+  ],
+  "interior": {
+   "rect": [
+    2,
+    6,
+    12,
+    5
+   ]
+  },
+  "ladders": [
+   {
+    "x": 15,
+    "y": 9
+   }
+  ],
+  "waypoints": [
+   {
+    "x": 8,
+    "y": 13
+   },
+   {
+    "x": 2,
+    "y": 13
+   },
+   {
+    "x": 14,
+    "y": 13
+   }
+  ]
+ },
+ {
+  "id": "hut_n",
+  "kind": "building",
+  "side": "n",
+  "weight": 2,
+  "size": [
+   16,
+   16
+  ],
+  "roof": {
+   "height": 1,
+   "grapple": true
+  },
+  "walls": [
+   5,
+   5,
+   6,
+   6
+  ],
+  "doors": [
+   {
+    "x": 8,
+    "y": 10,
+    "open": false
+   },
+   {
+    "x": 8,
+    "y": 5,
+    "open": false
+   }
+  ],
+  "interior": {
+   "rect": [
+    6,
+    6,
+    4,
+    4
+   ]
+  },
+  "ladders": [
+   {
+    "x": 11,
+    "y": 8
+   }
+  ],
+  "waypoints": [
+   {
+    "x": 8,
+    "y": 12
+   },
+   {
+    "x": 4,
+    "y": 12
+   }
+  ]
+ },
+ {
+  "id": "tall_house_n",
+  "kind": "building",
+  "side": "n",
+  "weight": 2,
+  "size": [
+   16,
+   16
+  ],
+  "roof": {
+   "height": 1,
+   "grapple": true
+  },
+  "walls": [
+   4,
+   1,
+   8,
+   11
+  ],
+  "doors": [
+   {
+    "x": 6,
+    "y": 11,
+    "open": false
+   },
+   {
+    "x": 9,
+    "y": 1,
+    "open": false
+   }
+  ],
+  "interior": {
+   "rect": [
+    5,
+    2,
+    6,
+    9
+   ]
+  },
+  "ladders": [
+   {
+    "x": 12,
+    "y": 9
+   }
+  ],
+  "waypoints": [
+   {
+    "x": 8,
+    "y": 13
+   },
+   {
+    "x": 14,
+    "y": 13
+   }
+  ]
+ },
+ {
+  "id": "shop_n",
+  "kind": "building",
+  "side": "n",
+  "weight": 3,
+  "size": [
+   16,
+   16
+  ],
+  "roof": {
+   "height": 1,
+   "grapple": true
+  },
+  "walls": [
+   2,
+   4,
+   12,
+   8
+  ],
+  "doors": [
+   {
+    "x": 5,
+    "y": 11,
+    "open": false
+   },
+   {
+    "x": 11,
+    "y": 11,
+    "open": false
+   },
+   {
+    "x": 8,
+    "y": 4,
+    "open": false
+   }
+  ],
+  "interior": {
+   "rect": [
+    3,
+    5,
+    10,
+    6
+   ]
+  },
+  "ladders": [
+   {
+    "x": 14,
+    "y": 9
+   }
+  ],
+  "waypoints": [
+   {
+    "x": 8,
+    "y": 13
+   },
+   {
+    "x": 3,
+    "y": 13
+   }
+  ]
+ },
+ {
+  "id": "annex_n",
+  "kind": "building",
+  "side": "n",
+  "weight": 2,
+  "size": [
+   16,
+   16
+  ],
+  "roof": {
+   "height": 1,
+   "grapple": true
+  },
+  "walls": [
+   3,
+   6,
+   10,
+   6
+  ],
+  "doors": [
+   {
+    "x": 5,
+    "y": 11,
+    "open": false
+   },
+   {
+    "x": 11,
+    "y": 11,
+    "open": false
+   }
+  ],
+  "interior": {
+   "rect": [
+    4,
+    7,
+    8,
+    4
+   ]
+  },
+  "ladders": [
+   {
+    "x": 13,
+    "y": 9
+   }
+  ],
+  "waypoints": [
+   {
+    "x": 8,
+    "y": 13
+   }
+  ]
+ },
+ {
+  "id": "twin_n",
+  "kind": "building",
+  "side": "n",
+  "weight": 1,
+  "size": [
+   16,
+   16
+  ],
+  "roof": {
+   "height": 1,
+   "grapple": true
+  },
+  "walls": [
+   1,
+   3,
+   14,
+   9
+  ],
+  "doors": [
+   {
+    "x": 4,
+    "y": 11,
+    "open": false
+   },
+   {
+    "x": 11,
+    "y": 11,
+    "open": false
+   },
+   {
+    "x": 4,
+    "y": 3,
+    "open": false
+   },
+   {
+    "x": 11,
+    "y": 3,
+    "open": false
+   }
+  ],
+  "interior": {
+   "rect": [
+    2,
+    4,
+    12,
+    7
+   ]
+  },
+  "ladders": [
+   {
+    "x": 15,
+    "y": 10
+   }
+  ],
+  "waypoints": [
+   {
+    "x": 8,
+    "y": 13
+   },
+   {
+    "x": 2,
+    "y": 13
+   }
+  ]
+ },
+ {
+  "id": "long_house_s",
+  "kind": "building",
+  "side": "s",
+  "weight": 2,
+  "size": [
+   16,
+   16
+  ],
+  "roof": {
+   "height": 1,
+   "grapple": true
+  },
+  "walls": [
+   1,
+   4,
+   14,
+   7
+  ],
+  "doors": [
+   {
+    "x": 4,
+    "y": 4,
+    "open": false
+   },
+   {
+    "x": 11,
+    "y": 4,
+    "open": false
+   },
+   {
+    "x": 8,
+    "y": 10,
+    "open": false
+   }
+  ],
+  "interior": {
+   "rect": [
+    2,
+    5,
+    12,
+    5
+   ]
+  },
+  "ladders": [
+   {
+    "x": 15,
+    "y": 5
+   }
+  ],
+  "waypoints": [
+   {
+    "x": 8,
+    "y": 3
+   },
+   {
+    "x": 2,
+    "y": 3
+   },
+   {
+    "x": 14,
+    "y": 3
+   }
+  ]
+ },
+ {
+  "id": "hut_s",
+  "kind": "building",
+  "side": "s",
+  "weight": 2,
+  "size": [
+   16,
+   16
+  ],
+  "roof": {
+   "height": 1,
+   "grapple": true
+  },
+  "walls": [
+   5,
+   5,
+   6,
+   6
+  ],
+  "doors": [
+   {
+    "x": 8,
+    "y": 5,
+    "open": false
+   },
+   {
+    "x": 8,
+    "y": 10,
+    "open": false
+   }
+  ],
+  "interior": {
+   "rect": [
+    6,
+    6,
+    4,
+    4
+   ]
+  },
+  "ladders": [
+   {
+    "x": 11,
+    "y": 6
+   }
+  ],
+  "waypoints": [
+   {
+    "x": 8,
+    "y": 4
+   },
+   {
+    "x": 4,
+    "y": 4
+   }
+  ]
+ },
+ {
+  "id": "tall_house_s",
+  "kind": "building",
+  "side": "s",
+  "weight": 2,
+  "size": [
+   16,
+   16
+  ],
+  "roof": {
+   "height": 1,
+   "grapple": true
+  },
+  "walls": [
+   4,
+   4,
+   8,
+   11
+  ],
+  "doors": [
+   {
+    "x": 6,
+    "y": 4,
+    "open": false
+   },
+   {
+    "x": 9,
+    "y": 14,
+    "open": false
+   }
+  ],
+  "interior": {
+   "rect": [
+    5,
+    5,
+    6,
+    9
+   ]
+  },
+  "ladders": [
+   {
+    "x": 12,
+    "y": 5
+   }
+  ],
+  "waypoints": [
+   {
+    "x": 8,
+    "y": 3
+   },
+   {
+    "x": 14,
+    "y": 3
+   }
+  ]
+ },
+ {
+  "id": "shop_s",
+  "kind": "building",
+  "side": "s",
+  "weight": 3,
+  "size": [
+   16,
+   16
+  ],
+  "roof": {
+   "height": 1,
+   "grapple": true
+  },
+  "walls": [
+   2,
+   4,
+   12,
+   8
+  ],
+  "doors": [
+   {
+    "x": 5,
+    "y": 4,
+    "open": false
+   },
+   {
+    "x": 11,
+    "y": 4,
+    "open": false
+   },
+   {
+    "x": 8,
+    "y": 11,
+    "open": false
+   }
+  ],
+  "interior": {
+   "rect": [
+    3,
+    5,
+    10,
+    6
+   ]
+  },
+  "ladders": [
+   {
+    "x": 14,
+    "y": 5
+   }
+  ],
+  "waypoints": [
+   {
+    "x": 8,
+    "y": 3
+   },
+   {
+    "x": 3,
+    "y": 3
+   }
+  ]
+ },
+ {
+  "id": "annex_s",
+  "kind": "building",
+  "side": "s",
+  "weight": 2,
+  "size": [
+   16,
+   16
+  ],
+  "roof": {
+   "height": 1,
+   "grapple": true
+  },
+  "walls": [
+   3,
+   4,
+   10,
+   6
+  ],
+  "doors": [
+   {
+    "x": 5,
+    "y": 4,
+    "open": false
+   },
+   {
+    "x": 11,
+    "y": 4,
+    "open": false
+   }
+  ],
+  "interior": {
+   "rect": [
+    4,
+    5,
+    8,
+    4
+   ]
+  },
+  "ladders": [
+   {
+    "x": 13,
+    "y": 5
+   }
+  ],
+  "waypoints": [
+   {
+    "x": 8,
+    "y": 3
+   }
+  ]
+ },
+ {
+  "id": "twin_s",
+  "kind": "building",
+  "side": "s",
+  "weight": 1,
+  "size": [
+   16,
+   16
+  ],
+  "roof": {
+   "height": 1,
+   "grapple": true
+  },
+  "walls": [
+   1,
+   4,
+   14,
+   9
+  ],
+  "doors": [
+   {
+    "x": 4,
+    "y": 4,
+    "open": false
+   },
+   {
+    "x": 11,
+    "y": 4,
+    "open": false
+   },
+   {
+    "x": 4,
+    "y": 12,
+    "open": false
+   },
+   {
+    "x": 11,
+    "y": 12,
+    "open": false
+   }
+  ],
+  "interior": {
+   "rect": [
+    2,
+    5,
+    12,
+    7
+   ]
+  },
+  "ladders": [
+   {
+    "x": 15,
+    "y": 4
+   }
+  ],
+  "waypoints": [
+   {
+    "x": 8,
+    "y": 3
+   },
+   {
+    "x": 2,
+    "y": 3
    }
   ]
  },

@@ -1,6 +1,96 @@
 [
-  { "id": "yell", "enabled": true, "aim": "a person", "desc": "Shout at someone. A ninja is marked for all samurai for 30 s; a civilian is unaffected.", "use": "Tap the slot, then tap a person you can see within range. Cooldown starts on a hit or a miss.", "name": "Yell (mark)", "cooldown_s": 90, "cooldown_on_miss": true, "effect": "mark", "duration": "mark_duration_s", "targets": "ninja", "anim": { "kind": "shout" } },
-  { "id": "direct_target", "enabled": true, "aim": "the ground, or the target to stop it", "desc": "Order the target to stop or move. Ignored while it cowers.", "use": "Tap the slot, then tap the ground (move) or the target (stop / go).", "name": "Direct target", "cooldown_s": 0, "effect": "order_target", "orders": ["stop", "move"], "anim": { "kind": "order" } },
-  { "id": "dodge", "enabled": true, "desc": "Quick 4-tile roll along your facing: slow, fast, slow. No invulnerability. Samurai who see it know you're a ninja for 5 s.", "use": "Press Q or tap the slot. Can't attack mid-roll.", "name": "Dodge roll", "cooldown_s": 5, "effect": "dodge", "distance": "dodge_distance", "duration_s": "dodge_s", "reveal_s": "dodge_reveal_s", "slot": "first", "key": "Q", "anim": { "kind": "puff", "s": 0.35 } },
-  { "id": "clear_area", "enabled": true, "desc": "Nearby civilians flee. Ninja who stay are exposed.", "use": "Tap the slot. Fires at once.", "name": "Clear area", "cooldown_s": 75, "effect": "flee", "radius": 12, "max_delay_s": 2, "anim": { "kind": "ring", "s": 0.9 } }
+  {
+    "id": "yell",
+    "enabled": true,
+    "aim": "a person",
+    "desc": "Shout at someone. A ninja is marked for all samurai for 30 s; a civilian is unaffected.",
+    "use": "Tap the slot, then tap a person you can see within range. Cooldown starts on a hit or a miss.",
+    "name": "Yell (mark)",
+    "cooldown_s": 90,
+    "cooldown_on_miss": true,
+    "effect": "mark",
+    "duration": "mark_duration_s",
+    "targets": "ninja",
+    "anim": {
+      "kind": "shout"
+    }
+  },
+  {
+    "id": "direct_target",
+    "enabled": true,
+    "aim": "the ground, or the target to stop it",
+    "desc": "Order the target to stop or move. Ignored while it cowers.",
+    "use": "Tap the slot, then tap the ground (move) or the target (stop / go).",
+    "name": "Direct target",
+    "cooldown_s": 0,
+    "effect": "order_target",
+    "orders": [
+      "stop",
+      "move"
+    ],
+    "anim": {
+      "kind": "order"
+    }
+  },
+  {
+    "id": "dodge",
+    "enabled": true,
+    "desc": "Quick 4-tile roll along your facing: slow, fast, slow. No invulnerability. Samurai who see it know you're a ninja for 5 s.",
+    "use": "Press Q or tap the slot. Can't attack mid-roll.",
+    "name": "Dodge roll",
+    "cooldown_s": 5,
+    "effect": "dodge",
+    "distance": "dodge_distance",
+    "duration_s": "dodge_s",
+    "reveal_s": "dodge_reveal_s",
+    "slot": "first",
+    "key": "Q",
+    "anim": {
+      "kind": "puff",
+      "s": 0.35
+    }
+  },
+  {
+    "id": "clear_area",
+    "enabled": true,
+    "desc": "Nearby civilians flee. Ninja who stay are exposed.",
+    "use": "Tap the slot. Fires at once.",
+    "name": "Clear area",
+    "cooldown_s": 75,
+    "effect": "flee",
+    "radius": 12,
+    "max_delay_s": 2,
+    "anim": {
+      "kind": "ring",
+      "s": 0.9
+    }
+  },
+  {
+    "id": "chat",
+    "enabled": true,
+    "name": "Fake chat",
+    "key": "C",
+    "desc": "Pretend to chat: you vibrate and a symbol bubble shows, like a civilian. Small noise. Nearby civilians may answer.",
+    "use": "Tap the slot or press C.",
+    "cooldown_s": 10,
+    "effect": "chat",
+    "anim": {
+      "kind": "puff",
+      "s": 0.5
+    }
+  },
+  {
+    "id": "inspect",
+    "enabled": true,
+    "aim": "a person close by",
+    "name": "Check",
+    "desc": "Look closely at one person within 3 tiles. A ninja in disguise is revealed to you for 10 s; a civilian is just a civilian.",
+    "use": "Tap the slot, then tap a person close to you.",
+    "cooldown_s": 8,
+    "effect": "inspect",
+    "anim": {
+      "kind": "ring",
+      "s": 0.5
+    }
+  }
 ]

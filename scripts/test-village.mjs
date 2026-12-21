@@ -4,7 +4,7 @@ import { FILES, resolve } from '../data.js';
 import { generateVillage } from '../village.js';
 const read = n => JSON.parse(readFileSync(new URL(`../data/${n}.json`, import.meta.url)));
 const tunables = read('tunables');
-const data = { tunables, chunks: Object.fromEntries(read('chunks').map(c => [c.id, resolve(c, tunables)])) };
+const data = { tunables, chunks: Object.fromEntries(read('chunks').map(c => [c.id, resolve(c, tunables)])), props: Object.fromEntries(read('props').map(c => [c.id, resolve(c, tunables)])) };
 let tight = 0, alleys = 0, bld = 0;
 let min = 1e9, max = 0, fail = 0;
 for (let i = 0; i < 200; i++) {

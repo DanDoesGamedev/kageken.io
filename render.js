@@ -26,6 +26,9 @@ export function draw(ctx, canvas, world, cam, input) {
   for (const e of shown) if (e.onRoof) drawFacingCone(ctx, world, e);
   for (const e of shown) if (e.onRoof) drawEntity(ctx, world, e, inCloud(world, e));
   if (p.role === 'samurai') for (const e of shown) if ((e.sus?.[p.id] ?? 0) > 0.08) drawSuspicion(ctx, world, e, e.sus[p.id]);
+  for (const e of shown) if (e.chatUntil > world.time) drawChat(ctx, world, e);
+  for (const e of world.entities) if (e.alive && e.role === 'dog' && e.barkAt !== undefined) drawBark(ctx, world, e, p);
+  if (p.role === 'ninja') for (const tr of world.traps ?? []) { ctx.save(); ctx.globalAlpha = T.trap_hint_alpha; ctx.strokeStyle = T.ink; ctx.lineWidth = 0.12; ctx.setLineDash([0.25, 0.25]); ctx.beginPath(); ctx.arc(tr.x, tr.y, tr.r, 0, 7); ctx.stroke(); ctx.restore(); } // only ninja see traps
   for (const e of shown) if (e.role === 'civilian' && (e.ai?.state === 'scared' || e.ai?.state === 'flee')) drawPanic(ctx, world, e);
   if (world.debug?.ai && !world.online) for (const e of shown) if (e.bot && e.role === 'samurai' && e.aiState) drawAiState(ctx, world, e); // #91 debug overlay
   for (const c of world.clouds) { ctx.fillStyle = 'rgba(120,120,120,0.55)'; ctx.beginPath(); ctx.arc(c.x, c.y, c.r, 0, 7); ctx.fill(); }
@@ -75,7 +78,24 @@ function drawMap(ctx, world) {
     ctx.fillStyle = T.accent; for (const dr of b.doors) ctx.fillRect(dr.x - 1, dr.y, 2, 1);
     ctx.fillStyle = '#e8dfc8'; for (const l of b.ladders) ctx.fillRect(l.x, l.y, 1, 2);
   }
+  drawProps(ctx, world);
   for (const l of world.lures) if (l.until > world.time) { ctx.strokeStyle = T.accent; ctx.lineWidth = 0.2; ctx.beginPath(); ctx.arc(l.x, l.y, 1, 0, 7); ctx.stroke(); }
+}
+
+// #262 props: drawn from data rows (`style`), flat paper-and-ink shapes.
+function drawProps(ctx, world) {
+  const T = world.T, rows = world.data.props ?? {}; ctx.save(); ctx.lineWidth = 0.12; ctx.strokeStyle = T.ink;
+  for (const p of world.village.props ?? []) {
+    const st = rows[p.type]?.style, x = p.x, y = p.y, r = p.r;
+    if (st === 'tree') { ctx.fillStyle = '#9aa17a'; ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fill(); ctx.stroke(); ctx.fillStyle = '#7d6f5a'; ctx.beginPath(); ctx.arc(x, y, 0.2, 0, 7); ctx.fill(); }
+    else if (st === 'well') { ctx.fillStyle = '#b8ae94'; ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fill(); ctx.stroke(); ctx.fillStyle = '#6f8ea0'; ctx.beginPath(); ctx.arc(x, y, r * 0.55, 0, 7); ctx.fill(); }
+    else if (st === 'crate') { ctx.fillStyle = '#a9895a'; ctx.fillRect(x - r, y - r, r * 2, r * 2); ctx.strokeRect(x - r, y - r, r * 2, r * 2); ctx.beginPath(); ctx.moveTo(x - r, y - r); ctx.lineTo(x + r, y + r); ctx.moveTo(x + r, y - r); ctx.lineTo(x - r, y + r); ctx.stroke(); }
+    else if (st === 'barrel') { ctx.fillStyle = '#8a6a4a'; ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fill(); ctx.stroke(); ctx.beginPath(); ctx.arc(x, y, r * 0.6, 0, 7); ctx.stroke(); }
+    else if (st === 'stall') { ctx.fillStyle = T.accent; ctx.fillRect(x - r, y - r * 0.6, r * 2, r * 1.2); ctx.strokeRect(x - r, y - r * 0.6, r * 2, r * 1.2); ctx.fillStyle = T.background; for (let i = -r + 0.3; i < r; i += 0.6) ctx.fillRect(x + i, y - r * 0.6, 0.3, r * 1.2); }
+    else if (st === 'lantern') { ctx.fillStyle = '#e9b44c'; ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fill(); ctx.stroke(); }
+    else if (st === 'laundry') { ctx.beginPath(); ctx.moveTo(x - r, y); ctx.lineTo(x + r, y); ctx.stroke(); ctx.fillStyle = T.background; for (const k of [-0.9, 0, 0.9]) ctx.fillRect(x + k - 0.25, y, 0.5, 0.7); }
+  }
+  ctx.restore();
 }
 
 // #69: the target is always on a samurai's screen (unless in smoke); a ninja sees it only in its own cone and line of sight.
@@ -99,9 +119,15 @@ function drawRoute(ctx, world, viewer) {
 // Timing: the swing is `swipe_swing_frac` of swipe_vis_s, the rest is the return. In the swing, the first `swipe_fast_time` of the time covers `swipe_fast_arc` (85 %) of the arc, the rest is slower but still fast.
 const lerp = (a, b, k) => a + (b - a) * k, ease = k => 1 - (1 - k) * (1 - k);
 const heldPose = (world, e) => { const a = Math.atan2(e.dir.y, e.dir.x), r = bodyR(world, e) * 0.9; return { ha: a + 0.9, hr: 0.45, ta: a - 0.5, tr: 0.45 + world.T.sword_len, r }; }; // hand and tip as polar points round the body
-function drawBlade(ctx, world, e, p, alpha = 1, wt = 1) {
-  const T = world.T; ctx.save(); ctx.globalAlpha = alpha; ctx.strokeStyle = T.ink; ctx.lineWidth = T.sword_w * wt; ctx.lineCap = 'round';
-  ctx.beginPath(); ctx.moveTo(e.x + Math.cos(p.ha) * p.hr, e.y + Math.sin(p.ha) * p.hr); ctx.lineTo(e.x + Math.cos(p.ta) * p.tr, e.y + Math.sin(p.ta) * p.tr); ctx.stroke(); ctx.restore();
+function drawBlade(ctx, world, e, p, alpha = 1, wt = 1) { // #267 a sword: grip, guard (tsuba) and a pale blade with an ink edge
+  const T = world.T, hx = e.x + Math.cos(p.ha) * p.hr, hy = e.y + Math.sin(p.ha) * p.hr, tx = e.x + Math.cos(p.ta) * p.tr, ty = e.y + Math.sin(p.ta) * p.tr;
+  const L = Math.hypot(tx - hx, ty - hy) || 1, ux = (tx - hx) / L, uy = (ty - hy) / L, grip = Math.min(T.sword_grip, L * 0.4), gx = hx + ux * grip, gy = hy + uy * grip, w = T.sword_w * wt;
+  ctx.save(); ctx.globalAlpha = alpha; ctx.lineCap = 'round';
+  ctx.strokeStyle = T.ink; ctx.lineWidth = w * 1.9; ctx.beginPath(); ctx.moveTo(gx, gy); ctx.lineTo(tx, ty); ctx.stroke(); // blade edge
+  ctx.strokeStyle = T.block_color; ctx.lineWidth = w * 0.9; ctx.beginPath(); ctx.moveTo(gx, gy); ctx.lineTo(tx, ty); ctx.stroke(); // blade face
+  ctx.strokeStyle = T.accent; ctx.lineWidth = w * 1.7; ctx.beginPath(); ctx.moveTo(hx, hy); ctx.lineTo(gx, gy); ctx.stroke(); // wrapped grip
+  ctx.strokeStyle = T.ink; ctx.lineWidth = w * 1.1; ctx.lineCap = 'butt'; const gw = T.sword_guard * wt; ctx.beginPath(); ctx.moveTo(gx - uy * gw, gy + ux * gw); ctx.lineTo(gx + uy * gw, gy - ux * gw); ctx.stroke(); // guard
+  ctx.restore();
 }
 // Swing progress 0..1 of the arc at swing time u (0..1): fast first, then slower.
 export const swingArc = (T, u) => u < T.swipe_fast_time ? T.swipe_fast_arc * (u / T.swipe_fast_time) : T.swipe_fast_arc + (1 - T.swipe_fast_arc) * ((u - T.swipe_fast_time) / (1 - T.swipe_fast_time));
@@ -188,14 +214,21 @@ function drawFacingCone(ctx, world, e) {
 }
 export function drawEntity(ctx, world, e, outline = false) {
   if (e.sprinting && !outline) drawSprintStreaks(ctx, world, e);
-  if (!e.roll) return drawEntityBody(ctx, world, e, outline);
+  if (!e.roll) { // #266 bob and wobble while moving, scaled by speed; the same for every unit
+    const T = world.T, k = Math.min(1, (e.speed ?? 0) / T.bob_ref_speed), chatting = e.chatUntil > world.time;
+    if (chatting) { ctx.save(); ctx.translate(Math.sin(world.time * 45 + e.id) * T.chat_jiggle, Math.cos(world.time * 38 + e.id) * T.chat_jiggle); drawEntityBody(ctx, world, e, outline); ctx.restore(); return; } // #264 vibrate while chatting
+    if (!(k > 0.02)) return drawEntityBody(ctx, world, e, outline);
+    const ph = world.time * T.bob_hz * 6.283 * (0.6 + 0.4 * k) + e.id * 1.7;
+    ctx.save(); ctx.translate(e.x, e.y - Math.abs(Math.sin(ph)) * T.bob_amp * k); ctx.rotate(Math.sin(ph) * T.wobble_deg * k * Math.PI / 180); ctx.translate(-e.x, -e.y);
+    drawEntityBody(ctx, world, e, outline); ctx.restore(); return;
+  }
   const s = rollSquish(world.T, e.roll.t / e.roll.dur), a = Math.atan2(e.roll.dy, e.roll.dx);
   ctx.save(); ctx.translate(e.x, e.y - s.hop); ctx.rotate(a); ctx.scale(s.along, s.across); ctx.rotate(-a); ctx.translate(-e.x, -e.y);
   drawEntityBody(ctx, world, e, outline); ctx.restore();
 }
 function drawEntityBody(ctx, world, e, outline = false) {
   const T = world.T;
-  ctx.fillStyle = e.role === 'samurai' ? T.ink : e.role === 'target' ? T.accent : T.look_colors[e.look % T.look_colors.length];
+  ctx.fillStyle = e.role === 'samurai' ? T.ink : e.role === 'target' ? T.accent : e.role === 'dog' ? '#b58b5a' : T.look_colors[e.look % T.look_colors.length];
   ctx.strokeStyle = T.ink; ctx.lineWidth = 0.15;
   const r = bodyR(world, e);
   bodyPath(ctx, e.unit.shape, e.x, e.y, r, Math.atan2(e.dir.y, e.dir.x)); outline ? ctx.stroke() : (ctx.fill(), ctx.stroke());
@@ -350,6 +383,19 @@ function drawSuspicion(ctx, world, e, v) {
 }
 
 // #219: panicking civilians (scared, then fleeing) wear a bobbing "!" bubble; it flashes while they are still in the scared delay.
+// #264/#265/#270 chat bubble: a random nonsense symbol that changes a few times a second. Shouts get a red rim.
+function drawChat(ctx, world, e) {
+  const T = world.T, sy = T.chat_symbols, ch = sy[Math.floor(world.time * 3 + e.id * 7) % sy.length], x = e.x + 0.5, y = e.y - bodyR(world, e) - 0.9 + Math.sin(world.time * 5 + e.id) * 0.06;
+  ctx.save(); ctx.fillStyle = '#f4efe2'; ctx.strokeStyle = e.shout ? T.accent : T.ink; ctx.lineWidth = 0.12; ctx.beginPath(); ctx.arc(x, y, 0.45, 0, 7); ctx.fill(); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(x - 0.2, y + 0.38); ctx.lineTo(x - 0.35, y + 0.7); ctx.lineTo(x, y + 0.42); ctx.fill();
+  ctx.fillStyle = e.shout ? T.accent : T.ink; ctx.font = 'bold 0.7px system-ui'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(ch, x, y + 0.04); ctx.restore();
+}
+// #260 a barking dog: a red ring and a "!" for dog_alert_s, shown to anyone within the bark's hearing range.
+function drawBark(ctx, world, e, v) {
+  const T = world.T, f = (world.time - e.barkAt) / T.dog_alert_s; if (f < 0 || f > 1 || Math.hypot(e.x - v.x, e.y - v.y) > T.bark_noise_radius) return;
+  ctx.save(); ctx.globalAlpha = 1 - f; ctx.strokeStyle = T.accent; ctx.lineWidth = 0.15; ctx.beginPath(); ctx.arc(e.x, e.y, 0.8 + f * 2.2, 0, 7); ctx.stroke();
+  ctx.fillStyle = T.accent; ctx.font = 'bold 1.1px system-ui'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('!', e.x, e.y - 1.2); ctx.restore();
+}
 function drawPanic(ctx, world, e) {
   const T = world.T, fleeing = e.ai.state === 'flee', bob = Math.sin(world.time * T.panic_bob_hz * 6.28 + e.id) * 0.12, x = e.x, y = e.y - bodyR(world, e) - 1.1 + bob;
   if (!fleeing && Math.floor(world.time * 6) % 2) return;

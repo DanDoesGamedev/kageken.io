@@ -7,7 +7,7 @@ const CLEARS = { mark: e => { e.markedUntil = 0; }, ping: e => { e.pingUntil = 0
 
 export function assignLoadout(world, e) {
   // #172: rows with `enabled: false` are dropped; a loadout slot without `charges` takes the consumable row's `charges` (default 1).
-  e.loadout = (e.unit.loadout ?? []).filter(s => world.data.consumables[s.id]?.enabled !== false).map(s => ({ id: s.id, charges: s.charges ?? world.data.consumables[s.id].charges ?? 1 }));
+  e.loadout = (e.unit.loadout ?? []).filter(s => world.data.consumables[s.id]?.enabled !== false).map(s => ({ id: s.id, charges: s.charges ?? world.data.consumables[s.id].charges ?? 1, max: s.charges ?? world.data.consumables[s.id].charges ?? 1 }));
 }
 
 export const inCloud = (world, e) => world.clouds.some(c => c.until > world.time && Math.hypot(c.x - e.x, c.y - e.y) <= c.r);
@@ -34,6 +34,12 @@ export function useConsumable(world, user, id, tap = null) {
       const lx = user.x + (tap.x - user.x) * k, ly = user.y + (tap.y - user.y) * k;
       world.lures.push({ x: lx, y: ly, radius: c.radius, until: world.time + c.duration }); playFx(world, c, lx, ly, { fx: user.x, fy: user.y }); break;
     }
+    case 'whistle': { // #254 a call samurai bots walk to; thrown like the noisemaker
+      if (!tap) return false;
+      const d = Math.hypot(tap.x - user.x, tap.y - user.y), k = d > T.throw_range ? T.throw_range / d : 1, wx = user.x + (tap.x - user.x) * k, wy = user.y + (tap.y - user.y) * k;
+      world.calls.push({ x: wx, y: wy, t: world.time, r: c.radius, kind: 'whistle', src: user }); playFx(world, c, wx, wy); break;
+    }
+    case 'trap': world.traps.push({ x: user.x, y: user.y, r: c.radius, kind: c.trap, until: world.time + c.duration, owner: user }); playFx(world, c, user.x, user.y); break;
     case 'projectile':
       if (!tap) return false;
       user.armedAt = world.time; // kunai throw shows the sword (#84)

@@ -176,3 +176,10 @@ Built from the [DDGD.io](https://github.com/DanDoesGamedev/DDGD.io) template. Th
 - **Watch mode (#119):** pick *Watch (bots only)* in the menu or use `?role=watch`. Every slot is a bot; Tab (or double-tap) cycles the camera through living ninja and samurai.
 - **Debug (off by default, never online):** Settings has two switches. *Show AI samurai state* puts a `!` (aware of a ninja) or `?` (lost one or suspects someone) over each bot samurai (#91). *Commands panel* adds a `DBG` button (and the backtick key) that lists the rows of `data/debug.json`: spawn civilians, kill nearest, full HP, reveal everyone, speed, route jump, +1 charge (#118).
 - **Advanced options (#173):** the menu's *Advanced options* card edits tunables and ability / item rows as JSON (`{"tunables":{"samurai_walk_speed":3.5},"abilities":{"yell":{"cooldown_s":60}}}`), with Apply, Export, Import and Reset. Only existing keys with the same type are accepted (numbers within ±10000) and the whole data set is re-validated before it applies. Saved in the browser and used for every round.
+
+## v1.3 additions (#251-#273)
+- **Ninja kit**: all eight tools by default (kunai, disguise, smoke, grapple, noisemaker, whistle, caltrops, rope trap) plus Dodge and Fake chat (C). Charges show as pips. The bar wraps to two rows above 8 slots.
+- **Samurai**: new Check ability (reveals a disguised ninja within 3.5 tiles for 10 s).
+- **World**: smaller village (20x6 cells), 100 civilians, house variety with back doors and gaps, props from `data/props.json` (solid and cover flags), rare dogs that bark at ninja.
+- **Events** (all tunables, 0 disables): civilian chat and shouts, a one-time civilian blockade, target stops at houses, noisemakers that also draw the target. Code: `events.js`.
+- **Balance**: see `specs/decisions.md` (2026-12-21); harness gate passes (ninja 53 %, median 233 s).
