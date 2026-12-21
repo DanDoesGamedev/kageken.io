@@ -20,7 +20,7 @@ export function createInput(canvas, T, toWorld) {
     let n = 0;
     slots.forEach(s => {
       const b = document.createElement('button');
-      b.dataset.id = s.id; b.innerHTML = `<span class="ico">${s.icon ?? s.label[0]}</span><span class="lbl">${s.label}</span><span class="key">${s.key ?? ++n}</span><span class="cd"></span><span class="fill"></span>`;
+      b.dataset.id = s.id; b.innerHTML = `<span class="ico">${s.icon ?? s.label[0]}</span><span class="lbl">${s.label}</span><span class="key">${s.key ?? ++n}</span><span class="cd"></span><span class="fill"></span>${s.max ? `<span class="pips">${'<i></i>'.repeat(s.max)}</span>` : ''}`;
       // #166 tooltip: hover (mouse) or long-press (touch). Touch fires on release so a long-press only shows the tip.
       b.addEventListener('pointerdown', e => { e.preventDefault();
         if (e.pointerType === 'mouse') { inp.pick(s.id); return; }
@@ -42,7 +42,8 @@ export function createInput(canvas, T, toWorld) {
   };
   inp.clearSelection = () => { inp.selected = null; refresh(); };
   inp.onSlot = cb => { inp._slotCb = cb; };
-  inp.slotState = (id, text, ready, frac = 0) => { const b = bar.querySelector(`[data-id="${id}"]`); if (b) { b.querySelector('.cd').textContent = text ?? ''; b.classList.toggle('off', !ready); b.style.setProperty('--f', frac); } };
+  inp.slotState = (id, text, ready, frac = 0, left = null) => { const b = bar.querySelector(`[data-id="${id}"]`); if (b) { if (left != null) b.querySelectorAll('.pips i').forEach((d, i) => d.classList.toggle('on', i < left)); // #256 pips: filled = charges left
+      b.querySelector('.cd').textContent = text ?? ''; b.classList.toggle('off', !ready); b.style.setProperty('--f', frac); } };
   // #196: a selected slot lifts, pulses and gets a tick, and a hint above the bar says what to do next.
   const hint = document.getElementById('selhint');
   function refresh() {

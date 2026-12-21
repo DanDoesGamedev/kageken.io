@@ -62,7 +62,7 @@ function startRound(c) {
   // Bar: abilities marked slot "first" (ninja Dodge roll, #171), Attack, other abilities, then consumables. All from data.
   const ab = world.watch ? [] : p.unit.abilities.map(id => data.abilities[id]).filter(a => a.enabled !== false).map(a => ({ id: a.id, label: a.name, key: a.key, first: a.slot === 'first', aim: a.aim, needsTarget: ['mark', 'order_target'].includes(a.effect), tip: () => tipLines(a, T) }));
   input.setSlots(world.watch ? [] : [...ab.filter(s => s.first), { ...ATTACK_SLOT, tip: () => tipLines(ATTACK_ROW, T, { attack: true }) }, ...ab.filter(s => !s.first),
-    ...(world.watch ? [] : p.loadout ?? []).map(l => ({ id: l.id, label: data.consumables[l.id].name, aim: data.consumables[l.id].aim, needsTarget: ['lure', 'projectile'].includes(data.consumables[l.id].effect), tip: () => tipLines(data.consumables[l.id], T, { charges: l.charges }) }))]);
+    ...(world.watch ? [] : p.loadout ?? []).map(l => ({ id: l.id, label: data.consumables[l.id].name, aim: data.consumables[l.id].aim, needsTarget: ['lure', 'projectile'].includes(data.consumables[l.id].effect), max: l.charges, tip: () => tipLines(data.consumables[l.id], T, { charges: l.charges }) }))]);
   if (world.watch) world.debug = { ...(world.debug ?? {}) };
   showTeamBanner(world);
   window.__kk = { world, player: p, village: world.village }; // debug/test hook
@@ -105,7 +105,7 @@ function frame(now = last) {
     const p = world.player, v = world.view;
     for (const s of input.slots) {
       if (s.id === 'attack') { const cd = cooldownLeft(world, p, 'attack'); input.slotState('attack', cd > 0 ? cd.toFixed(1) : '', cd <= 0 && p.alive, cd / T.attack_cooldown_s); }
-      else if (!data.abilities[s.id]) { const n = p.loadout.find(l => l.id === s.id).charges; input.slotState(s.id, '×' + n, n > 0 && p.alive); }
+      else if (!data.abilities[s.id]) { const n = p.loadout.find(l => l.id === s.id).charges; input.slotState(s.id, '', n > 0 && p.alive, 0, n); }
       else { const cd = cooldownLeft(world, p, s.id); input.slotState(s.id, cd > 0 ? Math.ceil(cd) : '', cd <= 0 && p.alive, cd / (data.abilities[s.id].cooldown_s || 1)); }
     }
     input.setInteract(p.alive && !world.watch && !p.channel && !world.winner ? availableInteract(p, world.village, T) : null);
