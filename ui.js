@@ -58,7 +58,7 @@ export function showResult(world, cfg, onAgain, onMenu, match = null, online = n
 // #212: show only the controls for the device in use (coarse pointer = touch). Rows are [keys, what, device] with device 'k' (keyboard) or 't' (touch).
 export const isTouch = () => typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
 export const CONTROLS = [['W A S D / arrows', 'Move (walk)', 'k'], ['Shift', 'Run', 'k'], ['Space, F or click', 'Attack', 'k'], ['1 – 9', 'Select ability or item, then click the target', 'k'],
-  ['E', 'Interact (context action): climb a ladder, jump down from a roof (landing is noisy)', 'k'], ['Tab', 'Spectate: next player', 'k'], ['Esc', 'Cancel selection', 'k'],
+  ['E', 'Interact (context action): climb a ladder, jump down from a roof (landing is noisy)', 'k'], ['Tab', 'Spectate: next player', 'k'], ['Enter', 'Online: type a message to people in earshot', 'k'], ['Esc', 'Cancel selection', 'k'],
   ['Drag', 'Move (short walks, long runs)', 't'], ['Double-tap', 'Attack', 't'], ['Icon, then tap', 'Use ability or item on a target', 't'], ['Climb / Jump down button', 'Interact (shown when available)', 't']];
 export const HOTKEYS = (touch = isTouch()) => CONTROLS.filter(r => r[2] === (touch ? 't' : 'k'));
 const controlsHint = () => isTouch() ? 'Touch: drag to move, double-tap to attack, tap a bottom-bar icon then a target.' : 'Desktop: WASD, Shift run, Space, F or click attack, 1-9 slots.';
@@ -120,6 +120,20 @@ export function updateFeed(world) {
   const T = world.T, el = $('feed'), rows = world.feed.filter(f => world.time - f.t < T.feed_show_s).slice(-T.feed_max);
   const html = rows.map(f => `<div>${esc(f.text)}</div>`).join('');
   if (el.dataset.h !== html) { el.innerHTML = html; el.dataset.h = html; }
+}
+
+// #22 text chat: a log of the last lines and, with a keyboard, an input opened by Enter. `canTalk()` = in an online round.
+export function createChat(T, canTalk, send) {
+  const log = $('chatlog'), box = $('chatin'); box.maxLength = T.chat_max_len;
+  const close = () => { box.value = ''; box.hidden = true; box.blur(); };
+  addEventListener('keydown', e => { if (e.key !== 'Enter' || e.repeat || !box.hidden || !$('overlay').hidden || !canTalk() || /^(INPUT|SELECT|TEXTAREA|BUTTON|A)$/.test(e.target?.tagName)) return; e.preventDefault(); box.hidden = false; box.focus(); });
+  box.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter') { const text = box.value.trim(); close(); if (text) send(text); } else if (e.key === 'Escape' || e.key === 'Tab') { e.preventDefault(); close(); } }); // the game and the pause menu never see these keys
+  box.addEventListener('blur', () => { box.hidden = true; });
+  return {
+    add({ name, text, me, dead }) { const row = document.createElement('div'), who = document.createElement('b'); who.textContent = (dead ? '† ' : '') + (me ? 'You' : name); row.append(who, ' ' + text); if (dead) row.className = 'dead'; log.append(row); while (log.children.length > 6) log.firstChild.remove(); setTimeout(() => row.remove(), T.chat_show_s * 1000); },
+    clear() { log.replaceChildren(); close(); },
+    show(on) { $('chat').hidden = !on; },
+  };
 }
 
 // #166 slot tooltip lines from the data row: name, what it does, how to use it, then cooldown / charges / duration.

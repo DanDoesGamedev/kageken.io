@@ -33,7 +33,7 @@ export function setupRound(data, cfg) {
   const village = generateVillage(cfg.seed, data), world = makeWorld(data, village, cfg.seed);
   world.tiers = { ninja: cfg.bots ?? 'easy', samurai: cfg.bots ?? 'easy', ...cfg.tiers }; // #23 bot level per side (rows in data/bots.json); the menu sets both
   const roles = [...Array(ninjas).fill('ninja'), ...Array(samurai).fill('samurai')];
-  if (cfg.humans) for (const h of [...cfg.humans].reverse()) { roles.splice(roles.indexOf(h.role), 1); roles.unshift(h.role); } // online: sides are already dealt (dealSides); bots get what is left
+  if (cfg.humans) { for (const h of cfg.humans) roles.splice(roles.indexOf(h.role), 1); roles.unshift(...cfg.humans.map(h => h.role)); } // online: sides are already dealt (dealSides); bots get what is left
   const mine = cfg.humans ? roles[0] : cfg.role === 'ninja' || cfg.role === 'samurai' ? cfg.role : roles[Math.floor(world.rand() * roles.length)];
   roles.splice(roles.indexOf(mine), 1); roles.unshift(mine);
   // Target starts at A. Samurai spawn near it, ninja far along the route (fractions of route length, tunables; #108).

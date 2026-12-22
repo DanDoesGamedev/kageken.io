@@ -53,6 +53,9 @@ for (const [n, nn, ss] of [[4, 2, 2], [5, 3, 2], [6, 4, 2], [7, 5, 2], [8, 5, 3]
   t('online: humans always fit the split table (#20)', fits); t('online: two or more humans are on both sides (#20)', both); t('online: humans are spread like the seats (#20)', near); t('online: everyone gets samurai turns evenly (#20)', fair);
   const w = setupRound(data, { seed: 'h', players: 6, humans: [{ id: 'host', name: 'Hana', role: 'samurai' }, { id: 'a', name: 'Ken', role: 'ninja' }] }), n = r => w.entities.filter(e => e.role === r).length;
   t('online: humans get their side, bots fill the table (#20)', w.player.name === 'Hana' && w.player.role === 'samurai' && w.entities[1].peer === 'a' && w.entities[1].role === 'ninja' && n('ninja') === 4 && n('samurai') === 2 && w.entities.filter(e => e.bot).length === 4);
+  let right = true; for (let players = 4; players <= 8; players++) for (let h = 1; h <= players; h++) { const ids = Array.from({ length: h }, (_, i) => 'p' + i), d = dealSides(data.tunables, players, ids), q = setupRound(data, { seed: 's' + h, players, humans: ids.map(id => ({ id, name: id, role: d[id] })) }), { ninjas } = splitSeats(data.tunables, players);
+    if (!ids.every((id, i) => q.entities[i].peer === id && q.entities[i].role === d[id] && !q.entities[i].bot) || q.entities.filter(e => e.role === 'ninja').length !== ninjas) right = false; }
+  t('online: every human gets the side they were dealt (#20)', right);
   const s1 = openSeat(w); s1.bot = false; t('a late joiner goes to the side with fewer humans (#20)', s1.role === 'ninja'); w.entities.forEach(e => { if (e.bot) e.alive = false; }); t('no living bot, no seat (#20)', openSeat(w) === null); }
 for (const [n, r] of res) console.log(r ? 'PASS' : 'FAIL', n);
 process.exit(res.every(x => x[1]) ? 0 : 1);

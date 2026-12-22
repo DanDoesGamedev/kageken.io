@@ -88,6 +88,11 @@
     #loading.done { opacity: 0; pointer-events: none; }
     @keyframes kk-clouds { to { background-position: 100% 0; } }
     @media (prefers-reduced-motion: reduce) { #loading, #loading h1 { animation: none; transition: none; } }
+    /* #22 chat: above the status line, left */
+    #chat { position: fixed; left: 12px; bottom: calc(max(8px, env(safe-area-inset-bottom)) + var(--rows, 1) * var(--s) + (var(--rows, 1) - 1) * var(--bar-gap, 6px) + 76px); width: min(300px, 62vw); display: grid; gap: 4px; justify-items: start; pointer-events: none; font-size: 13px; }
+    #chat[hidden], #chatin[hidden] { display: none; } #chatlog { display: grid; gap: 3px; justify-items: start; } #chatlog div { background: #f4efe2ee; border-left: 3px solid #b3262b; padding: 2px 8px; overflow-wrap: anywhere; } #chatlog div.dead { border-left-color: #2b2b2b66; opacity: .75; } #chatlog b { margin-right: 2px; }
+    #chatin { pointer-events: auto; width: 100%; box-sizing: border-box; font: inherit; padding: 7px 9px; border: 2px solid #2b2b2b; border-radius: 6px; background: #f4efe2; } #chathint { opacity: .6; font-size: 11px; } #chatin:not([hidden]) + #chathint { display: none; }
+    @media (pointer: coarse) { #chathint { display: none; } }
     /* #17 online lobby */
     .roomcode { font-size: 40px; font-weight: 900; letter-spacing: .22em; text-indent: .22em; text-align: center; line-height: 1.1; background: #f4efe2; border: 2px dashed #2b2b2b; border-radius: 6px; padding: 6px 0; user-select: all; -webkit-user-select: all; }
     .seats { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; } .seats li { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 5px 10px; background: #f4efe2; border-left: 4px solid #2b2b2b; } .seats li.bot { border-left-color: #2b2b2b55; } .seats li.bot b { font-weight: 500; } .seats span { font-size: 12px; opacity: .7; }
@@ -111,6 +116,7 @@
   <div id="banner" class="gone"></div>
   <div id="route" title="Target route progress"><span>A</span><div class="track"><i></i></div><span>B</span></div>
   <button id="interact" hidden></button>
+  <div id="chat" hidden><div id="chatlog" role="log" aria-label="Chat"></div><input id="chatin" hidden autocomplete="off" placeholder="Say to people nearby" aria-label="Chat message"><small id="chathint">Enter: chat</small></div>
   <div id="overlay" hidden></div>
   <script type="module" src="game.js"></script>
   <script src="/ddgd-version.js" defer></script>
