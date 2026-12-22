@@ -42,15 +42,16 @@ export function showMenu(T, onStart, defaults = {}, adv = null, online = null) {
 }
 
 // match = { round, rounds, wins: {you, them}, over } or null (single round / watch mode, #96, #119).
-export function showResult(world, cfg, onAgain, onMenu, match = null) {
+// online = { host } in an online match (#18): only the host moves everyone on.
+export function showResult(world, cfg, onAgain, onMenu, match = null, online = null) {
   const w = world.winner, mine = world.player.role === 'ninja' ? 'ninja' : 'samurai', o = $('overlay'), won = w.team === mine;
   o.hidden = false;
-  const title = world.watch ? `${w.team === 'ninja' ? 'Ninja' : 'Samurai'} win` : match?.over ? (match.wins.you > match.wins.them ? 'Match won' : 'Match lost') : won ? 'Victory' : 'Defeat';
+  const title = world.watch ? `${w.team === 'ninja' ? 'Ninja' : 'Samurai'} win` : match?.over ? (match.wins.you > match.wins.them ? 'Match won' : match.wins.you < match.wins.them ? 'Match lost' : 'Match drawn') : won ? 'Victory' : 'Defeat';
   const score = match ? `<span>Round ${match.round} of ${match.rounds} · You ${match.wins.you} – ${match.wins.them} Them</span>` : '';
   o.innerHTML = `<div class="card"><h1>${title}</h1><p class="lines"><b>${w.team === 'ninja' ? 'Ninja' : 'Samurai'} win.</b><span>${w.why}.</span>${score}</p>
-    <p class="mini">${world.feed.slice(-5).map(f => f.text).join('<br>')}</p>
-    <button id="r-again">${match ? (match.over ? 'New match' : 'Next round (switch sides)') : world.watch ? 'Watch again' : 'Play again'}</button><button id="r-menu" class="alt">Menu</button><a class="cardquit" href="/">Quit game</a></div>`;
-  $('r-again').onclick = () => { o.hidden = true; onAgain(); };
+    <p class="mini">${world.feed.slice(-5).map(f => esc(f.text)).join('<br>')}</p>
+    ${online && !online.host ? '<p class="mini">Waiting for the host…</p>' : `<button id="r-again">${match ? (match.over ? 'New match' : online ? 'Next round' : 'Next round (switch sides)') : world.watch ? 'Watch again' : 'Play again'}</button>`}<button id="r-menu" class="alt">${!online ? 'Menu' : online.host ? 'Back to room' : 'Leave room'}</button><a class="cardquit" href="/">Quit game</a></div>`;
+  if ($('r-again')) $('r-again').onclick = () => { o.hidden = true; onAgain(); };
   $('r-menu').onclick = onMenu;
 }
 
@@ -82,7 +83,7 @@ export function updateHud(world) {
   const v = world.view, el = $('hp');
   const frac = Math.max(0, v.hp / v.maxHp);
   el.firstElementChild.style.width = (frac * 100) + '%';
-  el.lastElementChild.textContent = `${v.name === 'You' ? '' : v.name + ' · '}HP ${Math.ceil(v.hp)}/${v.maxHp}` + (v.role === 'samurai' ? ` · strikes ${v.strikes}/${world.T.samurai_strike_limit}` : '')
+  el.lastElementChild.textContent = `${v === world.player ? '' : v.name + ' · '}HP ${Math.ceil(v.hp)}/${v.maxHp}` + (v.role === 'samurai' ? ` · strikes ${v.strikes}/${world.T.samurai_strike_limit}` : '')
     + (v.role === 'ninja' && v.markedUntil > world.time ? ` · MARKED ${Math.ceil(v.markedUntil - world.time)}s` : ''); // #59
 }
 
@@ -95,7 +96,7 @@ export function updateRouteBar(world) {
 
 // #98 team banner at round start (team_banner_s), and a small team panel: names and alive / dead only, never positions.
 export function showTeamBanner(world) {
-  const el = $('banner'), r = world.player.role, n = world.entities.filter(e => e.role === r).length - 1;
+  const el = $('banner'), r = world.player.role, n = world.mates ?? world.entities.filter(e => e.role === r).length - 1; // a joiner is told how many (#18)
   if (world.watch) { el.innerHTML = '<span class="kick">Bots only</span><span class="big">Watching</span><span class="line">Tab or double-tap: next unit</span>'; el.classList.remove('gone'); clearTimeout(el._t); el._t = setTimeout(() => el.classList.add('gone'), world.T.team_banner_s * 1000); return; }
   el.innerHTML = `<span class="kick">You are</span><span class="big">${r === 'ninja' ? 'Ninja' : 'Samurai'}</span>
     <span class="line">${r === 'ninja' ? 'Kill the target.' : 'Escort the target to B.'}</span><span class="line">${r === 'ninja' ? 'Blend in.' : 'Spot the ninja.'}</span>
@@ -105,19 +106,19 @@ export function showTeamBanner(world) {
 // #205 death moment: a banner says who killed you and how to keep watching (Tab = next player). Shown once per death.
 export function showDeathBanner(world) {
   const p = world.player, last = world.feed.filter(f => f.victim === p.id).pop(), el = $('banner'), touch = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
-  el.innerHTML = `<span class="kick">${last ? last.text : 'Defeated'}</span><span class="big">You died</span>
+  el.innerHTML = `<span class="kick">${last ? esc(last.text) : 'Defeated'}</span><span class="big">You died</span>
     <span class="line">Now spectating</span><span class="chip">${touch ? 'Double-tap: next player' : 'Tab: next player'}</span>`;
   el.classList.remove('gone'); clearTimeout(el._t); el._t = setTimeout(() => el.classList.add('gone'), world.T.death_banner_s * 1000);
 }
 export const teamRows = world => world.entities.filter(e => e.role === world.player.role).map(e => ({ name: e.name, alive: e.alive }));
 export function updateTeamPanel(world) {
-  const m = world.match, el = $('team'), html = (m ? `<b>Round ${m.round}/${2 * m.toWin - 1} · ${m.wins.you}–${m.wins.them}</b><br>` : '') + (world.watch ? '<b>Watching</b>' : `<b>${world.player.role === 'ninja' ? 'Ninja' : 'Samurai'}</b><br>` + teamRows(world).map(r => `<span class="${r.alive ? '' : 'dead'}">${r.name}</span>`).join('<br>'));
+  const m = world.match, el = $('team'), html = (m ? `<b>Round ${m.round}/${2 * m.toWin - 1} · ${m.wins.you}–${m.wins.them}</b><br>` : '') + (world.watch ? '<b>Watching</b>' : `<b>${world.player.role === 'ninja' ? 'Ninja' : 'Samurai'}</b><br>` + teamRows(world).map(r => `<span class="${r.alive ? '' : 'dead'}">${esc(r.name)}</span>`).join('<br>'));
   if (el.dataset.h !== html) { el.innerHTML = html; el.dataset.h = html; }
 }
 
 export function updateFeed(world) {
   const T = world.T, el = $('feed'), rows = world.feed.filter(f => world.time - f.t < T.feed_show_s).slice(-T.feed_max);
-  const html = rows.map(f => `<div>${f.text}</div>`).join('');
+  const html = rows.map(f => `<div>${esc(f.text)}</div>`).join('');
   if (el.dataset.h !== html) { el.innerHTML = html; el.dataset.h = html; }
 }
 

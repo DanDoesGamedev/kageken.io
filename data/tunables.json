@@ -342,5 +342,13 @@
   "window_color": "#f0dfae",
   "window_bar_w": 0.1,
   "signal_url": "",
-  "net_join_timeout_s": 15
+  "net_join_timeout_s": 15,
+  "net_snapshot_hz": 15,
+  "net_input_hz": 30,
+  "net_interp_ms": 120,
+  "net_rewind_max_s": 0.4,
+  "net_queue_max_s": 0.3,
+  "net_idle_s": 0.3,
+  "net_smooth_s": 0.1,
+  "net_snap_tiles": 4
 }
