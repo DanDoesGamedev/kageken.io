@@ -4,7 +4,7 @@ import { availableInteract } from './player.js';
 import { createInput } from './input.js';
 import { cooldownLeft } from './abilities.js';
 import { control, advance } from './tick.js';
-import { setupRound, checkWin, updateView } from './round.js';
+import { setupRound, checkWin, updateView, dealSides } from './round.js';
 import { initBot } from './bots.js';
 import { draw } from './render.js';
 import { toggleDebugPanel, showMenu, showResult, updateFeed, showSettings, updateHud, updateRouteBar, showTeamBanner, showDeathBanner, updateTeamPanel, tipLines, setUnitData, unitCards, drawUnitCards } from './ui.js';
@@ -62,21 +62,25 @@ function startRound(c, joined = null) {
 }
 
 // Title menu, and the online lobby behind its Play online button (#17).
-const lobby = createLobby({ T, data, version, onBack: () => menu(), game: { start: () => hostMatch(), msg: joinerMsg, fast: (id, m) => play?.hear(...(play instanceof HostPlay ? [id, m] : [m, performance.now() / 1000])),
+const lobby = createLobby({ T, data, version, onBack: () => menu(), game: { start: () => hostMatch(), joined: hostSeat, msg: joinerMsg, fast: (id, m) => play?.hear(...(play instanceof HostPlay ? [id, m] : [m, performance.now() / 1000])),
   drop: id => { if (play instanceof HostPlay) play.drop(id); }, left: () => { endPlay(); applyOverrides(data, options); } } });
 function menu(defaults = {}) { showMenu(T, startMatch, defaults, advanced, lobby.available ? () => lobby.show() : null); }
 
 // #18 online match. Every round is played; each player counts the rounds their own side won. The host decides when to go on.
-let om = null, gameNo = 0; // om = { round, rounds, toWin, wins: { connection id: rounds won } }
+let om = null, gameNo = 0; // om = { round, rounds, toWin, played, seed, and per connection id: wins, turns as samurai, from = rounds played before they joined }
 const newSeed = () => Math.random().toString(36).slice(2, 7);
-const matchOf = id => ({ round: om.round, rounds: om.rounds, toWin: om.toWin, wins: { you: om.wins[id] ?? 0, them: om.played - (om.wins[id] ?? 0) }, over: om.played >= om.rounds });
-function hostMatch() { const { toWin } = lobby.state.cfg; om = { round: 1, rounds: 2 * toWin - 1, toWin, wins: {}, played: 0 }; hostRound(); }
+const matchOf = id => ({ round: om.round, rounds: om.rounds, toWin: om.toWin, wins: { you: om.wins[id] ?? 0, them: om.played - (om.from[id] ?? 0) - (om.wins[id] ?? 0) }, over: om.played >= om.rounds });
+function hostMatch() { const { toWin } = lobby.state.cfg; om = { round: 1, rounds: 2 * toWin - 1, toWin, wins: {}, from: {}, turns: om?.turns ?? {}, played: 0 }; hostRound(); }
 function hostRound() {
-  const { cfg: c, players } = lobby.state, seed = newSeed(); gameNo++; match = null;
-  startRound({ seed, players: c.players, bots: c.bots, humans: players.map(({ id, name }) => ({ id, name })) });
+  const { cfg: c, players } = lobby.state, sides = dealSides(T, c.players, players.map(p => p.id), om.turns); om.seed = newSeed(); gameNo++; match = null;
+  for (const [id, r] of Object.entries(sides)) if (r === 'samurai') om.turns[id] = (om.turns[id] ?? 0) + 1;
+  startRound({ seed: om.seed, players: c.players, bots: c.bots, humans: players.map(({ id, name }) => ({ id, name, role: sides[id] })) });
   world.online = true; world.match = matchOf('host'); play = new HostPlay(lobby.net, world, gameNo);
-  for (const { peer, e } of play.seats.values()) lobby.net.send(peer, { t: 'start', g: gameNo, seed, options, role: e.role, name: e.name, mates: world.entities.filter(o => o.role === e.role).length - 1, match: matchOf(peer) });
+  for (const { peer, e } of play.seats.values()) sendStart(peer, e);
 }
+const sendStart = (peer, e) => lobby.net.send(peer, { t: 'start', g: gameNo, seed: om.seed, options, role: e.role, name: e.name, mates: world.entities.filter(o => o.role === e.role).length - 1, match: matchOf(peer) });
+// #20 someone came in during a round: they take over a bot. No bot left: they watch the room screen and get a seat next round.
+function hostSeat({ id, name }) { om.from[id] ??= om.played; const e = play instanceof HostPlay ? play.join(id, name) : null; if (e) sendStart(id, e); }
 function hostEnd() {
   om.played++; for (const e of world.entities) if (e.peer && e.role === world.winner.team) om.wins[e.peer] = (om.wins[e.peer] ?? 0) + 1;
   world.match = matchOf('host'); for (const peer of play.seats.keys()) lobby.net.send(peer, { t: 'end', g: gameNo, team: world.winner.team, why: world.winner.why, match: matchOf(peer) });

@@ -11,7 +11,7 @@ export function rig({ seed = 'on', players = 6, lag = 0.1, jit = 0.02, loss = 0.
   let now = 0, order = 0; const wire = [], rand = rng(seed + role), bytes = { up: 0, down: 0 };
   const put = (to, m, fast) => { const s = JSON.stringify(m); bytes[to === 'host' ? 'up' : 'down'] += s.length; if (fast && rand() < loss) return; wire.push({ at: now + lag + (fast ? rand() * jit : 0), n: order++, to, m: JSON.parse(s), fast }); };
   const hostNet = { send: (p, m) => put(p, m, false), quick: (p, m) => put(p, m, true) }, joinNet = { quick: (p, m) => put('host', m, true) };
-  let w, e, k = 0; do { w = setupRound(data, { seed: seed + k++, players, bots, humans: [{ id: 'host', name: 'Hana' }, { id: 'j1', name: 'Ken' }] }); e = w.entities.find(x => x.peer === 'j1'); } while (e.role !== role);
+  let w, e; w = setupRound(data, { seed, players, bots, humans: [{ id: 'host', name: 'Hana', role: 'ninja' }, { id: 'j1', name: 'Ken', role }] }); e = w.entities.find(x => x.peer === 'j1');
   w.entities.forEach(x => x.bot && initBot(w, x)); w.online = true;
   const host = new HostPlay(hostNet, w, 1), join = new JoinPlay(joinNet, data, { g: 1, seed: w.village.seed, role: e.role, name: 'Ken' }, 0), feed = [];
   const frame = (inp = {}, dt = 1 / 60) => {
