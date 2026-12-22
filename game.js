@@ -115,9 +115,9 @@ function frame(now = last) {
 }
 requestAnimationFrame(frame);
 
-// URL params (?seed=&role=&players=) start straight away; otherwise show the menu.
+// URL params (?seed=&role=&players=&bots=) start straight away; otherwise show the menu.
 const q = new URLSearchParams(location.search);
-if (q.has('seed') || q.has('role') || q.has('players')) startMatch({ seed: q.get('seed') ?? 'kageken', role: q.get('role') ?? 'random', players: +(q.get('players') ?? 6), toWin: q.has('wins') ? +q.get('wins') : q.has('role') ? 1 : undefined });
+if (q.has('seed') || q.has('role') || q.has('players')) startMatch({ seed: q.get('seed') ?? 'kageken', role: q.get('role') ?? 'random', players: +(q.get('players') ?? 6), bots: data.bots[q.get('bots')] ? q.get('bots') : 'easy', toWin: q.has('wins') ? +q.get('wins') : q.has('role') ? 1 : undefined });
 else showMenu(T, startMatch, {}, advanced);
 
 window.DDGDMenu?.setup({

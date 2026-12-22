@@ -173,6 +173,14 @@ Built from the [DDGD.io](https://github.com/DanDoesGamedev/DDGD.io) template. Th
 ## Match, watch mode and debug
 
 - **Match (#96):** best of 3 by default (`rounds_to_win` 2 in `data/tunables.json`; the menu offers best of 1, 3 or 5). Your side flips after every round (`match_flip_sides`), bots fill the other seats, and the kit refreshes each round. The HUD shows `Round n/N · you–them`; the result card shows the score and a match-end card offers a new match. `?role=ninja&wins=2` in the URL starts a match.
+- **Bot level (#23):** the menu's *Bots* list, or `?bots=normal`. Rows live in `data/bots.json`; each row's `set` overrides bot tunables for that level only.
+
+  | Level | Knows | Does |
+  |---|---|---|
+  | Easy | What it sees | Blends in, stalks, escorts |
+  | Normal | Also hears noise (a place, never who made it) | Samurai turn to noise; ninja join a fight they hear |
+  | Hard | Also remembers an exposed ninja for 25 s, until it changes clothes | Ninja ambush the route and strike from smoke; samurai mark on sight |
+
 - **Watch mode (#119):** pick *Watch (bots only)* in the menu or use `?role=watch`. Every slot is a bot; Tab (or double-tap) cycles the camera through living ninja and samurai.
 - **Debug (off by default, never online):** Settings has two switches. *Show AI samurai state* puts a `!` (aware of a ninja) or `?` (lost one or suspects someone) over each bot samurai (#91). *Commands panel* adds a `DBG` button (and the backtick key) that lists the rows of `data/debug.json`: spawn civilians, kill nearest, full HP, reveal everyone, speed, route jump, +1 charge (#118).
 - **Advanced options (#173):** the menu's *Advanced options* card edits tunables and ability / item rows as JSON (`{"tunables":{"samurai_walk_speed":3.5},"abilities":{"yell":{"cooldown_s":60}}}`), with Apply, Export, Import and Reset. Only existing keys with the same type are accepted (numbers within ±10000) and the whole data set is re-validated before it applies. Saved in the browser and used for every round.

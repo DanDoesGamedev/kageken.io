@@ -2,6 +2,7 @@
 import { T, data, make, tick, runRound } from './sim.mjs';
 import { scoutSpot, fightScore } from '../bots.js';
 import { spawn } from '../world.js';
+import { pointAt } from '../target.js';
 const res = [], t = (n, r) => res.push([n, r]);
 { const w = make('b'); w.village.buildings = []; w.village.propGrid = {}; const n = w.entities.find(e => e.bot && e.role === 'ninja'); const tg = w.target;
   n.x = 50; n.y = 50; n.dir = { x: 1, y: 0 }; tg.x = 58; tg.y = 50; tg.order = { type: 'stop' };
@@ -104,6 +105,25 @@ const charges = (e, id) => e.loadout.find(s => s.id === id).charges;
   const w = make('b'); w.village.buildings = []; w.village.propGrid = {}; const sm = w.entities.find(e => e.bot && e.role === 'samurai'), nj = w.entities.find(e => e.role === 'ninja' && e.bot), tg = w.target;
   clear(w, [sm, nj, tg]); nj.ai = null; nj.bot = false; tg.order = { type: 'stop' }; tg.x = 60; tg.y = 60; sm.x = 60; sm.y = 64; sm.dir = { x: 1, y: 0 }; nj.x = 72; nj.y = 64; nj.markedUntil = 1e9; tick(w);
   t('samurai bot state is data for the debug overlay (#91)', sm.aiState === 'aware'); }
+// #23 levels: open ground, only the given people, target standing still.
+const level = (id, keep) => { const w = make('b', 6, { ninja: id, samurai: id }); w.village.buildings = []; w.village.propGrid = {}; clear(w, keep(w)); w.target.order = { type: 'stop' }; w.target.x = 60; w.target.y = 60; return w; };
+const samAndNinja = w => [w.entities.find(e => e.bot && e.role === 'samurai'), w.entities.find(e => e.bot && e.role === 'ninja'), w.target];
+for (const [id, turns] of [['easy', false], ['normal', true], ['hard', true]]) { // a runner behind a holding samurai: only bots that hear turn round
+  const w = level(id, samAndNinja), [sm, nj] = samAndNinja(w); nj.ai = null; nj.bot = false; const a = (sm.id * 2.4) % (Math.PI * 2);
+  sm.x = 60 + Math.cos(a) * T.bot_escort_ring; sm.y = 60 + Math.sin(a) * T.bot_escort_ring; nj.x = 60 - Math.cos(a) * 5; nj.y = 60 - Math.sin(a) * 5; sm.dir = { x: Math.cos(a), y: Math.sin(a) };
+  let faced = false; for (let i = 0; i < 20; i++) { nj.noise = { id: 'ninja_run', r: 20, t: w.time }; tick(w); const d = Math.hypot(nj.x - sm.x, nj.y - sm.y); if ((sm.dir.x * (nj.x - sm.x) + sm.dir.y * (nj.y - sm.y)) / d > 0.5) faced = true; }
+  t(`${id} samurai bot ${turns ? 'turns to' : 'ignores'} noise behind it (#23)`, faced === turns); }
+for (const [id, knows] of [['normal', false], ['hard', true]]) { // the ninja was exposed, the mark ran out; only Hard still attacks it on sight
+  const w = level(id, samAndNinja), [sm, nj] = samAndNinja(w); nj.ai = null; nj.bot = false; sm.x = 60; sm.y = 64; nj.x = 63; nj.y = 64; sm.dir = { x: 1, y: 0 }; nj.markedUntil = w.time + 0.06; tick(w); nj.markedUntil = 0; sm.lead = null; const hp = nj.hp;
+  for (let i = 0; i < 60; i++) { nj.hp = Math.max(nj.hp, 1); tick(w); } t(`${id} samurai bot ${knows ? 'remembers' : 'forgets'} a ninja once the mark is gone (#23)`, (nj.hp < hp) === knows); }
+{ const w = level('hard', samAndNinja), [sm, nj] = samAndNinja(w); nj.ai = null; nj.bot = false; sm.x = 60; sm.y = 64; nj.x = 63; nj.y = 64; sm.dir = { x: 1, y: 0 }; nj.markedUntil = w.time + 0.06; tick(w); const knew = !!sm.mem?.[nj.id];
+  nj.markedUntil = 0; nj.look = nj.look + 1; sm.dir = { x: 1, y: 0 }; tick(w); t('a new look (Disguise) breaks a hard samurai\'s memory (#23)', knew && !sm.mem[nj.id]); }
+{ const w = level('hard', samAndNinja), [, nj] = samAndNinja(w), tg = w.target, goal = pointAt(w, 40 + data.bots.hard.set.bot_ambush_lead); clear(w, [nj, tg]); nj.x = goal.x; nj.y = goal.y - 14; tg.x = goal.x; tg.y = goal.y + 60; tg.routeS = 40;
+  for (let i = 0; i < 40; i++) { tg.routeS = 40; tick(w); } const near = Math.hypot(nj.x - goal.x, nj.y - goal.y); t('hard ninja bot walks (silent) to the route instead of idling (#23)', near < 14 - T.ninja_walk_speed && nj.speed <= T.ninja_walk_speed + 0.01); }
+{ // #23 a bot cannot hold the target for ever because a villager loiters next to it
+  const w = level('easy', w => [w.entities.find(e => e.bot && e.role === 'samurai'), w.entities.find(e => e.role === 'civilian'), w.target]), sm = w.entities.find(e => e.alive && e.role === 'samurai'), c = w.entities.find(e => e.alive && e.role === 'civilian'), tg = w.target;
+  tg.order = null; let held = 0; for (let i = 0; i < 20 * 40; i++) { c.x = tg.x + 2; c.y = tg.y; c.sus = { [sm.id]: 1 }; sm.dir = { x: c.x - sm.x, y: c.y - sm.y }; tick(w); if (tg.order?.type === 'stop') held += 1 / 20; }
+  t('a bot stop order is released after bot_stop_max_s (#23)', held > 0 && held < 34); }
 const outcomes = {}; let longest = 0;
 for (const seed of ['s1', 's2', 's3', 's4', 's5', 's6']) { const r = runRound(seed, 8); outcomes[r.team] = (outcomes[r.team] ?? 0) + 1; longest = Math.max(longest, r.time); }
 console.log('6 bot-only rounds (8 players):', JSON.stringify(outcomes), 'longest', longest.toFixed(0) + ' s');
