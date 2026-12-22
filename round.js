@@ -12,6 +12,7 @@ export function setupRound(data, cfg) {
   // #221: seats split by `ninja_per_samurai` (default 2 = two ninja per samurai), each side at least `min_per_team`; target HP scales with the ninja count (spawnTarget).
   const ninjas = Math.max(T.min_per_team, Math.min(n - T.min_per_team, Math.round(n * T.ninja_per_samurai / (1 + T.ninja_per_samurai)))), samurai = n - ninjas;
   const village = generateVillage(cfg.seed, data), world = makeWorld(data, village, cfg.seed);
+  world.tiers = { ninja: cfg.bots ?? 'easy', samurai: cfg.bots ?? 'easy', ...cfg.tiers }; // #23 bot level per side (rows in data/bots.json); the menu sets both
   const roles = [...Array(ninjas).fill('ninja'), ...Array(samurai).fill('samurai')];
   const mine = cfg.role === 'ninja' || cfg.role === 'samurai' ? cfg.role : roles[Math.floor(world.rand() * roles.length)];
   roles.splice(roles.indexOf(mine), 1); roles.unshift(mine);

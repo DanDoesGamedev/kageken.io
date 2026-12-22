@@ -1,6 +1,6 @@
 // Data layer: loads data/*.json, resolves tunable references, validates.
 // Pure functions (no DOM) so scripts/validate-data.mjs can import this file in Node.
-export const FILES = ['units', 'noise', 'abilities', 'consumables', 'chunks', 'props', 'debug'];
+export const FILES = ['units', 'noise', 'abilities', 'consumables', 'chunks', 'props', 'debug', 'bots'];
 const DEBUG_EFFECTS = ['spawn', 'kill_nearest', 'heal', 'toggle', 'speed', 'route_jump', 'charges']; // keep in step with debug.js (#118)
 
 // Any string value that names a tunables key is replaced by that value.
@@ -50,6 +50,11 @@ export function validate(raw, tunables) {
     if ('charges' in r && !(Number.isInteger(r.charges) && r.charges >= 0)) errors.push(`${f}.${r.id}: charges must be a whole number`);
   }
   for (const r of raw.debug ?? []) { if (!DEBUG_EFFECTS.includes(r.effect)) errors.push(`debug.${r.id}: unknown effect ${r.effect}`); if (typeof r.label !== 'string') errors.push(`debug.${r.id}: needs a label`); }
+  for (const r of raw.bots ?? []) { // #23 bot tiers: flags plus tunables this tier overrides for its own decisions
+    for (const k of ['label', 'desc']) if (typeof r[k] !== 'string' || !r[k]) errors.push(`bots.${r.id}: needs a ${k} string`);
+    if (!(r.remembers_s >= 0)) errors.push(`bots.${r.id}: remembers_s must be 0 or more`);
+    for (const [k, v] of Object.entries(r.set ?? {})) if (!(k in tunables) || typeof v !== typeof tunables[k]) errors.push(`bots.${r.id}.set.${k}: must be an existing tunable of the same type`);
+  }
   for (const r of raw.props ?? []) { if (!(r.r > 0)) errors.push(`props.${r.id}: needs r > 0`); if (typeof r.style !== 'string') errors.push(`props.${r.id}: needs a style`); }
   for (const c of raw.chunks ?? []) {
     for (const p of c.props ?? []) if (!has('props', p.type)) errors.push(`chunk ${c.id}: unknown prop ${p.type}`);
@@ -73,7 +78,7 @@ export function validate(raw, tunables) {
 export function build(raw, tunables) {
   const byId = rows => Object.fromEntries(rows.map(r => [r.id, resolve(r, tunables)]));
   return { tunables, units: byId(raw.units), noise: byId(raw.noise), abilities: byId(raw.abilities),
-           consumables: byId(raw.consumables), chunks: byId(raw.chunks), props: byId(raw.props), debug: byId(raw.debug) };
+           consumables: byId(raw.consumables), chunks: byId(raw.chunks), props: byId(raw.props), debug: byId(raw.debug), bots: byId(raw.bots) };
 }
 
 export async function loadData(base = 'data/') {

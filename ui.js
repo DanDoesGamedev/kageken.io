@@ -27,13 +27,15 @@ export function showMenu(T, onStart, defaults = {}, adv = null) {
     <label>Role <select id="m-role"><option value="random">Random</option><option value="ninja">Ninja</option><option value="samurai">Samurai</option><option value="watch">Watch (bots only)</option></select></label>
     <label>Match <select id="m-wins">${[1, 2, 3].map(n => `<option value="${n}" ${n === (defaults.toWin ?? T.rounds_to_win) ? 'selected' : ''}>Best of ${2 * n - 1}</option>`).join('')}</select></label>
     <label>Players <select id="m-players">${[4, 5, 6, 7, 8].map(n => `<option ${n === (defaults.players ?? 6) ? 'selected' : ''}>${n}</option>`).join('')}</select></label>
+    <label>Bots <select id="m-bots">${Object.values(unitData.bots).map(b => `<option value="${b.id}" title="${b.desc}" ${b.id === (defaults.bots ?? 'easy') ? 'selected' : ''}>${b.label}</option>`).join('')}</select></label>
     <label>Seed <input id="m-seed" value="${defaults.seed ?? Math.random().toString(36).slice(2, 7)}" maxlength="16"></label>
     ${unitCards()}
     <button id="m-go">Play</button>${adv ? `<button id="m-adv" class="alt">Advanced options${adv.active() ? ' (custom)' : ''}</button>` : ''}<a class="cardquit" href="/">Quit game</a><small class="lines"><span>Bots fill empty slots.</span><span>${controlsHint()}</span></small></div>`;
   drawUnitCards(o);
   $('m-role').value = defaults.role ?? 'random';
-  if (adv) $('m-adv').onclick = () => { const keep = { ...defaults, role: $('m-role').value, players: +$('m-players').value, seed: $('m-seed').value, toWin: +$('m-wins').value }; showAdvanced(adv, () => showMenu(T, onStart, keep, adv)); };
-  $('m-go').onclick = () => { o.hidden = true; onStart({ role: $('m-role').value, players: +$('m-players').value, seed: $('m-seed').value || 'kageken', toWin: +$('m-wins').value }); };
+  const picked = () => ({ role: $('m-role').value, players: +$('m-players').value, seed: $('m-seed').value, toWin: +$('m-wins').value, bots: $('m-bots').value });
+  if (adv) $('m-adv').onclick = () => { const keep = { ...defaults, ...picked() }; showAdvanced(adv, () => showMenu(T, onStart, keep, adv)); };
+  $('m-go').onclick = () => { o.hidden = true; const p = picked(); onStart({ ...p, seed: p.seed || 'kageken' }); };
 }
 
 // match = { round, rounds, wins: {you, them}, over } or null (single round / watch mode, #96, #119).
