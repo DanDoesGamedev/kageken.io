@@ -16,7 +16,7 @@ const res = [], t = (n, r) => res.push([n, !!r]);
   r.frame({ slots: ['smoke'] }); step({}, 0.6); t('an item is spent on the host and the joiner sees it', r.e.loadout.find(l => l.id === 'smoke').charges === 0 && me.loadout.find(l => l.id === 'smoke').charges === 0 && r.join.world.clouds.length === 1); }
 { // a runner crossing in front: the joiner strikes when its own screen shows a hit
   const strike = rewind => { const r = rig({ seed: 'hit' }); r.run(1); r.quiet(); const keep = T.net_rewind_max_s; if (!rewind) T.net_rewind_max_s = 0; const v = r.w.entities.find(x => x.role === 'civilian'), y = r.w.village.route[1].y; r.e.x = 30; r.e.y = y; r.e.onRoof = false; v.x = 22; v.y = y - 1; r.run(0.5);
-    let hit = false; for (let i = 0; i < 180; i++) { v.x += 7 / 60; const s = r.join.world.entities.find(x => x.id === v.id), go = !hit && s && s.x > 29.6; if (go) hit = true; r.frame(go ? { atk: { aim: { x: s.x, y: s.y } } } : {}); }
+    let hit = false; for (let i = 0; i < 180; i++) { v.x += 7 / 60; const s = r.join.world.entities.find(x => x.id === r.host.seats.get('j1').ids.get(v.id)), go = !hit && s && s.x > 29.6; if (go) hit = true; r.frame(go ? { atk: { aim: { x: s.x, y: s.y } } } : {}); }
     T.net_rewind_max_s = keep; return v.hp < 9999; };
   t('a strike on what the screen shows hits a runner (rewind)', strike(true)); t('...and would miss without the rewind', !strike(false)); }
 { const r = rig({ seed: 'fast', loss: 0 }); r.run(1); r.quiet(); r.e.x = 40; r.e.y = r.w.village.route[1].y; const x0 = r.e.x; let n = 1000;

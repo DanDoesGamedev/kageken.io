@@ -350,5 +350,6 @@
   "net_queue_max_s": 0.3,
   "net_idle_s": 0.3,
   "net_smooth_s": 0.1,
-  "net_snap_tiles": 4
+  "net_snap_tiles": 4,
+  "net_near_tiles": 45
 }

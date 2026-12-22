@@ -110,7 +110,7 @@ export function showDeathBanner(world) {
     <span class="line">Now spectating</span><span class="chip">${touch ? 'Double-tap: next player' : 'Tab: next player'}</span>`;
   el.classList.remove('gone'); clearTimeout(el._t); el._t = setTimeout(() => el.classList.add('gone'), world.T.death_banner_s * 1000);
 }
-export const teamRows = world => world.entities.filter(e => e.role === world.player.role).map(e => ({ name: e.name, alive: e.alive }));
+export const teamRows = world => world.roster ?? world.entities.filter(e => e.role === world.player.role).map(e => ({ name: e.name, alive: e.alive }));
 export function updateTeamPanel(world) {
   const m = world.match, el = $('team'), html = (m ? `<b>Round ${m.round}/${2 * m.toWin - 1} · ${m.wins.you}–${m.wins.them}</b><br>` : '') + (world.watch ? '<b>Watching</b>' : `<b>${world.player.role === 'ninja' ? 'Ninja' : 'Samurai'}</b><br>` + teamRows(world).map(r => `<span class="${r.alive ? '' : 'dead'}">${esc(r.name)}</span>`).join('<br>'));
   if (el.dataset.h !== html) { el.innerHTML = html; el.dataset.h = html; }

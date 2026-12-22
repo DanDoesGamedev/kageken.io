@@ -13,7 +13,7 @@ export function draw(ctx, canvas, world, cam, input) {
   drawMap(ctx, world);
   const inside = insideBuilding(v, p.x, p.y);
   // Units: only what the viewer's cone and line of sight reveal. Samurai always know the target (#68); ninja must find it (#69).
-  const shown = world.entities.filter(e => e.alive && (world.debug?.revealAll || targetKnown(world, p, e) || canSee(world, p, e) || (p.role === 'samurai' && (e.markedUntil > world.time || revealedTo(world, p, e)))));
+  const shown = world.entities.filter(e => e.alive && !e.unseen && (world.debug?.revealAll || targetKnown(world, p, e) || canSee(world, p, e) || (p.role === 'samurai' && (e.markedUntil > world.time || revealedTo(world, p, e)))));
   for (const e of world.entities) if (!e.alive && world.time - (e.diedAt ?? -99) < deathDur(T, e) && (targetKnown(world, p, e) || canSee(world, p, e))) drawDeath(ctx, world, e);
   for (const e of shown) if (!e.onRoof) drawFacingCone(ctx, world, e);
   for (const e of shown) if (!e.onRoof) drawEntity(ctx, world, e, inCloud(world, e));
@@ -272,7 +272,7 @@ function drawEntityBody(ctx, world, e, outline = false) {
     const f = (world.time - e.channel.start) / (e.channel.until - e.channel.start);
     ctx.fillStyle = T.ink; ctx.fillRect(e.x - 1, e.y - 1.7, 2, 0.3); ctx.fillStyle = T.accent; ctx.fillRect(e.x - 1, e.y - 1.7, 2 * Math.min(1, f), 0.3);
   }
-  if (e.hp < e.maxHp && e.role !== 'civilian') { // hp bar
+  if (e.hp < e.maxHp && (e.role !== 'civilian' || e.bar)) { // hp bar
     ctx.fillStyle = T.ink; ctx.fillRect(e.x - 0.8, e.y - 1.1, 1.6, 0.25);
     ctx.fillStyle = T.accent; ctx.fillRect(e.x - 0.8, e.y - 1.1, 1.6 * Math.max(0, e.hp / e.maxHp), 0.25);
   }
