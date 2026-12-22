@@ -10,13 +10,13 @@ export function signalUrl(T, loc = location) {
   return q && /^(localhost|127\.0\.0\.1)$/.test(loc.hostname) && /^wss?:\/\//.test(q) ? q : T.signal_url;
 }
 
-// deps: { T, data, version, onBack }. One lobby at a time.
-export function createLobby({ T, data, version, onBack }) {
-  let net = null, me = null, state = null; // state = { players: [{ id, name }], cfg: { players, bots, toWin } }
+// deps: { T, data, version, onBack, game }. One lobby at a time. `game` (game.js) takes over once the host starts: { start(), msg(id, m), fast(id, m), drop(id), left() }.
+export function createLobby({ T, data, version, onBack, game }) {
+  let net = null, me = null, state = null; // state = { phase: 'room' | 'play', players: [{ id, name }], cfg: { players, bots, toWin } }
   const url = signalUrl(T), card = html => { const o = $('overlay'); o.hidden = false; o.innerHTML = `<div class="card">${html}</div>`; };
   const link = () => { const u = new URL(location.href); const s = u.searchParams.get('signal'); u.search = ''; u.hash = ''; u.searchParams.set('room', net.code); if (s) u.searchParams.set('signal', s); return u.href; };
 
-  function leave(why = '') { net?.close(); net = null; state = null; entry('', why); }
+  function leave(why = '') { net?.close(); net = null; state = null; game.left(); entry('', why); }
 
   function entry(code = '', msg = '') {
     card(`<h1>Play online</h1><p>One player hosts. The others join with the room code. Bots fill empty seats.</p>
@@ -36,16 +36,18 @@ export function createLobby({ T, data, version, onBack }) {
     card(`<h1>${host ? 'Opening a room' : 'Joining ' + esc(code)}</h1><p class="mini">One moment…</p><button id="o-stop" class="alt">Cancel</button>`);
     $('o-stop').onclick = () => leave();
     net = connect({ url, code, host, timeoutS: T.net_join_timeout_s, on: {
-      open: id => { me = id; if (host) { state = { players: [{ id, name }], cfg: { players: 6, bots: 'normal', toWin: T.rounds_to_win } }; render(); } },
+      open: id => { me = id; if (host) { state = { phase: 'room', players: [{ id, name }], cfg: { players: 6, bots: 'normal', toWin: T.rounds_to_win } }; render(); } },
       peer: id => { if (!host) net.send(id, { t: 'hello', name, version }); },
-      drop: id => { if (!host) return leave('The host left the room.'); if (state?.players.some(p => p.id === id)) { state.players = state.players.filter(p => p.id !== id); share(); } },
+      drop: id => { if (!host) return leave('The host left the room.'); if (state?.players.some(p => p.id === id)) { state.players = state.players.filter(p => p.id !== id); game.drop(id); share(); } },
       msg: (id, m) => (host ? hostHears : joinerHears)(id, m),
+      fast: (id, m) => game.fast(id, m),
       fail: why => leave(why),
     } });
   }
 
   function hostHears(id, m) {
-    if (m.t !== 'hello' || state.players.some(p => p.id === id)) return;
+    if (state.players.some(p => p.id === id)) return game.msg(id, m);
+    if (m.t !== 'hello') return;
     if (m.version !== version) return refuse(id, 'The host runs a different version of the game. Both of you: refresh the page.');
     if (state.players.length >= T.lobby_cap) return refuse(id, 'The room is full.');
     state.players.push({ id, name: freeName(cleanName(m.name)) }); fit(); share();
@@ -58,22 +60,25 @@ export function createLobby({ T, data, version, onBack }) {
 
   function joinerHears(id, m) {
     if (m.t === 'refused') return leave(String(m.why));
-    if (m.t === 'lobby') { state = m.state; render(); }
+    if (m.t === 'lobby') { state = m.state; if (state.phase === 'room') playing = false; render(); } else game.msg(id, m);
   }
 
+  let playing = false; // a joiner that got the start of a round
+  const phase = p => { state.phase = p; playing = p === 'play'; share(); };
   const options = (rows, now) => rows.map(([v, l]) => `<option value="${v}" ${String(v) === String(now) ? 'selected' : ''}>${l}</option>`).join('');
   function render() {
-    const c = state.cfg, h = net.host, botN = Math.max(0, c.players - state.players.length), matches = [1, 2, 3].map(n => [n, `Best of ${2 * n - 1}`]), levels = Object.values(data.bots).map(b => [b.id, b.label]);
+    if (state.phase === 'play' && (net.host || playing)) return; // the game has the screen
+    const c = state.cfg, h = net.host, botN = Math.max(0, c.players - state.players.length), matches = [1, 2, 3].map(n => [n, `${2 * n - 1} round${n > 1 ? 's' : ''}`]), levels = Object.values(data.bots).map(b => [b.id, b.label]);
     const seats = state.players.map(p => `<li><b>${esc(p.name)}</b><span>${[p.id === me && 'you', p.id === 'host' && 'host'].filter(Boolean).join(' · ')}</span></li>`).join('') + (botN ? `<li class="bot"><b>${botN} bot${botN === 1 ? '' : 's'}</b><span>${esc(data.bots[c.bots]?.label ?? '')}</span></li>` : '');
     card(`<h1>Room</h1><p class="roomcode" aria-label="Room code ${net.code.split('').join(' ')}">${net.code}</p><button id="o-copy" class="alt">Copy invite link</button><ul class="seats">${seats}</ul>
       ${h ? `<label>Players <select id="o-players">${options([4, 5, 6, 7, 8].filter(n => n >= state.players.length).map(n => [n, n]), c.players)}</select></label>
-      <label>Bots <select id="o-bots">${options(levels, c.bots)}</select></label><label>Match <select id="o-wins">${options(matches, c.toWin)}</select></label>`
-      : `<p class="mini">${c.players} players · ${esc(data.bots[c.bots]?.label ?? '')} bots · best of ${2 * c.toWin - 1}. Waiting for the host to start.</p>`}
+      <label>Bots <select id="o-bots">${options(levels, c.bots)}</select></label><label>Match <select id="o-wins">${options(matches, c.toWin)}</select></label><button id="o-start">Start</button>`
+      : `<p class="mini">${c.players} players · ${esc(data.bots[c.bots]?.label ?? '')} bots · ${2 * c.toWin - 1} round${c.toWin > 1 ? 's' : ''}. ${state.phase === 'play' ? 'A round is being played: you join the next one.' : 'Waiting for the host to start.'}</p>`}
       <button id="o-leave" class="alt">Leave room</button>`);
     $('o-copy').onclick = async e => { try { await navigator.clipboard.writeText(link()); e.target.textContent = 'Copied'; } catch { prompt('Copy this link', link()); } };
-    $('o-leave').onclick = () => leave();
+    $('o-leave').onclick = () => leave(); if (h) $('o-start').onclick = () => { $('overlay').hidden = true; phase('play'); game.start(); };
     if (h) for (const [id, k, f] of [['o-players', 'players', Number], ['o-bots', 'bots', String], ['o-wins', 'toWin', Number]]) $(id).onchange = e => { c[k] = f(e.target.value); share(); };
   }
 
-  return { available: !!url, show: (code = '') => entry(cleanCode(code)), get net() { return net; }, get state() { return state; } };
+  return { available: !!url, show: (code = '') => entry(cleanCode(code)), get net() { return net; }, get state() { return state; }, leave, room: () => phase('room'), joined() { playing = true; $('overlay').hidden = true; } };
 }

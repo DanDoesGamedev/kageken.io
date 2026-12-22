@@ -1,24 +1,17 @@
 // Entry point. Convention: content lives in data/*.json, logic lives in modules beside this file.
 import { loadData, validateOverrides, applyOverrides, dataVersion } from './data.js';
-import { step, availableInteract } from './player.js';
+import { availableInteract } from './player.js';
 import { createInput } from './input.js';
-import { updateCivilian } from './civilians.js';
-import { updateTarget } from './target.js';
-import { updateNoise } from './noise.js';
-import { updateDoors } from './vision.js';
-import { attack, updateReveals } from './combat.js';
-import { updateSuspicion } from './suspicion.js';
-import { updateEvents } from './events.js';
-import { regen } from './world.js';
-import { useAbility, cooldownLeft } from './abilities.js';
-import { useConsumable, updateConsumables } from './consumables.js';
+import { cooldownLeft } from './abilities.js';
+import { control, advance } from './tick.js';
 import { setupRound, checkWin, updateView } from './round.js';
-import { initBot, updateBot } from './bots.js';
+import { initBot } from './bots.js';
 import { draw } from './render.js';
 import { toggleDebugPanel, showMenu, showResult, updateFeed, showSettings, updateHud, updateRouteBar, showTeamBanner, showDeathBanner, updateTeamPanel, tipLines, setUnitData, unitCards, drawUnitCards } from './ui.js';
 import { loadSettings, saveSettings } from './settings.js';
 import { runDebug, debugAllowed } from './debug.js';
 import { createLobby } from './lobby.js';
+import { HostPlay, JoinPlay } from './online.js';
 
 const canvas = document.getElementById('game'), ctx = canvas.getContext('2d');
 const data = await loadData(), T = data.tunables, version = dataVersion(data);
@@ -26,7 +19,7 @@ const data = await loadData(), T = data.tunables, version = dataVersion(data);
 for (const [k, v] of [['--slot-max', T.bar_slot_max_px], ['--slot-min', T.bar_slot_min_px], ['--bar-edge', T.bar_edge_px], ['--bar-gap', T.bar_gap_px]]) document.documentElement.style.setProperty(k, v + 'px');
 setUnitData(data);
 { const l = document.getElementById('loading'); l.insertAdjacentHTML('beforeend', unitCards(data)); drawUnitCards(l); l.classList.add('ready'); setTimeout(() => { l.classList.add('done'); setTimeout(() => l.remove(), 600); }, T.loading_hold_ms); } // #115
-let world, cfg, cycle = false, inMenu = false, match = null;
+let world, cfg, cycle = false, inMenu = false, match = null, shownResult = false, play = null; // play = HostPlay | JoinPlay while online
 // #173 advanced options: a JSON override of tunables and ability / item rows, validated before it is applied and kept in localStorage.
 const OPT_KEY = 'kageken.options'; let options = {};
 const setOptions = o => { const errs = validateOverrides(o, data); if (errs.length) return errs; const bad = applyOverrides(data, o); if (bad.length) return bad; options = o; try { Object.keys(o).length ? localStorage.setItem(OPT_KEY, JSON.stringify(o)) : localStorage.removeItem(OPT_KEY); } catch { /* private mode */ } return []; };
@@ -45,18 +38,18 @@ addEventListener('keydown', e => { if (e.key === 'Escape') document.getElementBy
 const cam = { x: 0, y: 0, s: 1 };
 const toWorld = (px, py) => ({ x: cam.x + (px * devicePixelRatio - canvas.width / 2) / cam.s, y: cam.y + (py * devicePixelRatio - canvas.height / 2) / cam.s });
 const input = createInput(canvas, T, toWorld);
-const useSlot = (id, tap) => { const p = world.player; if (id === 'attack') return p.alive && world.time >= (p.swingUntil ?? 0) && attack(world, p, null); return data.abilities[id] ? useAbility(world, p, id, tap) : useConsumable(world, p, id, tap); };
 const ATTACK_SLOT = { id: 'attack', label: 'Attack', icon: '⚔', key: 'Spc', needsTarget: false }; // #53: attack on the bar, both teams
 const ATTACK_ROW = { name: 'Attack', desc: 'Sword swipe in front of you. Samurai block hits from the front.', use: 'Space, F, click, or tap the slot.', cooldown_s: T.attack_cooldown_s };
-input.onSlot(s => useSlot(s.id, null));
+const pressed = []; input.onSlot(s => pressed.push(s.id)); // used on the next frame, like every other control
 addEventListener('keydown', e => { if (e.key === 'Tab') { e.preventDefault(); cycle = true; } });
 
 // #96 match: best of 2*toWin-1 rounds; the local player's side flips after every round (T.match_flip_sides) and bots fill the other seats. #119 watch mode has no match.
 function startMatch(c) { match = c.role === 'watch' ? null : { toWin: c.toWin ?? T.rounds_to_win, round: 1, wins: { you: 0, them: 0 }, role: null, counted: false }; startRound(c); }
 const matchRounds = m => 2 * m.toWin - 1, matchOver = m => m.wins.you >= m.toWin || m.wins.them >= m.toWin;
-function startRound(c) {
-  inMenu = false; cfg = c; world = setupRound(data, cfg);
-  world.entities.forEach(e => e.bot && initBot(world, e));
+// `joined` = a world built from the host's start message (#18); otherwise the round is set up here.
+function startRound(c, joined = null) {
+  inMenu = false; cfg = c; shownResult = false; pressed.length = 0; world = joined ?? setupRound(data, cfg);
+  if (!joined) world.entities.forEach(e => e.bot && initBot(world, e));
   const p = world.player; world.match = match; if (match) { match.role = p.role; match.counted = false; }
   input.selected = null;
   // Bar: abilities marked slot "first" (ninja Dodge roll, #171), Attack, other abilities, then consumables. All from data.
@@ -65,40 +58,75 @@ function startRound(c) {
     ...(world.watch ? [] : p.loadout ?? []).map(l => ({ id: l.id, label: data.consumables[l.id].name, aim: data.consumables[l.id].aim, needsTarget: ['lure', 'projectile', 'whistle'].includes(data.consumables[l.id].effect), tip: () => tipLines(data.consumables[l.id], T, { charges: l.charges }) }))]);
   if (world.watch) world.debug = { ...(world.debug ?? {}) };
   showTeamBanner(world);
-  window.__kk = { world, player: p, village: world.village }; // debug/test hook
+  window.__kk = { world, player: p, village: world.village, get play() { return play; } }; // debug/test hook
 }
 
 // Title menu, and the online lobby behind its Play online button (#17).
-const lobby = createLobby({ T, data, version, onBack: () => menu() });
+const lobby = createLobby({ T, data, version, onBack: () => menu(), game: { start: () => hostMatch(), msg: joinerMsg, fast: (id, m) => play?.hear(...(play instanceof HostPlay ? [id, m] : [m, performance.now() / 1000])),
+  drop: id => { if (play instanceof HostPlay) play.drop(id); }, left: () => { endPlay(); applyOverrides(data, options); } } });
 function menu(defaults = {}) { showMenu(T, startMatch, defaults, advanced, lobby.available ? () => lobby.show() : null); }
+
+// #18 online match. Every round is played; each player counts the rounds their own side won. The host decides when to go on.
+let om = null, gameNo = 0; // om = { round, rounds, toWin, wins: { connection id: rounds won } }
+const newSeed = () => Math.random().toString(36).slice(2, 7);
+const matchOf = id => ({ round: om.round, rounds: om.rounds, toWin: om.toWin, wins: { you: om.wins[id] ?? 0, them: om.played - (om.wins[id] ?? 0) }, over: om.played >= om.rounds });
+function hostMatch() { const { toWin } = lobby.state.cfg; om = { round: 1, rounds: 2 * toWin - 1, toWin, wins: {}, played: 0 }; hostRound(); }
+function hostRound() {
+  const { cfg: c, players } = lobby.state, seed = newSeed(); gameNo++; match = null;
+  startRound({ seed, players: c.players, bots: c.bots, humans: players.map(({ id, name }) => ({ id, name })) });
+  world.online = true; world.match = matchOf('host'); play = new HostPlay(lobby.net, world, gameNo);
+  for (const { peer, e } of play.seats.values()) lobby.net.send(peer, { t: 'start', g: gameNo, seed, options, role: e.role, name: e.name, mates: world.entities.filter(o => o.role === e.role).length - 1, match: matchOf(peer) });
+}
+function hostEnd() {
+  om.played++; for (const e of world.entities) if (e.peer && e.role === world.winner.team) om.wins[e.peer] = (om.wins[e.peer] ?? 0) + 1;
+  world.match = matchOf('host'); for (const peer of play.seats.keys()) lobby.net.send(peer, { t: 'end', g: gameNo, team: world.winner.team, why: world.winner.why, match: matchOf(peer) });
+}
+function hostNext() { if (om.played >= om.rounds) hostMatch(); else { om.round++; hostRound(); } }
+function endPlay() { if (!play) return; play = null; world = null; match = null; }
+// Messages a joiner gets from the host.
+function joinerMsg(id, m) {
+  if (m.t === 'start') {
+    const o = m.options ?? {}; if (validateOverrides(o, data).length || applyOverrides(data, o).length) return lobby.leave('The host uses settings this version cannot read.');
+    if (!['ninja', 'samurai'].includes(m.role)) return;
+    lobby.joined(); play = new JoinPlay(lobby.net, data, { g: m.g, seed: String(m.seed), role: m.role, name: String(m.name) }, performance.now() / 1000);
+    play.world.mates = m.mates; match = null; startRound({ seed: m.seed }, play.world); world.match = m.match;
+  } else if (!(play instanceof JoinPlay) || m.g !== play.game) return;
+  else if (m.t === 'feed') world.feed.push({ t: world.time, text: String(m.text), victim: m.me ? world.player.id : -1 });
+  else if (m.t === 'end') { world.match = m.match; world.winner = { team: m.team, why: String(m.why) }; }
+}
+// The host's round must go on when its tab is in the background, where animation frames stop: a worker keeps time (its timers are not slowed).
+{ const src = URL.createObjectURL(new Blob(['setInterval(() => postMessage(0), 33)'], { type: 'text/javascript' })); let clock = null;
+  document.addEventListener('visibilitychange', () => { clock?.terminate(); clock = null; if (document.hidden && play instanceof HostPlay) { clock = new Worker(src); clock.onmessage = () => turn(performance.now()); } }); }
 
 function resize() { canvas.width = innerWidth * devicePixelRatio; canvas.height = innerHeight * devicePixelRatio; }
 addEventListener('resize', resize); resize();
 
 function update(dt) {
-  const p = world.player, i = input.poll();
-  world.time += dt;
-  world.debug ??= {}; world.debug.ai = !!settings.debugAI; // #91
-  if (p.alive && !world.watch) {
-    const interact = input.consumeInteract(); // always consumed, so a press during a channel doesn't fire later
-    step(p, p.channel || world.time < (p.swingUntil ?? 0) ? { x: 0, y: 0 } : { x: i.x, y: i.y, run: i.run, interact }, dt, world.village, T);
-    const atk = input.consumeAttack(); if (atk) attack(world, p, atk.aim);
-    const tap = input.consumeTap(); if (tap) useSlot(tap.slot, tap);
-  } else { cycle = cycle || !!input.consumeAttack(); input.consumeTap(); }
-  for (const e of world.entities) if (e.alive) { if (e.bot) updateBot(world, e, dt); else if (e.ai) updateCivilian(world, e, dt); }
-  updateConsumables(world, dt); updateEvents(world, dt); updateTarget(world, dt); regen(world, dt); updateNoise(world); updateDoors(world); updateReveals(world); updateSuspicion(world, dt);
+  const p = world.player, i = input.poll(), active = p.alive && !world.watch;
+  const inp = { x: i.x, y: i.y, run: i.run, interact: input.consumeInteract(), atk: input.consumeAttack(), tap: input.consumeTap(), slots: pressed.splice(0) };
+  if (inp.slots.includes('attack')) { inp.atk ??= { aim: null }; inp.slots = inp.slots.filter(s => s !== 'attack'); }
+  inp.next = cycle || (!active && !!inp.atk); cycle = false; // Tab, or an attack tap while dead or watching: next person to watch
+  if (play instanceof JoinPlay) play.frame(dt, performance.now() / 1000, inp);
+  else {
+    world.time += dt; world.debug ??= {}; world.debug.ai = !!settings.debugAI; // #91
+    if (active) control(world, p, inp, dt);
+    play?.moves(dt); advance(world, dt); play?.tell(dt);
+    updateView(world, inp.next); checkWin(world);
+  }
   if (!p.alive && !world.watch && !world.deathShown) { world.deathShown = true; input.clearSelection(); showDeathBanner(world); } // #205
-  updateView(world, cycle); cycle = false;
-  checkWin(world);
 }
 
-let last = performance.now(), shownResult = false;
+let last = performance.now();
 function frame(now = last) {
+  turn(now); requestAnimationFrame(frame);
+}
+function turn(now) {
   const dt = Math.min((now - last) / 1000, 0.1); last = now;
   if (world) {
     // #205: after the round ends the world keeps running for result_delay_s so the last kill plays out, then the result card appears.
-    if (world.winner && world.winnerAt === undefined) world.winnerAt = now;
-    if (!world.winner || (now - world.winnerAt < T.result_delay_s * 1000)) { if (!inMenu) update(dt); }
+    if (world.winner && world.winnerAt === undefined) { world.winnerAt = now; if (play instanceof HostPlay) hostEnd(); }
+    if (!world.winner || (now - world.winnerAt < T.result_delay_s * 1000)) { if (!inMenu || world.online) update(dt); }
+    else if (!shownResult && play) { shownResult = true; const h = play instanceof HostPlay; showResult(world, cfg, hostNext, h ? () => { endPlay(); lobby.room(); } : () => lobby.leave(), world.match, { host: h }); }
     else if (!shownResult) { shownResult = true;
       if (match && !match.counted) { match.counted = true; world.winner.team === world.player.role ? match.wins.you++ : match.wins.them++; }
       const over = match && matchOver(match), seed = () => Math.random().toString(36).slice(2, 7), again = () => { shownResult = false;
@@ -116,7 +144,6 @@ function frame(now = last) {
     cam.x = v.x; cam.y = v.y;
     draw(ctx, canvas, world, cam, input); updateFeed(world); updateHud(world); updateRouteBar(world); updateTeamPanel(world);
   }
-  requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
 
@@ -127,9 +154,10 @@ else if (q.has('room') && lobby.available) lobby.show(q.get('room')); // invite 
 else menu();
 
 window.DDGDMenu?.setup({
+  get pausable() { return !world?.online; }, // an online match carries on behind the menu
   playing: () => !!world && !inMenu && document.getElementById('overlay').hidden,
   settings: [{ label: () => 'Game settings', close: true, click: () => {
-    inMenu = true; // hold the round while the settings card is up
+    inMenu = true; // hold the round while the settings card is up (offline only)
     document.getElementById('gear').click();
     document.getElementById('s-close').addEventListener('click', () => { inMenu = false; });
   } }],
