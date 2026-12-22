@@ -143,6 +143,8 @@ Seeded JSON chunks are placed along a generated road. The seed picks A and B, an
 
 **Seats (#20):** two or more people are always spread over both sides, and everyone takes turns as samurai. Bots fill the empty seats. Join while a round is running and you take over a bot; leave and a bot takes over from you.
 
+**Lost connections (#24):** after 6 s of silence (`net_lost_s`) a player's body goes to a bot; they can join again with one tap. If the host is gone, the round ends for everyone. On a phone, locking the screen counts as leaving, so host from a computer if you can.
+
 **Fair play (#19):** the host sends each joiner only what their character can see or hear. An unexposed ninja arrives as a villager, so reading the network data gives nothing away. The host's own browser does hold everything: play with a host you trust.
 
 ## Menus
