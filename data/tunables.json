@@ -352,6 +352,7 @@
   "net_smooth_s": 0.1,
   "net_snap_tiles": 4,
   "net_near_tiles": 45,
+  "net_lost_s": 6,
   "chat_max_len": 120,
   "chat_burst": 5,
   "chat_burst_s": 10,

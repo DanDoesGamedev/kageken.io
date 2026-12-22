@@ -16,7 +16,7 @@ export function createLobby({ T, data, version, onBack, game }) {
   const url = signalUrl(T), card = html => { const o = $('overlay'); o.hidden = false; o.innerHTML = `<div class="card">${html}</div>`; };
   const link = () => { const u = new URL(location.href); const s = u.searchParams.get('signal'); u.search = ''; u.hash = ''; u.searchParams.set('room', net.code); if (s) u.searchParams.set('signal', s); return u.href; };
 
-  function leave(why = '') { net?.close(); net = null; state = null; game.left(); entry('', why); }
+  function leave(why = '', code = '') { net?.close(); net = null; state = null; playing = false; game.left(); entry(code, why); }
 
   function entry(code = '', msg = '') {
     card(`<h1>Play online</h1><p>One player hosts. The others join with the room code. Bots fill empty seats.</p>
@@ -35,10 +35,10 @@ export function createLobby({ T, data, version, onBack, game }) {
   function start(host, code, name) {
     card(`<h1>${host ? 'Opening a room' : 'Joining ' + esc(code)}</h1><p class="mini">One moment…</p><button id="o-stop" class="alt">Cancel</button>`);
     $('o-stop').onclick = () => leave();
-    net = connect({ url, code, host, timeoutS: T.net_join_timeout_s, on: {
+    net = connect({ url, code, host, timeoutS: T.net_join_timeout_s, lostS: T.net_lost_s, on: {
       open: id => { me = id; game.opened(host); if (host) { state = { phase: 'room', players: [{ id, name }], cfg: { players: 6, bots: 'normal', toWin: T.rounds_to_win } }; render(); } },
       peer: id => { if (!host) { net.send(id, { t: 'hello', name, version }); game.linked(id, net.peers.get(id).tx); } },
-      drop: id => { if (!host) return leave('The host left the room.'); if (state?.players.some(p => p.id === id)) { state.players = state.players.filter(p => p.id !== id); game.drop(id); share(); } },
+      drop: (id, up, lost) => { if (!host) return lost ? leave('Lost the connection to the host. If the room is still open, join again.', code) : leave('The host left the room.'); if (state?.players.some(p => p.id === id)) { state.players = state.players.filter(p => p.id !== id); game.drop(id); share(); } },
       msg: (id, m) => (host ? hostHears : joinerHears)(id, m),
       fast: (id, m) => game.fast(id, m),
       fail: why => leave(why),
