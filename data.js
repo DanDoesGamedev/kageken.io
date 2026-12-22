@@ -55,6 +55,16 @@ export function validate(raw, tunables) {
     for (const p of c.props ?? []) if (!has('props', p.type)) errors.push(`chunk ${c.id}: unknown prop ${p.type}`);
     if (!Array.isArray(c.size) || c.size[0] !== tunables.chunk_size || c.size[1] !== tunables.chunk_size) errors.push(`chunk ${c.id}: size must be chunk_size square`);
     for (const d of c.doors ?? []) if (d.x < 0 || d.y < 0 || d.x >= c.size[0] || d.y >= c.size[1]) errors.push(`chunk ${c.id}: door outside chunk`);
+    if (c.kind !== 'building') continue; // #93 house presets
+    const [lo, hi] = c.door_count ?? [];
+    if (!(Number.isInteger(lo) && Number.isInteger(hi) && lo >= 1 && lo <= hi && hi <= c.doors.length)) errors.push(`chunk ${c.id}: door_count must be [min, max] with 1 <= min <= max <= ${c.doors.length} doors`);
+    if (!Array.isArray(c.windows)) errors.push(`chunk ${c.id}: needs a windows list`);
+    const [x0, y0, w, h] = c.walls;
+    for (const p of c.windows ?? []) {
+      const edgeX = p.x === x0 || p.x === x0 + w - 1, edgeY = p.y === y0 || p.y === y0 + h - 1;
+      if (edgeX === edgeY || p.x < x0 || p.y < y0 || p.x >= x0 + w || p.y >= y0 + h) errors.push(`chunk ${c.id}: window ${p.x},${p.y} must sit on a wall, not a corner`);
+      if (c.doors.some(d => d.y === p.y && Math.abs(d.x - (p.x + 0.5)) < 2)) errors.push(`chunk ${c.id}: window ${p.x},${p.y} overlaps a door`);
+    }
   }
   return errors;
 }

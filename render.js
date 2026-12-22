@@ -22,6 +22,7 @@ export function draw(ctx, canvas, world, cam, input) {
     if (b === inside || b.doors.some(dr => dr.open)) continue;
     ctx.fillStyle = '#7d6f5a'; ctx.fillRect(...b.walls);
     ctx.strokeStyle = T.ink; ctx.lineWidth = 0.25; ctx.strokeRect(b.walls[0], b.walls[1], b.walls[2], b.walls[3]);
+    drawWindows(ctx, T, b);
   }
   for (const e of shown) if (e.onRoof) drawFacingCone(ctx, world, e);
   for (const e of shown) if (e.onRoof) drawEntity(ctx, world, e, inCloud(world, e));
@@ -76,10 +77,21 @@ function drawMap(ctx, world) {
     ctx.fillStyle = T.ink; ctx.fillRect(...b.walls);
     ctx.fillStyle = '#6b5e4a'; ctx.fillRect(...b.interior);
     ctx.fillStyle = T.accent; for (const dr of b.doors) ctx.fillRect(dr.x - 1, dr.y, 2, 1);
+    drawWindows(ctx, T, b);
     ctx.fillStyle = '#e8dfc8'; for (const l of b.ladders) ctx.fillRect(l.x, l.y, 1, 2);
   }
   drawProps(ctx, world);
   for (const l of world.lures) if (l.until > world.time) { ctx.strokeStyle = T.accent; ctx.lineWidth = 0.2; ctx.beginPath(); ctx.arc(l.x, l.y, 1, 0, 7); ctx.stroke(); }
+}
+
+// #93 windows: a paper pane with a cross bar, set in the wall tile. Drawn on the roof edge too, so houses read as lookouts from the street.
+function drawWindows(ctx, T, b) {
+  ctx.save(); ctx.lineWidth = T.window_bar_w; ctx.strokeStyle = T.ink; ctx.fillStyle = T.window_color;
+  for (const w of b.windows ?? []) {
+    ctx.fillRect(w.x + 0.12, w.y + 0.12, 0.76, 0.76); ctx.strokeRect(w.x + 0.12, w.y + 0.12, 0.76, 0.76);
+    ctx.beginPath(); ctx.moveTo(w.x + 0.5, w.y + 0.12); ctx.lineTo(w.x + 0.5, w.y + 0.88); ctx.moveTo(w.x + 0.12, w.y + 0.5); ctx.lineTo(w.x + 0.88, w.y + 0.5); ctx.stroke();
+  }
+  ctx.restore();
 }
 
 // #262 props: drawn from data rows (`style`), flat paper-and-ink shapes.
