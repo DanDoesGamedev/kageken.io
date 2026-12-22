@@ -6,15 +6,34 @@ import { spawnTarget } from './target.js';
 import { assignLoadout } from './consumables.js';
 import { setupEvents } from './events.js';
 
-// cfg: { seed, role: 'ninja'|'samurai'|'random', players: 4..8 }. Everyone except the local player is a bot. Online (#18) `humans` = [{ id, name }] take the first seats, the host first.
+// Seats per side for n players (#221).
+export function splitSeats(T, n) {
+  const ninjas = Math.max(T.min_per_team, Math.min(n - T.min_per_team, Math.round(n * T.ninja_per_samurai / (1 + T.ninja_per_samurai))));
+  return { ninjas, samurai: n - ninjas };
+}
+// #20 deal sides to the humans of an online round: spread over both sides like the seats are, at least one each side from two humans up; bots take the rest.
+// `turns` = { id: samurai rounds so far }: whoever has guarded least goes first, ties at random. Returns { id: role }.
+export function dealSides(T, players, ids, turns = {}, rand = Math.random) {
+  const { ninjas, samurai } = splitSeats(T, players), h = ids.length, low = Math.max(h - ninjas, h > 1 ? 1 : 0), high = Math.min(samurai, h > 1 ? h - 1 : h);
+  let guards = Math.max(low, Math.min(high, Math.round(h * samurai / players))); if (h === 1) guards = rand() < samurai / players ? 1 : 0;
+  const order = ids.map(id => ({ id, n: turns[id] ?? 0, r: rand() })).sort((a, b) => a.n - b.n || a.r - b.r);
+  return Object.fromEntries(order.map((o, i) => [o.id, i < guards ? 'samurai' : 'ninja']));
+}
+// #20 a bot for someone who joins mid-round: a living one on the side with the smaller share of humans, the healthiest first. null = none left.
+export function openSeat(world) {
+  const side = r => { const all = world.entities.filter(e => e.role === r); return { bots: all.filter(e => e.bot && e.alive).sort((a, b) => b.hp / b.maxHp - a.hp / a.maxHp), share: all.filter(e => !e.bot).length / all.length }; };
+  return [side('ninja'), side('samurai')].filter(s => s.bots.length).sort((a, b) => a.share - b.share)[0]?.bots[0] ?? null;
+}
+
+// cfg: { seed, role: 'ninja'|'samurai'|'random', players: 4..8 }. Everyone except the local player is a bot. Online (#18) `humans` = [{ id, name, role }] take the first seats, the host first.
 export function setupRound(data, cfg) {
   const T = data.tunables, n = Math.max(T.min_players, Math.min(T.lobby_cap, cfg.players ?? 6));
   // #221: seats split by `ninja_per_samurai` (default 2 = two ninja per samurai), each side at least `min_per_team`; target HP scales with the ninja count (spawnTarget).
-  const ninjas = Math.max(T.min_per_team, Math.min(n - T.min_per_team, Math.round(n * T.ninja_per_samurai / (1 + T.ninja_per_samurai)))), samurai = n - ninjas;
+  const { ninjas, samurai } = splitSeats(T, n);
   const village = generateVillage(cfg.seed, data), world = makeWorld(data, village, cfg.seed);
   world.tiers = { ninja: cfg.bots ?? 'easy', samurai: cfg.bots ?? 'easy', ...cfg.tiers }; // #23 bot level per side (rows in data/bots.json); the menu sets both
   const roles = [...Array(ninjas).fill('ninja'), ...Array(samurai).fill('samurai')];
-  if (cfg.humans) for (let i = roles.length - 1; i > 0; i--) { const j = Math.floor(world.rand() * (i + 1)); [roles[i], roles[j]] = [roles[j], roles[i]]; } // online: seats are dealt out at random
+  if (cfg.humans) for (const h of [...cfg.humans].reverse()) { roles.splice(roles.indexOf(h.role), 1); roles.unshift(h.role); } // online: sides are already dealt (dealSides); bots get what is left
   const mine = cfg.humans ? roles[0] : cfg.role === 'ninja' || cfg.role === 'samurai' ? cfg.role : roles[Math.floor(world.rand() * roles.length)];
   roles.splice(roles.indexOf(mine), 1); roles.unshift(mine);
   // Target starts at A. Samurai spawn near it, ninja far along the route (fractions of route length, tunables; #108).

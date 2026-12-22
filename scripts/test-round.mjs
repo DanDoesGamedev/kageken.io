@@ -1,7 +1,7 @@
 // Usage: node scripts/test-round.mjs — team split, win conditions, spectate.
 import { readFileSync } from 'node:fs';
 import { resolve } from '../data.js';
-import { setupRound, checkWin, updateView } from '../round.js';
+import { setupRound, checkWin, updateView, dealSides, splitSeats, openSeat } from '../round.js';
 import { kill } from '../combat.js';
 import { isTeammate, targetKnown, SHAPES } from '../render.js';
 import { useConsumable } from '../consumables.js';
@@ -44,5 +44,15 @@ for (const [n, nn, ss] of [[4, 2, 2], [5, 3, 2], [6, 4, 2], [7, 5, 2], [8, 5, 3]
   t('target: known to samurai, not to ninja, never applies to other units', targetKnown(w, s, w.target) && !targetKnown(w, n, w.target) && !targetKnown(w, s, civ)); }
 { // #165 shapes come from unit rows; ninja share the civilian shape so shape is never a tell
   const u = data.units; t('shapes: samurai, target and civilian differ; ninja match civilians', u.ninja.shape === u.civilian.shape && new Set([u.samurai.shape, u.target.shape, u.civilian.shape]).size === 3 && Object.values(u).every(x => SHAPES.includes(x.shape))); }
+{ // #20 dealing sides online: every mix of 1-8 humans in 4-8 seats, over a whole match
+  let fits = true, both = true, near = true, fair = true;
+  for (let players = 4; players <= 8; players++) for (let h = 1; h <= players; h++) { const { ninjas, samurai } = splitSeats(data.tunables, players), ids = Array.from({ length: h }, (_, i) => 'p' + i), turns = {};
+    for (let round = 0; round < 5; round++) { const d = dealSides(data.tunables, players, ids, turns), g = ids.filter(i => d[i] === 'samurai').length; ids.forEach(i => { if (d[i] === 'samurai') turns[i] = (turns[i] ?? 0) + 1; });
+      if (g > samurai || h - g > ninjas) fits = false; if (h > 1 && (!g || g === h)) both = false; if (h > 1 && Math.abs(g - h * samurai / players) > 1) near = false; }
+    const n = ids.map(i => turns[i] ?? 0); if (h > 1 && Math.max(...n) - Math.min(...n) > 1) fair = false; }
+  t('online: humans always fit the split table (#20)', fits); t('online: two or more humans are on both sides (#20)', both); t('online: humans are spread like the seats (#20)', near); t('online: everyone gets samurai turns evenly (#20)', fair);
+  const w = setupRound(data, { seed: 'h', players: 6, humans: [{ id: 'host', name: 'Hana', role: 'samurai' }, { id: 'a', name: 'Ken', role: 'ninja' }] }), n = r => w.entities.filter(e => e.role === r).length;
+  t('online: humans get their side, bots fill the table (#20)', w.player.name === 'Hana' && w.player.role === 'samurai' && w.entities[1].peer === 'a' && w.entities[1].role === 'ninja' && n('ninja') === 4 && n('samurai') === 2 && w.entities.filter(e => e.bot).length === 4);
+  const s1 = openSeat(w); s1.bot = false; t('a late joiner goes to the side with fewer humans (#20)', s1.role === 'ninja'); w.entities.forEach(e => { if (e.bot) e.alive = false; }); t('no living bot, no seat (#20)', openSeat(w) === null); }
 for (const [n, r] of res) console.log(r ? 'PASS' : 'FAIL', n);
 process.exit(res.every(x => x[1]) ? 0 : 1);

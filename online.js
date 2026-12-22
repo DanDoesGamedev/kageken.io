@@ -5,7 +5,7 @@ import { makeWorld } from './world.js';
 import { generateVillage } from './village.js';
 import { assignLoadout } from './consumables.js';
 import { initBot } from './bots.js';
-import { nextView } from './round.js';
+import { nextView, openSeat } from './round.js';
 import { makeCmd, cleanCmd, remember, rewound, snapshot, showAt, unpackMove, moveCmd } from './sync.js';
 
 const MAX_UNSENT = 90; // commands kept for resending, about 1.5 s of frames
@@ -46,7 +46,9 @@ export class HostPlay {
     for (const s of this.seats.values()) { s.view = nextView(w, s.e, s.view, s.next); s.next = false; this.net.quick(s.peer, { g: this.game, ...snapshot(w, s.e, s.view, s.done, s.ids) }); }
   }
   // Someone left: their body carries on as a bot.
-  drop(peer) { const s = this.seats.get(peer); if (!s) return; this.seats.delete(peer); s.e.peer = null; s.e.bot = true; if (s.e.alive) initBot(this.world, s.e); }
+  drop(peer) { const s = this.seats.get(peer); if (!s) return; this.seats.delete(peer); Object.assign(s.e, { peer: null, bot: true, name: `Bot ${s.e.id + 1}` }); if (s.e.alive) initBot(this.world, s.e); }
+  // Someone joined mid-round: they take over a bot (#20). Returns its entity, or null when no bot is alive.
+  join(peer, name) { const e = this.world.winner ? null : openSeat(this.world); if (!e) return null; Object.assign(e, { peer, name, bot: false, ai: null, aiState: null, vx: 0, vy: 0, speed: 0 }); this.sit(peer, e); return e; }
 }
 
 // ---- Joiner: builds the same village from the seed and fills it from snapshots.
