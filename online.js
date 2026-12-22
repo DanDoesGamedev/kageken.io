@@ -16,7 +16,7 @@ export class HostPlay {
     this.net = net; this.world = world; this.game = game; this.wait = 0; this.fed = 0; this.seats = new Map();
     for (const e of world.entities) if (e.peer && e !== world.player) this.sit(e.peer, e);
   }
-  sit(peer, e) { this.seats.set(peer, { peer, e, view: e, queue: [], got: 0, done: 0, budget: 0, quiet: 0, next: false }); }
+  sit(peer, e) { this.seats.set(peer, { peer, e, view: e, ids: new Map(), queue: [], got: 0, done: 0, budget: 0, quiet: 0, next: false }); }
   // A command packet { g: round number, c: [commands, oldest first] }. Repeats are ignored.
   hear(peer, m) {
     const s = this.seats.get(peer); if (!s || m.g !== this.game || !Array.isArray(m.c)) return;
@@ -43,7 +43,7 @@ export class HostPlay {
     const w = this.world;
     for (; this.fed < w.feed.length; this.fed++) { const f = w.feed[this.fed]; for (const s of this.seats.values()) this.net.send(s.peer, { t: 'feed', g: this.game, text: f.text, me: f.victim === s.e.id }); }
     if ((this.wait -= dt) > 0) return; this.wait = Math.max(0, this.wait + 1 / w.T.net_snapshot_hz);
-    for (const s of this.seats.values()) { s.view = nextView(w, s.e, s.view, s.next); s.next = false; this.net.quick(s.peer, { g: this.game, ...snapshot(w, s.e, s.view, s.done) }); }
+    for (const s of this.seats.values()) { s.view = nextView(w, s.e, s.view, s.next); s.next = false; this.net.quick(s.peer, { g: this.game, ...snapshot(w, s.e, s.view, s.done, s.ids) }); }
   }
   // Someone left: their body carries on as a bot.
   drop(peer) { const s = this.seats.get(peer); if (!s) return; this.seats.delete(peer); s.e.peer = null; s.e.bot = true; if (s.e.alive) initBot(this.world, s.e); }

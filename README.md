@@ -140,6 +140,8 @@ Seeded JSON chunks are placed along a generated road. The seed picks A and B, an
 
 **How a round runs online (#18):** the host's browser runs the only real simulation. Joiners send their controls 30 times a second and get a picture of the world back 15 times a second. Your own movement, swings and dodge roll show at once; everyone else is drawn 0.12 s in the past so they move smoothly. The host judges a joiner's strike against what that joiner's screen showed, up to 0.4 s back. An online match plays all its rounds and each player counts the rounds their own side won; the round goes on behind menus and while the host's tab is in the background. All values: `net_*` in `data/tunables.json`.
 
+**Fair play (#19):** the host sends each joiner only what their character can see or hear. An unexposed ninja arrives as a villager, so reading the network data gives nothing away. The host's own browser does hold everything: play with a host you trust.
+
 ## Menus
 
 - **Tutorial** slides
