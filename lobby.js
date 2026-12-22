@@ -10,7 +10,7 @@ export function signalUrl(T, loc = location) {
   return q && /^(localhost|127\.0\.0\.1)$/.test(loc.hostname) && /^wss?:\/\//.test(q) ? q : T.signal_url;
 }
 
-// deps: { T, data, version, onBack, game }. One lobby at a time. `game` (game.js) takes over once the host starts: { start(), joined(player), msg(id, m), fast(id, m), drop(id), left() }.
+// deps: { T, data, version, onBack, game }. One lobby at a time. `game` (game.js) takes over once the host starts: { opened(host), linked(id, transceiver), start(), joined(player), msg(id, m), fast(id, m), drop(id), left() }.
 export function createLobby({ T, data, version, onBack, game }) {
   let net = null, me = null, state = null; // state = { phase: 'room' | 'play', players: [{ id, name }], cfg: { players, bots, toWin } }
   const url = signalUrl(T), card = html => { const o = $('overlay'); o.hidden = false; o.innerHTML = `<div class="card">${html}</div>`; };
@@ -36,8 +36,8 @@ export function createLobby({ T, data, version, onBack, game }) {
     card(`<h1>${host ? 'Opening a room' : 'Joining ' + esc(code)}</h1><p class="mini">One moment…</p><button id="o-stop" class="alt">Cancel</button>`);
     $('o-stop').onclick = () => leave();
     net = connect({ url, code, host, timeoutS: T.net_join_timeout_s, on: {
-      open: id => { me = id; if (host) { state = { phase: 'room', players: [{ id, name }], cfg: { players: 6, bots: 'normal', toWin: T.rounds_to_win } }; render(); } },
-      peer: id => { if (!host) net.send(id, { t: 'hello', name, version }); },
+      open: id => { me = id; game.opened(host); if (host) { state = { phase: 'room', players: [{ id, name }], cfg: { players: 6, bots: 'normal', toWin: T.rounds_to_win } }; render(); } },
+      peer: id => { if (!host) { net.send(id, { t: 'hello', name, version }); game.linked(id, net.peers.get(id).tx); } },
       drop: id => { if (!host) return leave('The host left the room.'); if (state?.players.some(p => p.id === id)) { state.players = state.players.filter(p => p.id !== id); game.drop(id); share(); } },
       msg: (id, m) => (host ? hostHears : joinerHears)(id, m),
       fast: (id, m) => game.fast(id, m),
@@ -50,7 +50,7 @@ export function createLobby({ T, data, version, onBack, game }) {
     if (m.t !== 'hello') return;
     if (m.version !== version) return refuse(id, 'The host runs a different version of the game. Both of you: refresh the page.');
     if (state.players.length >= T.lobby_cap) return refuse(id, 'The room is full.');
-    const p = { id, name: freeName(cleanName(m.name)) }; state.players.push(p); fit(); share(); if (state.phase === 'play') game.joined(p);
+    const p = { id, name: freeName(cleanName(m.name)) }; state.players.push(p); fit(); game.linked(id, net.peers.get(id)?.tx); share(); if (state.phase === 'play') game.joined(p);
   }
   const refuse = (id, why) => net.send(id, { t: 'refused', why }); // the joiner closes the link
   // Two people may pick the same name: the second becomes "Name 2".
