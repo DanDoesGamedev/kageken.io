@@ -12,7 +12,7 @@ function pick(rand, rows) {
 
 export function generateVillage(seed, data) {
   const T = data.tunables, S = T.chunk_size, cols = T.village_cols, rows = T.village_rows;
-  const rand = rng(seed);
+  const rand = rng(seed), houseRand = rng(seed + ':houses'); // houses draw from their own stream so door counts never shift the layout
   const chunks = Object.values(data.chunks);
 
   // 1. Road: monotone west->east staircase of cells. Seed picks the A and B rows.
@@ -72,7 +72,8 @@ export function generateVillage(seed, data) {
     if (row.kind === 'building') {
       buildings.push({ chunk: row.id, ox, oy,
         walls: shift(row.walls, ox, oy), interior: shift(row.interior.rect, ox, oy),
-        doors: row.doors.map(d => ({ ...d, x: d.x + ox, y: d.y + oy })),
+        doors: pickDoors(houseRand, row).map(d => ({ ...d, x: d.x + ox, y: d.y + oy })),
+        windows: (row.windows ?? []).map(w => ({ x: w.x + ox, y: w.y + oy })),
         ladders: row.ladders.map(l => ({ x: l.x + ox, y: l.y + oy })), roof: row.roof });
     }
     for (const w of row.waypoints ?? []) waypoints.push({ x: w.x + ox, y: w.y + oy });
@@ -93,6 +94,13 @@ export function generateVillage(seed, data) {
     for (let tx = Math.floor(p.x - r); tx <= Math.floor(p.x + r); tx++) for (let ty = Math.floor(p.y - r); ty <= Math.floor(p.y + r); ty++) (propGrid[tx + ',' + ty] ??= []).push(p); }
   return { seed: String(seed), cols, rows, chunkSize: S, width: cols * S, height: rows * S,
            cells, buildings, waypoints, props, propGrid, route, A: route[0], B: route[route.length - 1], routeLength: length };
+}
+
+// #93 entrances: a preset lists every possible door; `door_count` [min, max] says how many this house gets. The first (street) door is always kept.
+function pickDoors(rand, row) {
+  const [lo, hi] = row.door_count ?? [row.doors.length, row.doors.length], n = lo + Math.floor(rand() * (hi - lo + 1)), rest = row.doors.slice(1);
+  while (rest.length > n - 1) rest.splice(Math.floor(rand() * rest.length), 1);
+  return [row.doors[0], ...rest];
 }
 
 function shift(rect, ox, oy) { return [rect[0] + ox, rect[1] + oy, rect[2], rect[3]]; }

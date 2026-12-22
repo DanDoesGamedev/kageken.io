@@ -115,7 +115,7 @@ Every ability and consumable row in `data/abilities.json` and `data/consumables.
 
 Seeded JSON chunks are placed along a generated road. The seed picks A and B, and everyone sees the route.
 
-**Interiors:** from outside you see the roof, and can't see in unless a door is open. From inside you see the room, plus outside through doors and windows.
+**Interiors:** from outside you see the roof, and can't see in unless a door is open. From inside you see the room, plus outside through doors and windows. Windows are one way: they never let anyone see in (#93).
 
 | Biome | Features | Status |
 |---|---|---|

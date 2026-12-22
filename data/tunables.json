@@ -331,5 +331,7 @@
   "blockade_max_s": 40,
   "bot_call_s": 8,
   "target_stop_timeout_s": 12,
-  "target_stuck_s": 2.5
+  "target_stuck_s": 2.5,
+  "window_color": "#f0dfae",
+  "window_bar_w": 0.1
 }

@@ -25,6 +25,10 @@ const ok = [ // #176: ninja see all round but short; samurai see further in a na
   ['cone ray stops short of a wall', (door.open = false, rayReach(village, T, 38, 15, 0, 5) < 2.1)],
   ['cone ray in the open is full length', rayReach(village, T, 0, 0, 0, 3) === 3],
   ['cone ray passes an open door', (door.open = true, rayReach(village, T, 50, 25, -Math.PI / 2, 8) === 8)],
+  ['window: inside sees out', (door.open = false, canSee(world, mk('ninja', 45, 15.5), at(36, 15.5))) === false && (village.buildings[0].windows = [{ x: 40, y: 15 }], canSee(world, mk('ninja', 45, 15.5), at(36, 15.5)))], // #93
+  ['window: outside cannot see in', !canSee(world, mk('ninja', 36, 15.5), at(45, 15.5))],
+  ['window: only the viewer\'s own house has clear windows', (village.buildings.push({ walls: [20, 10, 10, 11], interior: [21, 11, 8, 9], doors: [], windows: [{ x: 29, y: 15 }] }), !canSee(world, mk('samurai', 42, 15.5, -1, 0), at(27, 15.5)) && canSee(world, mk('samurai', 42, 15.5, -1, 0), at(31, 15.5)))],
+  ['cone ray passes a window from inside only', rayReach(village, T, 42, 15.5, Math.PI, 5) === 5 && rayReach(village, T, 38, 15.5, 0, 5) < 2.6],
 ];
 for (const [n, r] of ok) console.log(r ? 'PASS' : 'FAIL', n);
 process.exit(ok.every(o => o[1]) ? 0 : 1);
