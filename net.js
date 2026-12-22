@@ -48,13 +48,13 @@ export function connect({ url, code, host, timeoutS = 15, on }) {
     return p;
   }
   async function offer(pid) {
-    const p = link(pid); p.pc.addTransceiver('audio', { direction: 'sendrecv' }); // the voice line is agreed now (#21), so turning the mic on later needs no new handshake
+    const p = link(pid); p.tx = p.pc.addTransceiver('audio', { direction: 'sendrecv' }); // the voice line is agreed now (#21), so turning the mic on later needs no new handshake
     await p.pc.setLocalDescription(); signal(pid, { sdp: p.pc.localDescription });
   }
   async function heard(from, d) {
     let p = peers.get(from);
     if (d.sdp?.type === 'offer' && !host) {
-      p ??= link(from); await p.pc.setRemoteDescription(d.sdp); for (const t of p.pc.getTransceivers()) t.direction = 'sendrecv';
+      p ??= link(from); await p.pc.setRemoteDescription(d.sdp); for (const t of p.pc.getTransceivers()) { t.direction = 'sendrecv'; p.tx ??= t; }
       await p.pc.setLocalDescription(); signal(from, { sdp: p.pc.localDescription });
     } else if (d.sdp?.type === 'answer' && host && p) await p.pc.setRemoteDescription(d.sdp);
     else if ('ice' in d && p) { if (p.described) await p.pc.addIceCandidate(d.ice ?? undefined).catch(() => {}); else p.queue.push(d.ice); return; }

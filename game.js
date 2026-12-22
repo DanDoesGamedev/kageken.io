@@ -12,6 +12,8 @@ import { loadSettings, saveSettings } from './settings.js';
 import { runDebug, debugAllowed } from './debug.js';
 import { createLobby } from './lobby.js';
 import { HostPlay, JoinPlay } from './online.js';
+import { hearing, speak } from './speech.js';
+import { Voice } from './voice.js';
 
 const canvas = document.getElementById('game'), ctx = canvas.getContext('2d');
 const data = await loadData(), T = data.tunables, version = dataVersion(data);
@@ -58,16 +60,27 @@ function startRound(c, joined = null) {
     ...(world.watch ? [] : p.loadout ?? []).map(l => ({ id: l.id, label: data.consumables[l.id].name, aim: data.consumables[l.id].aim, needsTarget: ['lure', 'projectile', 'whistle'].includes(data.consumables[l.id].effect), tip: () => tipLines(data.consumables[l.id], T, { charges: l.charges }) }))]);
   if (world.watch) world.debug = { ...(world.debug ?? {}) };
   showTeamBanner(world);
-  window.__kk = { world, player: p, village: world.village, get play() { return play; } }; // debug/test hook
+  window.__kk = { world, player: p, village: world.village, get play() { return play; }, get voice() { return voice; } }; // debug/test hook
 }
 
 // Title menu, and the online lobby behind its Play online button (#17).
-const lobby = createLobby({ T, data, version, onBack: () => menu(), game: { start: () => hostMatch(), joined: hostSeat, msg: (id, m) => play instanceof HostPlay ? hostMsg(id, m) : joinerMsg(id, m), fast: (id, m) => play?.hear(...(play instanceof HostPlay ? [id, m] : [m, performance.now() / 1000])),
-  drop: id => { if (play instanceof HostPlay) play.drop(id); }, left: () => { endPlay(); applyOverrides(data, options); } } });
+const lobby = createLobby({ T, data, version, onBack: () => menu(), game: { opened: startVoice, linked: (id, tx) => voice?.add(id, tx), start: () => hostMatch(), joined: hostSeat, msg: (id, m) => play instanceof HostPlay ? hostMsg(id, m) : joinerMsg(id, m), fast: (id, m) => play?.hear(...(play instanceof HostPlay ? [id, m] : [m, performance.now() / 1000])),
+  drop: id => { voice?.remove(id); if (play instanceof HostPlay) play.drop(id); }, left: () => { endPlay(); voice?.close(); voice = null; micBtn.hidden = true; applyOverrides(data, options); } } });
 function menu(defaults = {}) { showMenu(T, startMatch, defaults, advanced, lobby.available ? () => lobby.show() : null); }
 
 // #22 text chat: the host decides who hears a line; a joiner's own line comes back from the host.
 const chat = createChat(T, () => !!world?.online, text => { if (play instanceof HostPlay) { const l = play.say('host', text); if (l) chat.add(l); } else lobby.net?.send('host', { t: 'say', g: play.game, text }); });
+
+// #21 voice. In the room everyone hears everyone; in a round it follows speech.js. The mic is off until the player turns it on (button or V).
+let voice = null; const micBtn = document.getElementById('mic');
+const personOf = id => id === 'host' ? { e: world.player, view: world.view } : play.seats.get(id);
+function startVoice(host) {
+  voice = new Voice({ T, host, level: (from, to) => { if (!play) return 1; const a = personOf(from), b = personOf(to); return a && b ? hearing(world, b.e, b.view, a.e) : 0; },
+    heard: id => { const p = play && personOf(id); if (p) speak(world, p.e, T.voice_hold_s); }, onState: showMic }); micBtn.hidden = false; showMic('off');
+}
+function showMic(s) { micBtn.className = s; micBtn.setAttribute('aria-pressed', s === 'on'); micBtn.title = { on: 'Mic is on. Tap or press V to turn it off', off: 'Mic is off. Tap or press V to talk to people nearby', asking: 'Allow the microphone to talk', blocked: 'The browser blocks the microphone for this page' }[s]; micBtn.setAttribute('aria-label', micBtn.title); }
+micBtn.onclick = () => { voice?.toggle(); micBtn.blur(); };
+addEventListener('keydown', e => { if (e.code === 'KeyV' && !e.repeat && !e.ctrlKey && !e.metaKey && voice && !/^(INPUT|SELECT|TEXTAREA)$/.test(e.target?.tagName)) voice.toggle(); });
 
 // #18 online match. Every round is played; each player counts the rounds their own side won. The host decides when to go on.
 let om = null, gameNo = 0; // om = { round, rounds, toWin, played, seed, and per connection id: wins, turns as samurai, from = rounds played before they joined }
@@ -130,6 +143,7 @@ function frame(now = last) {
   turn(now); requestAnimationFrame(frame);
 }
 function turn(now) {
+  voice?.update(now / 1000);
   const dt = Math.min((now - last) / 1000, 0.1); last = now;
   if (world) {
     // #205: after the round ends the world keeps running for result_delay_s so the last kill plays out, then the result card appears.
