@@ -39,8 +39,6 @@ document.getElementById('gear').onclick = () => showSettings(settings, ch => { O
 dbgBtn.onclick = () => { if (world && debugAllowed(world)) toggleDebugPanel(debugRows(), id => runDebug(world, id)); }; // #118 commands: off by default, never online
 addEventListener('keydown', e => { if (e.code === 'Backquote' && settings.debug && world && debugAllowed(world) && !/^(INPUT|SELECT|TEXTAREA)$/.test(e.target?.tagName)) { e.preventDefault(); dbgBtn.onclick(); } });
 syncDebug();
-// #213: the corner Quit returns to the title screen mid-round (round pauses); the title card's Quit goes to the hub. The href stays "/" as the hub fallback.
-document.querySelector('.quit').addEventListener('click', e => { if (!world || inMenu) return; e.preventDefault(); inMenu = true; showMenu(T, startMatch, cfg, advanced); });
 addEventListener('keydown', e => { if (e.key === 'Escape') document.getElementById('overlay').hidden = document.getElementById('overlay').querySelector('#s-close') ? true : document.getElementById('overlay').hidden; });
 
 const cam = { x: 0, y: 0, s: 1 };
@@ -121,3 +119,12 @@ requestAnimationFrame(frame);
 const q = new URLSearchParams(location.search);
 if (q.has('seed') || q.has('role') || q.has('players')) startMatch({ seed: q.get('seed') ?? 'kageken', role: q.get('role') ?? 'random', players: +(q.get('players') ?? 6), toWin: q.has('wins') ? +q.get('wins') : q.has('role') ? 1 : undefined });
 else showMenu(T, startMatch, {}, advanced);
+
+window.DDGDMenu?.setup({
+  playing: () => !!world && !inMenu && document.getElementById('overlay').hidden,
+  settings: [{ label: () => 'Game settings', close: true, click: () => {
+    inMenu = true; // hold the round while the settings card is up
+    document.getElementById('gear').click();
+    document.getElementById('s-close').addEventListener('click', () => { inMenu = false; });
+  } }],
+});

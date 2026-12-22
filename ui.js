@@ -29,7 +29,7 @@ export function showMenu(T, onStart, defaults = {}, adv = null) {
     <label>Players <select id="m-players">${[4, 5, 6, 7, 8].map(n => `<option ${n === (defaults.players ?? 6) ? 'selected' : ''}>${n}</option>`).join('')}</select></label>
     <label>Seed <input id="m-seed" value="${defaults.seed ?? Math.random().toString(36).slice(2, 7)}" maxlength="16"></label>
     ${unitCards()}
-    <button id="m-go">Play</button>${adv ? `<button id="m-adv" class="alt">Advanced options${adv.active() ? ' (custom)' : ''}</button>` : ''}<a class="cardquit" href="/">Quit</a><small class="lines"><span>Bots fill empty slots.</span><span>${controlsHint()}</span></small></div>`;
+    <button id="m-go">Play</button>${adv ? `<button id="m-adv" class="alt">Advanced options${adv.active() ? ' (custom)' : ''}</button>` : ''}<a class="cardquit" href="/">Quit game</a><small class="lines"><span>Bots fill empty slots.</span><span>${controlsHint()}</span></small></div>`;
   drawUnitCards(o);
   $('m-role').value = defaults.role ?? 'random';
   if (adv) $('m-adv').onclick = () => { const keep = { ...defaults, role: $('m-role').value, players: +$('m-players').value, seed: $('m-seed').value, toWin: +$('m-wins').value }; showAdvanced(adv, () => showMenu(T, onStart, keep, adv)); };
@@ -44,7 +44,7 @@ export function showResult(world, cfg, onAgain, onMenu, match = null) {
   const score = match ? `<span>Round ${match.round} of ${match.rounds} · You ${match.wins.you} – ${match.wins.them} Them</span>` : '';
   o.innerHTML = `<div class="card"><h1>${title}</h1><p class="lines"><b>${w.team === 'ninja' ? 'Ninja' : 'Samurai'} win.</b><span>${w.why}.</span>${score}</p>
     <p class="mini">${world.feed.slice(-5).map(f => f.text).join('<br>')}</p>
-    <button id="r-again">${match ? (match.over ? 'New match' : 'Next round (switch sides)') : world.watch ? 'Watch again' : 'Play again'}</button><button id="r-menu" class="alt">Menu</button><a class="cardquit" href="/">Quit</a></div>`;
+    <button id="r-again">${match ? (match.over ? 'New match' : 'Next round (switch sides)') : world.watch ? 'Watch again' : 'Play again'}</button><button id="r-menu" class="alt">Menu</button><a class="cardquit" href="/">Quit game</a></div>`;
   $('r-again').onclick = () => { o.hidden = true; onAgain(); };
   $('r-menu').onclick = onMenu;
 }
