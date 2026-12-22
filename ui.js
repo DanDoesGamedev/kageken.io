@@ -1,6 +1,7 @@
 // DOM overlays: start menu, kill feed, result screen. No game logic.
 import { drawEntity } from './render.js';
 const $ = id => document.getElementById(id);
+export const esc = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 
 // #164 unit explainer cards: each unit row with an `explainer`, drawn by the in-game renderer (same shape, colour, sword).
 let unitData = null;
@@ -20,7 +21,8 @@ export function drawUnitCards(root, data = unitData) {
   }
 }
 
-export function showMenu(T, onStart, defaults = {}, adv = null) {
+// `online` = opens the lobby (null hides the button: no signalling address set, #17).
+export function showMenu(T, onStart, defaults = {}, adv = null, online = null) {
   const o = $('overlay');
   o.hidden = false;
   o.innerHTML = `<div class="card"><h1>Kageken</h1><p>Hide in the crowd, or tell who is who.</p>
@@ -30,11 +32,12 @@ export function showMenu(T, onStart, defaults = {}, adv = null) {
     <label>Bots <select id="m-bots">${Object.values(unitData.bots).map(b => `<option value="${b.id}" title="${b.desc}" ${b.id === (defaults.bots ?? 'easy') ? 'selected' : ''}>${b.label}</option>`).join('')}</select></label>
     <label>Seed <input id="m-seed" value="${defaults.seed ?? Math.random().toString(36).slice(2, 7)}" maxlength="16"></label>
     ${unitCards()}
-    <button id="m-go">Play</button>${adv ? `<button id="m-adv" class="alt">Advanced options${adv.active() ? ' (custom)' : ''}</button>` : ''}<a class="cardquit" href="/">Quit game</a><small class="lines"><span>Bots fill empty slots.</span><span>${controlsHint()}</span></small></div>`;
+    <button id="m-go">Play</button>${online ? '<button id="m-online" class="alt">Play online</button>' : ''}${adv ? `<button id="m-adv" class="alt">Advanced options${adv.active() ? ' (custom)' : ''}</button>` : ''}<a class="cardquit" href="/">Quit game</a><small class="lines"><span>Bots fill empty slots.</span><span>${controlsHint()}</span></small></div>`;
   drawUnitCards(o);
   $('m-role').value = defaults.role ?? 'random';
   const picked = () => ({ role: $('m-role').value, players: +$('m-players').value, seed: $('m-seed').value, toWin: +$('m-wins').value, bots: $('m-bots').value });
-  if (adv) $('m-adv').onclick = () => { const keep = { ...defaults, ...picked() }; showAdvanced(adv, () => showMenu(T, onStart, keep, adv)); };
+  if (adv) $('m-adv').onclick = () => { const keep = { ...defaults, ...picked() }; showAdvanced(adv, () => showMenu(T, onStart, keep, adv, online)); };
+  if (online) $('m-online').onclick = online;
   $('m-go').onclick = () => { o.hidden = true; const p = picked(); onStart({ ...p, seed: p.seed || 'kageken' }); };
 }
 

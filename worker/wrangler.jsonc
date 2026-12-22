@@ -1,0 +1,12 @@
+{
+  // Kageken signalling Worker (#17). Introduces browsers to each other; no game data passes through it.
+  // Deploy: see worker/README.md. The name here must match the Worker's name in the Cloudflare dashboard.
+  "name": "kageken-signal",
+  "main": "src/index.js",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": true,
+  "durable_objects": { "bindings": [{ "name": "ROOMS", "class_name": "Room" }] },
+  // SQLite-backed classes are the only kind on the free plan.
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Room"] }],
+  "vars": { "ALLOWED_ORIGINS": "https://dandoesgamedev.github.io,https://ddgd.io,https://www.ddgd.io,http://localhost:*,http://127.0.0.1:*" }
+}

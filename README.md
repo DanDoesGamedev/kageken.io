@@ -136,7 +136,7 @@ Seeded JSON chunks are placed along a generated road. The seed picks A and B, an
 - **Voice** is proximity-based, not team-based, on both platforms. Range 12; samurai speak and hear at 24.
 - Samurai speech noise-marks them to ninja. **Ninja speech never marks them to samurai.**
 - **Text chat:** proximity-based, same ranges as voice. Sending a message counts as speech-noise for 2 s; typing itself is silent.
-- **Lobby:** the host shares a room code or link (P2P). A Cloudflare Worker handles signalling.
+- **Lobby (#17):** *Play online* > *Create a room* gives a five-letter code and an invite link (`?room=ABCDE`). The host sets players, bots and match length. The game runs peer to peer with the host in the middle; the Cloudflare Worker in `worker/` only introduces browsers to each other (setup: [`worker/README.md`](worker/README.md)). The button is hidden until `signal_url` is set in `data/tunables.json`.
 
 ## Menus
 
@@ -162,6 +162,8 @@ npx serve .
 |---|---|
 | `index.html` | Page shell with the **Quit** button back to the hub |
 | `game.js` | Entry point |
+| `net.js`, `lobby.js` | Online: WebRTC transport, room screens |
+| `worker/` | Signalling Worker (Cloudflare); not part of the Pages site |
 | `data/` | Content as JSON. Feel constants live in `tunables.json` |
 | `specs/design.md` | Full design: loop, rules, data schemas, MVP, roadmap |
 | `specs/decisions.md` | Append-only decisions log |

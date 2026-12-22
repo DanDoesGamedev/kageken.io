@@ -1,5 +1,5 @@
 // Entry point. Convention: content lives in data/*.json, logic lives in modules beside this file.
-import { loadData, validateOverrides, applyOverrides } from './data.js';
+import { loadData, validateOverrides, applyOverrides, dataVersion } from './data.js';
 import { step, availableInteract } from './player.js';
 import { createInput } from './input.js';
 import { updateCivilian } from './civilians.js';
@@ -18,9 +18,10 @@ import { draw } from './render.js';
 import { toggleDebugPanel, showMenu, showResult, updateFeed, showSettings, updateHud, updateRouteBar, showTeamBanner, showDeathBanner, updateTeamPanel, tipLines, setUnitData, unitCards, drawUnitCards } from './ui.js';
 import { loadSettings, saveSettings } from './settings.js';
 import { runDebug, debugAllowed } from './debug.js';
+import { createLobby } from './lobby.js';
 
 const canvas = document.getElementById('game'), ctx = canvas.getContext('2d');
-const data = await loadData(), T = data.tunables;
+const data = await loadData(), T = data.tunables, version = dataVersion(data);
 // #168 ability bar sizing from tunables: slots shrink to fit the screen (min / max) with an edge margin.
 for (const [k, v] of [['--slot-max', T.bar_slot_max_px], ['--slot-min', T.bar_slot_min_px], ['--bar-edge', T.bar_edge_px], ['--bar-gap', T.bar_gap_px]]) document.documentElement.style.setProperty(k, v + 'px');
 setUnitData(data);
@@ -67,6 +68,10 @@ function startRound(c) {
   window.__kk = { world, player: p, village: world.village }; // debug/test hook
 }
 
+// Title menu, and the online lobby behind its Play online button (#17).
+const lobby = createLobby({ T, data, version, onBack: () => menu() });
+function menu(defaults = {}) { showMenu(T, startMatch, defaults, advanced, lobby.available ? () => lobby.show() : null); }
+
 function resize() { canvas.width = innerWidth * devicePixelRatio; canvas.height = innerHeight * devicePixelRatio; }
 addEventListener('resize', resize); resize();
 
@@ -100,7 +105,7 @@ function frame(now = last) {
         if (!match) startRound({ ...cfg, seed: seed() });                                    // single round or watch mode: go again
         else if (over) startMatch({ ...cfg, seed: seed(), role: cfg.role });                  // match over: a new match
         else { match.round++; startRound({ ...cfg, seed: seed(), role: T.match_flip_sides ? (match.role === 'ninja' ? 'samurai' : 'ninja') : match.role }); } };
-      showResult(world, cfg, again, () => { shownResult = false; match = null; showMenu(T, startMatch, cfg, advanced); }, match && { ...match, rounds: matchRounds(match), over }); }
+      showResult(world, cfg, again, () => { shownResult = false; match = null; menu(cfg); }, match && { ...match, rounds: matchRounds(match), over }); }
     const p = world.player, v = world.view;
     for (const s of input.slots) {
       if (s.id === 'attack') { const cd = cooldownLeft(world, p, 'attack'); input.slotState('attack', cd > 0 ? cd.toFixed(1) : '', cd <= 0 && p.alive, cd / T.attack_cooldown_s); }
@@ -118,7 +123,8 @@ requestAnimationFrame(frame);
 // URL params (?seed=&role=&players=&bots=) start straight away; otherwise show the menu.
 const q = new URLSearchParams(location.search);
 if (q.has('seed') || q.has('role') || q.has('players')) startMatch({ seed: q.get('seed') ?? 'kageken', role: q.get('role') ?? 'random', players: +(q.get('players') ?? 6), bots: data.bots[q.get('bots')] ? q.get('bots') : 'easy', toWin: q.has('wins') ? +q.get('wins') : q.has('role') ? 1 : undefined });
-else showMenu(T, startMatch, {}, advanced);
+else if (q.has('room') && lobby.available) lobby.show(q.get('room')); // invite link (#17)
+else menu();
 
 window.DDGDMenu?.setup({
   playing: () => !!world && !inMenu && document.getElementById('overlay').hidden,

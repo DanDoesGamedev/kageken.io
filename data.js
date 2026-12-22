@@ -128,3 +128,9 @@ export function applyOverrides(data, o = {}) {
   Object.assign(data, build(rows, T));
   return [];
 }
+
+// Fingerprint of the content files. Online, host and joiner must match: both build the village from the seed and these rows (#17).
+export function dataVersion(data) {
+  let h = 2166136261; const s = JSON.stringify(data); for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619);
+  return (h >>> 0).toString(36);
+}

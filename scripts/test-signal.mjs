@@ -1,0 +1,20 @@
+// Usage: node scripts/test-signal.mjs — room rules of the signalling Worker, room codes and names (#17).
+import { roomOf, originAllowed, admit, relay, CLOSE, MAX_PEERS, MAX_MESSAGE } from '../worker/src/rules.js';
+import { makeCode, cleanCode, cleanName } from '../net.js';
+const res = [], t = (n, r) => res.push([n, r]);
+const list = 'https://dandoesgamedev.github.io,http://localhost:*';
+t('room path needs five letters without I or O', roomOf('/room/ABCDE') === 'ABCDE' && !roomOf('/room/ABCDI') && !roomOf('/room/ABCD') && !roomOf('/room/ABCDE/x') && !roomOf('/'));
+t('codes made by the game are valid and differ', Array.from({ length: 200 }, makeCode).every(c => roomOf('/room/' + c)) && new Set(Array.from({ length: 200 }, makeCode)).size > 195);
+t('allowed origins: exact match or any localhost port', originAllowed('https://dandoesgamedev.github.io', list) && originAllowed('http://localhost:8123', list));
+t('other origins are refused', !originAllowed(null, list) && !originAllowed('https://evil.example', list) && !originAllowed('https://dandoesgamedev.github.io.evil.example', list) && !originAllowed('http://localhost:80.evil.example', list));
+t('joining needs a host', admit('join', '', [], null) === CLOSE.noRoom && admit('join', '', ['host'], 'k') === null);
+t('a code in use is refused, but the same host may come back', admit('host', 'other', ['host'], 'k') === CLOSE.taken && admit('host', '', ['host'], '') === CLOSE.taken && admit('host', 'k', ['host'], 'k') === null && admit('host', 'k', [], null) === null);
+t('a full room refuses', admit('join', '', Array(MAX_PEERS).fill('x'), 'k') === CLOSE.full);
+const m = (to, data = 1) => JSON.stringify({ to, data });
+t('joiners reach only the host, the host reaches anyone', relay('a', m('host'))?.to === 'host' && relay('a', m('b')) === null && relay('host', m('b'))?.to === 'b' && relay('host', m('host')) === null);
+t('the sender id is set by the server', JSON.parse(relay('a', JSON.stringify({ to: 'host', from: 'host', data: 1 })).text).from === 'a');
+t('broken or oversized messages are dropped', relay('a', 'x') === null && relay('a', 'null') === null && relay('a', m('host', 'x'.repeat(MAX_MESSAGE))) === null && relay('a', new ArrayBuffer(4)) === null);
+t('typed codes are cleaned', cleanCode(' ab-cde1f ') === 'ABCDE');
+t('names are short and carry no markup', cleanName('<img src=x onerror=1>') === 'img srcx one' && cleanName('  ') === 'Player' && cleanName('Zoë  the 2nd_x!') === 'Zoë the 2nd_');
+for (const [n, r] of res) console.log(r ? 'PASS' : 'FAIL', n);
+process.exit(res.every(x => x[1]) ? 0 : 1);
