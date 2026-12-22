@@ -2,7 +2,7 @@
 // The host runs the only real simulation. A joiner sends commands, predicts its own movement, and draws everyone else a little in the past.
 import { step } from './player.js';
 import { canSee, insideBuilding } from './vision.js';
-import { noiseMarked } from './noise.js';
+import { heardNoise, noiseMarked } from './noise.js';
 import { inCloud } from './consumables.js';
 import { revealedTo } from './combat.js';
 const r1 = v => Math.round(v * 10) / 10, r2 = v => Math.round(v * 100) / 100, r3 = v => Math.round(v * 1000) / 1000;
@@ -75,7 +75,7 @@ const fresh = (t, now, s = 4) => t !== undefined && t > now - s;
 function packEntity(world, view, e, how, id) {
   const now = world.time, o = { i: id, x: r2(e.x), y: r2(e.y) }, mate = e.role === view.role, smoke = inCloud(world, e);
   if (e.pingUntil > now && !smoke) o.pg = r2(e.pingUntil);
-  if (noiseMarked(world, view, e)) o.nz = [e.noise.r, r2(e.noise.t)];
+  const heard = heardNoise(world, view, e); if (heard) o.nz = [heard.r, r2(heard.t)];
   if (e.role === 'dog' && fresh(e.barkAt, now)) o.bk = r2(e.barkAt);
   if (how !== 'see') { o.u = 1; if (how === 'track' || o.bk) o.r = ROLES.indexOf(e.role); if (how === 'track') o.n = e.name; return o; }
   o.r = ROLES.indexOf(e.role === 'ninja' && !exposed(world, view, e) ? 'civilian' : e.role); o.d = r2(Math.atan2(e.dir.y, e.dir.x)); o.s = r1(e.speed); o.k = e.look;

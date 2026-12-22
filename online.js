@@ -6,6 +6,7 @@ import { generateVillage } from './village.js';
 import { assignLoadout } from './consumables.js';
 import { initBot } from './bots.js';
 import { nextView, openSeat } from './round.js';
+import { hearing, speak, cleanText } from './speech.js';
 import { makeCmd, cleanCmd, remember, rewound, snapshot, showAt, unpackMove, moveCmd } from './sync.js';
 
 const MAX_UNSENT = 90; // commands kept for resending, about 1.5 s of frames
@@ -44,6 +45,14 @@ export class HostPlay {
     for (; this.fed < w.feed.length; this.fed++) { const f = w.feed[this.fed]; for (const s of this.seats.values()) this.net.send(s.peer, { t: 'feed', g: this.game, text: f.text, me: f.victim === s.e.id }); }
     if ((this.wait -= dt) > 0) return; this.wait = Math.max(0, this.wait + 1 / w.T.net_snapshot_hz);
     for (const s of this.seats.values()) { s.view = nextView(w, s.e, s.view, s.next); s.next = false; this.net.quick(s.peer, { g: this.game, ...snapshot(w, s.e, s.view, s.done, s.ids) }); }
+  }
+  // #22 a chat line from a peer ('host' = this browser). Goes to those in earshot and back to the speaker; returns { name, text, dead } when the host should show it.
+  say(peer, raw) {
+    const w = this.world, T = w.T, text = cleanText(T, raw), me = peer === 'host', e = me ? w.player : this.seats.get(peer)?.e; if (!text || !e) return null;
+    const log = (this.said ??= new Map()).get(peer)?.filter(t => t > w.time - T.chat_burst_s) ?? []; if (log.length >= T.chat_burst) return null; this.said.set(peer, [...log, w.time]);
+    speak(w, e, T.chat_noise_s); const line = { name: e.name, text, dead: !e.alive };
+    for (const s of this.seats.values()) if (s.peer === peer || hearing(w, s.e, s.view, e) > 0) this.net.send(s.peer, { t: 'say', g: this.game, ...line, me: s.peer === peer });
+    return me ? { ...line, me } : hearing(w, w.player, w.view, e) > 0 ? line : null;
   }
   // Someone left: their body carries on as a bot.
   drop(peer) { const s = this.seats.get(peer); if (!s) return; this.seats.delete(peer); Object.assign(s.e, { peer: null, bot: true, name: `Bot ${s.e.id + 1}` }); if (s.e.alive) initBot(this.world, s.e); }

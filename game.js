@@ -7,7 +7,7 @@ import { control, advance } from './tick.js';
 import { setupRound, checkWin, updateView, dealSides } from './round.js';
 import { initBot } from './bots.js';
 import { draw } from './render.js';
-import { toggleDebugPanel, showMenu, showResult, updateFeed, showSettings, updateHud, updateRouteBar, showTeamBanner, showDeathBanner, updateTeamPanel, tipLines, setUnitData, unitCards, drawUnitCards } from './ui.js';
+import { createChat, toggleDebugPanel, showMenu, showResult, updateFeed, showSettings, updateHud, updateRouteBar, showTeamBanner, showDeathBanner, updateTeamPanel, tipLines, setUnitData, unitCards, drawUnitCards } from './ui.js';
 import { loadSettings, saveSettings } from './settings.js';
 import { runDebug, debugAllowed } from './debug.js';
 import { createLobby } from './lobby.js';
@@ -62,9 +62,12 @@ function startRound(c, joined = null) {
 }
 
 // Title menu, and the online lobby behind its Play online button (#17).
-const lobby = createLobby({ T, data, version, onBack: () => menu(), game: { start: () => hostMatch(), joined: hostSeat, msg: joinerMsg, fast: (id, m) => play?.hear(...(play instanceof HostPlay ? [id, m] : [m, performance.now() / 1000])),
+const lobby = createLobby({ T, data, version, onBack: () => menu(), game: { start: () => hostMatch(), joined: hostSeat, msg: (id, m) => play instanceof HostPlay ? hostMsg(id, m) : joinerMsg(id, m), fast: (id, m) => play?.hear(...(play instanceof HostPlay ? [id, m] : [m, performance.now() / 1000])),
   drop: id => { if (play instanceof HostPlay) play.drop(id); }, left: () => { endPlay(); applyOverrides(data, options); } } });
 function menu(defaults = {}) { showMenu(T, startMatch, defaults, advanced, lobby.available ? () => lobby.show() : null); }
+
+// #22 text chat: the host decides who hears a line; a joiner's own line comes back from the host.
+const chat = createChat(T, () => !!world?.online, text => { if (play instanceof HostPlay) { const l = play.say('host', text); if (l) chat.add(l); } else lobby.net?.send('host', { t: 'say', g: play.game, text }); });
 
 // #18 online match. Every round is played; each player counts the rounds their own side won. The host decides when to go on.
 let om = null, gameNo = 0; // om = { round, rounds, toWin, played, seed, and per connection id: wins, turns as samurai, from = rounds played before they joined }
@@ -75,7 +78,7 @@ function hostRound() {
   const { cfg: c, players } = lobby.state, sides = dealSides(T, c.players, players.map(p => p.id), om.turns); om.seed = newSeed(); gameNo++; match = null;
   for (const [id, r] of Object.entries(sides)) if (r === 'samurai') om.turns[id] = (om.turns[id] ?? 0) + 1;
   startRound({ seed: om.seed, players: c.players, bots: c.bots, humans: players.map(({ id, name }) => ({ id, name, role: sides[id] })) });
-  world.online = true; world.match = matchOf('host'); play = new HostPlay(lobby.net, world, gameNo);
+  world.online = true; chat.show(true); world.match = matchOf('host'); play = new HostPlay(lobby.net, world, gameNo);
   for (const { peer, e } of play.seats.values()) sendStart(peer, e);
 }
 const sendStart = (peer, e) => lobby.net.send(peer, { t: 'start', g: gameNo, seed: om.seed, options, role: e.role, name: e.name, mates: world.entities.filter(o => o.role === e.role).length - 1, match: matchOf(peer) });
@@ -86,16 +89,18 @@ function hostEnd() {
   world.match = matchOf('host'); for (const peer of play.seats.keys()) lobby.net.send(peer, { t: 'end', g: gameNo, team: world.winner.team, why: world.winner.why, match: matchOf(peer) });
 }
 function hostNext() { if (om.played >= om.rounds) hostMatch(); else { om.round++; hostRound(); } }
-function endPlay() { if (!play) return; play = null; world = null; match = null; }
+function endPlay() { if (!play) return; chat.clear(); chat.show(false); play = null; world = null; match = null; }
+function hostMsg(id, m) { if (m.t === 'say' && m.g === gameNo) { const l = play.say(id, m.text); if (l) chat.add(l); } }
 // Messages a joiner gets from the host.
 function joinerMsg(id, m) {
   if (m.t === 'start') {
     const o = m.options ?? {}; if (validateOverrides(o, data).length || applyOverrides(data, o).length) return lobby.leave('The host uses settings this version cannot read.');
     if (!['ninja', 'samurai'].includes(m.role)) return;
     lobby.joined(); play = new JoinPlay(lobby.net, data, { g: m.g, seed: String(m.seed), role: m.role, name: String(m.name) }, performance.now() / 1000);
-    play.world.mates = m.mates; match = null; startRound({ seed: m.seed }, play.world); world.match = m.match;
+    play.world.mates = m.mates; match = null; startRound({ seed: m.seed }, play.world); chat.show(true); world.match = m.match;
   } else if (!(play instanceof JoinPlay) || m.g !== play.game) return;
   else if (m.t === 'feed') world.feed.push({ t: world.time, text: String(m.text), victim: m.me ? world.player.id : -1 });
+  else if (m.t === 'say') chat.add({ name: String(m.name), text: String(m.text), me: !!m.me, dead: !!m.dead });
   else if (m.t === 'end') { world.match = m.match; world.winner = { team: m.team, why: String(m.why) }; }
 }
 // The host's round must go on when its tab is in the background, where animation frames stop: a worker keeps time (its timers are not slowed).

@@ -135,7 +135,7 @@ Seeded JSON chunks are placed along a generated road. The seed picks A and B, an
 
 - **Voice** is proximity-based, not team-based, on both platforms. Range 12; samurai speak and hear at 24.
 - Samurai speech noise-marks them to ninja. **Ninja speech never marks them to samurai.**
-- **Text chat:** proximity-based, same ranges as voice. Sending a message counts as speech-noise for 2 s; typing itself is silent.
+- **Text chat (#22):** Enter to type (keyboard only; phones see the lines). Proximity-based, same ranges as voice. Sending a message counts as speech-noise for 2 s; typing itself is silent.
 - **Lobby (#17):** *Play online* > *Create a room* gives a five-letter code and an invite link (`?room=ABCDE`). The host sets players, bots and match length. The game runs peer to peer with the host in the middle; the Cloudflare Worker in `worker/` only introduces browsers to each other (setup: [`worker/README.md`](worker/README.md)). The button is hidden until `signal_url` is set in `data/tunables.json`.
 
 **How a round runs online (#18):** the host's browser runs the only real simulation. Joiners send their controls 30 times a second and get a picture of the world back 15 times a second. Your own movement, swings and dodge roll show at once; everyone else is drawn 0.12 s in the past so they move smoothly. The host judges a joiner's strike against what that joiner's screen showed, up to 0.4 s back. An online match plays all its rounds and each player counts the rounds their own side won; the round goes on behind menus and while the host's tab is in the background. All values: `net_*` in `data/tunables.json`.
@@ -170,6 +170,7 @@ npx serve .
 | `game.js` | Entry point |
 | `tick.js` | One simulation step, shared by offline play, the online host and the tests |
 | `net.js`, `lobby.js` | Online: WebRTC transport, room screens |
+| `speech.js` | Who hears whom, for chat and voice |
 | `online.js`, `sync.js` | Online: host and joiner sessions; commands, snapshots, prediction |
 | `worker/` | Signalling Worker (Cloudflare); not part of the Pages site |
 | `data/` | Content as JSON. Feel constants live in `tunables.json` |
