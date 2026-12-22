@@ -340,5 +340,7 @@
   "bot_ambush_lead": 14,
   "bot_ambush_near": 3,
   "window_color": "#f0dfae",
-  "window_bar_w": 0.1
+  "window_bar_w": 0.1,
+  "signal_url": "",
+  "net_join_timeout_s": 15
 }
