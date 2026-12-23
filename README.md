@@ -171,6 +171,8 @@ npx serve .
 |---|---|
 | `index.html` | Page shell with the **Quit** button back to the hub |
 | `game.js` | Entry point |
+| `art/` | Art config (`art.json`) and copied art modules (`art/modules/`). `assets/` holds images |
+| `scripts/art.mjs` | Copies art modules from the DDGD.io template: `node scripts/art.mjs add <module> --from <path to DDGD.io/stack/art>` |
 | `tick.js` | One simulation step, shared by offline play, the online host and the tests |
 | `net.js`, `lobby.js` | Online: WebRTC transport, room screens |
 | `voice.js` | Mic, host-side mixing, loudness |

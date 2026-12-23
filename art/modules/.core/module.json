@@ -1,0 +1,15 @@
+{
+  "name": ".core",
+  "version": "0.1.0",
+  "kind": "autoload",
+  "about": "Manifest loader, preset merge, particle engine, fallback. Every game gets this.",
+  "files": [
+    "resolve.js",
+    "load.js",
+    "fx.js",
+    "fx.json"
+  ],
+  "presets": [
+    "fx"
+  ]
+}

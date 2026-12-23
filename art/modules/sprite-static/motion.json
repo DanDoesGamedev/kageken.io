@@ -1,0 +1,21 @@
+{
+  "states": {
+    "idle":    { "breathe": 0.02, "rate": 1.2 },
+    "walk":    { "freq": 0.5,  "bob": 0.05, "squash": 0.05, "tilt": 0.05 },
+    "run":     { "freq": 0.35, "bob": 0.09, "squash": 0.08, "tilt": 0.08, "lean": 0.12 },
+    "sprint":  { "freq": 0.3,  "bob": 0.07, "squash": 0.04, "tilt": 0.05, "lean": 0.2, "stretch": 0.12 },
+    "flee":    { "freq": 0.35, "bob": 0.1,  "squash": 0.08, "tilt": 0.1,  "lean": 0.15 },
+    "attack":  { "stretch": 0.35, "squash": 0.25, "lean": 0.3 },
+    "hit":     { "dur": 0.25, "squash": 0.3, "shake": 0.08 },
+    "cower":   { "scale": 0.85, "shake": 0.05, "rate": 40 },
+    "channel": { "pulse": 0.08, "rate": 9 }
+  },
+  "run_mult": 1.25,
+  "emit": {
+    "run":    [{ "fx": "dust",  "every": 0.3 }],
+    "sprint": [{ "fx": "dust",  "every": 0.09 }],
+    "flee":   [{ "fx": "sweat", "every": 0.3 }]
+  },
+  "sweat": { "after_s": 2.5, "every": 0.35, "fx": "sweat" },
+  "events": { "attack": "slash", "hit": "hit", "land": "landing" }
+}

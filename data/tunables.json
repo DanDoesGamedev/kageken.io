@@ -359,5 +359,8 @@
   "chat_show_s": 9,
   "voice_full_frac": 0.2,
   "voice_threshold": 0.015,
-  "voice_hold_s": 0.5
+  "voice_hold_s": 0.5,
+  "art_fx": true,
+  "art_max_particles": 150,
+  "art_shadow_alpha": 0.18
 }
