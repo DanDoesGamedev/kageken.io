@@ -1,6 +1,8 @@
-import { canSee, insideBuilding } from './vision.js';
+import { canSee, insideBuilding, rayReach } from './vision.js';
 import { noiseMarked } from './noise.js';
 import { inCloud } from './consumables.js';
+import { bodyR } from './world.js';
+import { revealedTo } from './combat.js';
 // Drawing. Reads world state; never changes it.
 export function draw(ctx, canvas, world, cam, input) {
   const T = world.T, v = world.village, p = world.view, d = devicePixelRatio;
@@ -10,32 +12,56 @@ export function draw(ctx, canvas, world, cam, input) {
   ctx.translate(canvas.width / 2 - cam.x * s, canvas.height / 2 - cam.y * s); ctx.scale(s, s);
   drawMap(ctx, world);
   const inside = insideBuilding(v, p.x, p.y);
-  world.art?.begin(world);
-  // Units: only what the viewer's cone and line of sight reveal (the target is always known to everyone).
-  const shown = world.entities.filter(e => e.alive && ((e.role === 'target' && !inCloud(world, e)) || canSee(world, p, e) || (p.role === 'samurai' && e.markedUntil > world.time)));
+  // Units: only what the viewer's cone and line of sight reveal. Samurai always know the target (#68); ninja must find it (#69).
+  const shown = world.entities.filter(e => e.alive && !e.unseen && (world.debug?.revealAll || targetKnown(world, p, e) || canSee(world, p, e) || (p.role === 'samurai' && (e.markedUntil > world.time || revealedTo(world, p, e)))));
+  for (const e of world.entities) if (!e.alive && world.time - (e.diedAt ?? -99) < deathDur(T, e) && (targetKnown(world, p, e) || canSee(world, p, e))) drawDeath(ctx, world, e);
+  for (const e of shown) if (!e.onRoof) drawFacingCone(ctx, world, e);
   for (const e of shown) if (!e.onRoof) drawEntity(ctx, world, e, inCloud(world, e));
   for (const k of world.projectiles) { ctx.strokeStyle = T.ink; ctx.lineWidth = 0.2; ctx.beginPath(); ctx.moveTo(k.x, k.y); ctx.lineTo(k.x - k.dx, k.y - k.dy); ctx.stroke(); }
   for (const b of v.buildings) { // roofs hide interiors unless the viewer is inside or a door is open
     if (b === inside || b.doors.some(dr => dr.open)) continue;
     ctx.fillStyle = '#7d6f5a'; ctx.fillRect(...b.walls);
     ctx.strokeStyle = T.ink; ctx.lineWidth = 0.25; ctx.strokeRect(b.walls[0], b.walls[1], b.walls[2], b.walls[3]);
+    drawWindows(ctx, T, b);
   }
+  for (const e of shown) if (e.onRoof) drawFacingCone(ctx, world, e);
   for (const e of shown) if (e.onRoof) drawEntity(ctx, world, e, inCloud(world, e));
-  world.art?.drawFx(ctx);
+  if (p.role === 'samurai') for (const e of shown) if ((e.sus?.[p.id] ?? 0) > 0.08) drawSuspicion(ctx, world, e, e.sus[p.id]);
+  for (const e of shown) if (e.chatUntil > world.time) drawChat(ctx, world, e);
+  for (const e of world.entities) if (e.alive && e.role === 'dog' && e.barkAt !== undefined) drawBark(ctx, world, e, p);
+  if (p.role === 'ninja') for (const tr of world.traps ?? []) { ctx.save(); ctx.globalAlpha = T.trap_hint_alpha; ctx.strokeStyle = T.ink; ctx.lineWidth = 0.12; ctx.setLineDash([0.25, 0.25]); ctx.beginPath(); ctx.arc(tr.x, tr.y, tr.r, 0, 7); ctx.stroke(); ctx.restore(); } // only ninja see traps
+  for (const e of shown) if (e.role === 'civilian' && (e.ai?.state === 'scared' || e.ai?.state === 'flee')) drawPanic(ctx, world, e);
+  if (world.debug?.ai && !world.online) for (const e of shown) if (e.bot && e.role === 'samurai' && e.aiState) drawAiState(ctx, world, e); // #91 debug overlay
   for (const c of world.clouds) { ctx.fillStyle = 'rgba(120,120,120,0.55)'; ctx.beginPath(); ctx.arc(c.x, c.y, c.r, 0, 7); ctx.fill(); }
   drawFog(ctx, world, p);
+  drawRoute(ctx, world, p);
   const marks = world.entities.filter(e => e.alive && e !== p).map(e => [e, markKind(world, p, e)]).filter(m => m[1]);
+  for (const e of world.entities) if (e.alive && world.time - (e.yellAt ?? -99) < T.yell_anim_s && (e === p || canSee(world, p, e))) drawYell(ctx, world, e);
+  if (p.role === 'samurai' && world.target?.alive) drawOrder(ctx, world, p);
+  for (const f of world.fx) if (world.time - f.at < f.s && (canSee(world, p, f) || Math.hypot(f.x - p.x, f.y - p.y) < 1)) drawFx(ctx, world, f);
+  if (p === world.player && p.alive) drawCooldowns(ctx, world, p);
+  for (const e of shown) if (isTeammate(p, e)) drawNameplate(ctx, world, e);
+  const pick = pickedUnit(world, p, cam, canvas, input?.pointer, shown);
+  if (pick) drawReticle(ctx, world, pick.e, pick.alpha);
+  drawAimGuide(ctx, world, p, cam, canvas, input);
+  drawMarkFail(ctx, world, p);
   for (const [e, k] of marks) drawRing(ctx, world, e, k);
+  for (const [e, k] of marks) if (k === 'mark') drawMarkTimer(ctx, world, e);
+  if (p.markedUntil > world.time && p.role === 'ninja') drawMarkTimer(ctx, world, p); // #59: a ninja sees its own mark
   ctx.restore();
-  drawEdgeIndicators(ctx, canvas, world, cam, marks);
+  drawEdgeIndicators(ctx, canvas, world, cam, [...marks, ...trackArrows(world, p)]);
   if (input.joy) {
     const j = input.joy; ctx.strokeStyle = T.ink; ctx.lineWidth = 2 * d; ctx.globalAlpha = 0.5;
     ctx.beginPath(); ctx.arc(j.ox * d, j.oy * d, T.touch_run_px * d, 0, 7); ctx.stroke();
     ctx.fillStyle = T.accent; ctx.beginPath(); ctx.arc(j.px * d, j.py * d, 16 * d, 0, 7); ctx.fill(); ctx.globalAlpha = 1;
   }
-  ctx.fillStyle = T.ink; ctx.font = `${12 * d}px system-ui`; ctx.textAlign = 'right';
+  // #167 status line sits bottom-left just above the route bar (and so above the ability bar); the interact button owns the bottom-right.
+  ctx.fillStyle = T.ink; ctx.font = `${12 * d}px system-ui`; ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
   const st = p.sprinting ? 'sprint' : p.speed ? (p.speed > p.unit.walk_speed ? 'run' : 'walk') : 'idle';
-  ctx.fillText(`${world.player.alive ? '' : 'spectating · '}${p.role} · ${st} · seed ${v.seed}`, canvas.width - 12 * d, canvas.height - 12 * d);
+  const top = Math.min(...['route', 'bar'].map(id => globalThis.document?.getElementById(id)?.getBoundingClientRect().top ?? Infinity));
+  const y = (Number.isFinite(top) ? top - T.status_gap_px : canvas.height / d - 12) * d;
+  ctx.font = `bold ${12 * d}px system-ui`; ctx.fillText(`${world.player.alive ? '' : 'SPECTATING · '}${p.role.toUpperCase()} · ${st.toUpperCase()}`, 12 * d, y - 14 * d);
+  ctx.globalAlpha = 0.55; ctx.font = `${11 * d}px system-ui`; ctx.fillText(`seed ${v.seed}`, 12 * d, y); ctx.globalAlpha = 1;
 }
 
 function drawMap(ctx, world) {
@@ -51,34 +77,205 @@ function drawMap(ctx, world) {
     ctx.fillStyle = T.ink; ctx.fillRect(...b.walls);
     ctx.fillStyle = '#6b5e4a'; ctx.fillRect(...b.interior);
     ctx.fillStyle = T.accent; for (const dr of b.doors) ctx.fillRect(dr.x - 1, dr.y, 2, 1);
+    drawWindows(ctx, T, b);
     ctx.fillStyle = '#e8dfc8'; for (const l of b.ladders) ctx.fillRect(l.x, l.y, 1, 2);
   }
-  ctx.strokeStyle = T.accent; ctx.lineWidth = 0.6; ctx.setLineDash([1.2, 1.2]);
-  ctx.beginPath(); v.route.forEach((p, i) => i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y)); ctx.stroke(); ctx.setLineDash([]);
-  ctx.fillStyle = T.accent; ctx.font = '5px system-ui'; ctx.textAlign = 'center';
-  ctx.fillText('A', v.A.x + 3, v.A.y - 3); ctx.fillText('B', v.B.x - 3, v.B.y - 3);
+  drawProps(ctx, world);
   for (const l of world.lures) if (l.until > world.time) { ctx.strokeStyle = T.accent; ctx.lineWidth = 0.2; ctx.beginPath(); ctx.arc(l.x, l.y, 1, 0, 7); ctx.stroke(); }
 }
 
-export function drawEntity(ctx, world, e, outline = false) {
-  const T = world.T;
-  ctx.fillStyle = e.role === 'samurai' ? T.ink : e.role === 'target' ? T.accent : T.look_colors[e.look % T.look_colors.length];
-  ctx.strokeStyle = T.ink; ctx.lineWidth = 0.15;
-  // Sprite from the art module; falls back to the shape when no image (or smoke outline).
-  if (!world.art?.drawEntity(ctx, world, e, outline)) { ctx.beginPath(); ctx.arc(e.x, e.y, 0.5, 0, 7); outline ? ctx.stroke() : (ctx.fill(), ctx.stroke()); }
-  if (e.attackUntil > world.time) { // sword swing flash
-    const a = Math.atan2(e.dir.y, e.dir.x), h = e.unit.sword_arc_deg * Math.PI / 360;
-    ctx.fillStyle = 'rgba(179,38,43,0.35)'; ctx.beginPath(); ctx.moveTo(e.x, e.y); ctx.arc(e.x, e.y, e.unit.sword_range, a - h, a + h); ctx.fill();
+// #93 windows: a paper pane with a cross bar, set in the wall tile. Drawn on the roof edge too, so houses read as lookouts from the street.
+function drawWindows(ctx, T, b) {
+  ctx.save(); ctx.lineWidth = T.window_bar_w; ctx.strokeStyle = T.ink; ctx.fillStyle = T.window_color;
+  for (const w of b.windows ?? []) {
+    ctx.fillRect(w.x + 0.12, w.y + 0.12, 0.76, 0.76); ctx.strokeRect(w.x + 0.12, w.y + 0.12, 0.76, 0.76);
+    ctx.beginPath(); ctx.moveTo(w.x + 0.5, w.y + 0.12); ctx.lineTo(w.x + 0.5, w.y + 0.88); ctx.moveTo(w.x + 0.12, w.y + 0.5); ctx.lineTo(w.x + 0.88, w.y + 0.5); ctx.stroke();
   }
+  ctx.restore();
+}
+
+// #262 props: drawn from data rows (`style`), flat paper-and-ink shapes.
+function drawProps(ctx, world) {
+  const T = world.T, rows = world.data.props ?? {}; ctx.save(); ctx.lineWidth = 0.12; ctx.strokeStyle = T.ink;
+  for (const p of world.village.props ?? []) {
+    const st = rows[p.type]?.style, x = p.x, y = p.y, r = p.r;
+    if (st === 'tree') { ctx.fillStyle = '#9aa17a'; ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fill(); ctx.stroke(); ctx.fillStyle = '#7d6f5a'; ctx.beginPath(); ctx.arc(x, y, 0.2, 0, 7); ctx.fill(); }
+    else if (st === 'well') { ctx.fillStyle = '#b8ae94'; ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fill(); ctx.stroke(); ctx.fillStyle = '#6f8ea0'; ctx.beginPath(); ctx.arc(x, y, r * 0.55, 0, 7); ctx.fill(); }
+    else if (st === 'crate') { ctx.fillStyle = '#a9895a'; ctx.fillRect(x - r, y - r, r * 2, r * 2); ctx.strokeRect(x - r, y - r, r * 2, r * 2); ctx.beginPath(); ctx.moveTo(x - r, y - r); ctx.lineTo(x + r, y + r); ctx.moveTo(x + r, y - r); ctx.lineTo(x - r, y + r); ctx.stroke(); }
+    else if (st === 'barrel') { ctx.fillStyle = '#8a6a4a'; ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fill(); ctx.stroke(); ctx.beginPath(); ctx.arc(x, y, r * 0.6, 0, 7); ctx.stroke(); }
+    else if (st === 'stall') { ctx.fillStyle = T.accent; ctx.fillRect(x - r, y - r * 0.6, r * 2, r * 1.2); ctx.strokeRect(x - r, y - r * 0.6, r * 2, r * 1.2); ctx.fillStyle = T.background; for (let i = -r + 0.3; i < r; i += 0.6) ctx.fillRect(x + i, y - r * 0.6, 0.3, r * 1.2); }
+    else if (st === 'lantern') { ctx.fillStyle = '#e9b44c'; ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fill(); ctx.stroke(); }
+    else if (st === 'laundry') { ctx.beginPath(); ctx.moveTo(x - r, y); ctx.lineTo(x + r, y); ctx.stroke(); ctx.fillStyle = T.background; for (const k of [-0.9, 0, 0.9]) ctx.fillRect(x + k - 0.25, y, 0.5, 0.7); }
+  }
+  ctx.restore();
+}
+
+// #69: the target is always on a samurai's screen (unless in smoke); a ninja sees it only in its own cone and line of sight.
+export const targetKnown = (world, viewer, e) => e.role === 'target' && viewer.role !== 'ninja' && !inCloud(world, e);
+
+// Target route, shown to everyone above roofs and fog (#102): travelled part faint, the rest dashed red, A and B labelled.
+// #69: ninja see the whole route dashed (no travelled split), so the line does not pin the target; they use the progress bar.
+function drawRoute(ctx, world, viewer) {
+  const v = world.village, T = world.T, t = viewer?.role === 'ninja' ? null : world.target, r = v.route;
+  const path = pts => { ctx.beginPath(); pts.forEach((p, i) => i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y)); ctx.stroke(); };
+  const done = t ? t.route.cum.findIndex(c => c > t.routeS) : 0, cut = done < 0 ? r.length : Math.max(1, done);
+  const here = t ? { x: t.x, y: t.y } : r[0];
+  ctx.lineWidth = T.route_line_w; ctx.strokeStyle = T.accent;
+  ctx.globalAlpha = T.route_done_alpha; path([...r.slice(0, cut), here]);
+  ctx.globalAlpha = T.route_alpha; ctx.setLineDash(T.route_dash); path([here, ...r.slice(cut)]); ctx.setLineDash([]); ctx.globalAlpha = 1;
+  ctx.fillStyle = T.accent; ctx.font = 'bold 5px system-ui'; ctx.textAlign = 'center';
+  ctx.fillText('A', v.A.x + 3, v.A.y - 3); ctx.fillText('B', v.B.x - 3, v.B.y - 3);
+}
+
+// Sword swipe (#62, #197). The blade IS the held sword (never longer than it): it whips across a wide arc from the body, a slash trail follows the blade, then it pivots back to the held pose.
+// Timing: the swing is `swipe_swing_frac` of swipe_vis_s, the rest is the return. In the swing, the first `swipe_fast_time` of the time covers `swipe_fast_arc` (85 %) of the arc, the rest is slower but still fast.
+const lerp = (a, b, k) => a + (b - a) * k, ease = k => 1 - (1 - k) * (1 - k);
+const heldPose = (world, e) => { const a = Math.atan2(e.dir.y, e.dir.x), r = bodyR(world, e) * 0.9; return { ha: a + 0.9, hr: 0.45, ta: a - 0.5, tr: 0.45 + world.T.sword_len, r }; }; // hand and tip as polar points round the body
+function drawBlade(ctx, world, e, p, alpha = 1, wt = 1) { // #267 a sword: grip, guard (tsuba) and a pale blade with an ink edge
+  const T = world.T, hx = e.x + Math.cos(p.ha) * p.hr, hy = e.y + Math.sin(p.ha) * p.hr, tx = e.x + Math.cos(p.ta) * p.tr, ty = e.y + Math.sin(p.ta) * p.tr;
+  const L = Math.hypot(tx - hx, ty - hy) || 1, ux = (tx - hx) / L, uy = (ty - hy) / L, grip = Math.min(T.sword_grip, L * 0.4), gx = hx + ux * grip, gy = hy + uy * grip, w = T.sword_w * wt;
+  ctx.save(); ctx.globalAlpha = alpha; ctx.lineCap = 'round';
+  ctx.strokeStyle = T.ink; ctx.lineWidth = w * 1.9; ctx.beginPath(); ctx.moveTo(gx, gy); ctx.lineTo(tx, ty); ctx.stroke(); // blade edge
+  ctx.strokeStyle = T.block_color; ctx.lineWidth = w * 0.9; ctx.beginPath(); ctx.moveTo(gx, gy); ctx.lineTo(tx, ty); ctx.stroke(); // blade face
+  ctx.strokeStyle = T.accent; ctx.lineWidth = w * 1.7; ctx.beginPath(); ctx.moveTo(hx, hy); ctx.lineTo(gx, gy); ctx.stroke(); // wrapped grip
+  ctx.strokeStyle = T.ink; ctx.lineWidth = w * 1.1; ctx.lineCap = 'butt'; const gw = T.sword_guard * wt; ctx.beginPath(); ctx.moveTo(gx - uy * gw, gy + ux * gw); ctx.lineTo(gx + uy * gw, gy - ux * gw); ctx.stroke(); // guard
+  ctx.restore();
+}
+// Swing progress 0..1 of the arc at swing time u (0..1): fast first, then slower.
+export const swingArc = (T, u) => u < T.swipe_fast_time ? T.swipe_fast_arc * (u / T.swipe_fast_time) : T.swipe_fast_arc + (1 - T.swipe_fast_arc) * ((u - T.swipe_fast_time) / (1 - T.swipe_fast_time));
+// Ninja swords go away after sword_show_s: a short sheathe (fade and slide to the hip) over swipe_sheathe_s. Samurai always hold theirs.
+export const swordAlpha = (world, e) => { if (e.unit.sword_always) return 1; const T = world.T, el = world.time - (e.armedAt ?? -99), s = e.unit.sword_show_s; return !(s > 0) ? 0 : el < s ? 1 : Math.max(0, 1 - (el - s) / T.swipe_sheathe_s); };
+function drawSwipe(ctx, world, e) {
+  const T = world.T, f = (world.time - (e.swipeAt ?? -99)) / T.swipe_vis_s; if (f < 0 || f > 1) return;
+  const tilt = (Math.sin(e.id * 12.9898 + (e.swipeAt ?? 0) * 78.233) < 0 ? -1 : 1) * T.swipe_tilt_deg * Math.PI / 180; // varies swing to swing so repeats do not look copied
+  const a = Math.atan2(e.dir.y, e.dir.x) + tilt, h = e.unit.sword_arc_deg * Math.PI / 360, R = e.unit.sword_range, H = h * T.swipe_arc_scale, wt = e.unit.swipe_weight ?? 1; // #63: heavier samurai swipe
+  const r0 = bodyR(world, e) * 0.9, RV = r0 + T.sword_len, held = heldPose(world, e), start = a + H, end = a - H, sw = T.swipe_swing_frac;
+  let pose, trail = 0, tAng;
+  if (f < sw) { const k = swingArc(T, f / sw); tAng = lerp(start, end, k); pose = { ha: tAng, hr: r0, ta: tAng, tr: RV }; trail = 1; }
+  else { const k = ease((f - sw) / (1 - sw)); tAng = end; pose = { ha: lerp(end, held.ha, k), hr: lerp(r0, held.hr, k), ta: lerp(end, held.ta, k), tr: lerp(RV, held.tr, k) }; trail = 1 - k; }
+  if (trail > 0) { // slash trail: slices behind the blade tip, older = fainter, ending at the blade
+    const from = f < sw ? start : start, cur = f < sw ? tAng : end, len = Math.min(Math.abs(from - cur), T.swipe_trail_rad), dir = Math.sign(cur - from) || -1, N = 9;
+    for (let n = 0; n < N; n++) { const a0 = cur - dir * len * (n + 1) / N, a1 = cur - dir * len * n / N;
+      ctx.save(); ctx.globalAlpha = trail * (1 - n / N) * 0.55; ctx.fillStyle = T.swipe_fill_solid; ctx.beginPath(); ctx.arc(e.x, e.y, RV, Math.min(a0, a1), Math.max(a0, a1)); ctx.arc(e.x, e.y, r0, Math.max(a0, a1), Math.min(a0, a1), true); ctx.closePath(); ctx.fill(); ctx.restore(); }
+  }
+  drawBlade(ctx, world, e, pose, 1, wt * 1.2);
+}
+
+// #64 death: blink, then collapse flat and fade, over death_anim_s. Reduced motion: a plain fade.
+const reducedMotion = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+// #223: seppuku (permanentDeath) gets its own, longer animation: the samurai kneels, a blade flashes across, a red ring spreads, then it fades.
+const deathDur = (T, e) => e.permanentDeath ? T.seppuku_anim_s : T.death_anim_s;
+function drawSeppuku(ctx, world, e) {
+  const T = world.T, f = (world.time - e.diedAt) / T.seppuku_anim_s, kneel = Math.min(1, f / 0.25), fade = f < 0.7 ? 1 : 1 - (f - 0.7) / 0.3, r = bodyR(world, e);
+  ctx.save(); ctx.globalAlpha = fade; ctx.translate(e.x, e.y); ctx.scale(1 + kneel * 0.15, 1 - kneel * 0.45); ctx.translate(-e.x, -e.y);
+  drawEntity(ctx, world, { ...e, attackUntil: 0, swipeAt: -99, blockedAt: -99, hitAt: -99, channel: null, hp: e.maxHp, sprinting: false }, false); ctx.restore();
+  ctx.save(); ctx.strokeStyle = T.accent; ctx.lineCap = 'round';
+  if (f > 0.2 && f < 0.5) { const g = (f - 0.2) / 0.3; ctx.globalAlpha = 1 - g; ctx.lineWidth = 0.2; ctx.strokeStyle = '#fff'; ctx.beginPath(); ctx.moveTo(e.x - r * 1.4 + g * r * 1.6, e.y); ctx.lineTo(e.x - r * 0.4 + g * r * 1.6, e.y); ctx.stroke(); ctx.strokeStyle = T.accent; }
+  if (f > 0.3) { const g = (f - 0.3) / 0.7; ctx.globalAlpha = (1 - g) * 0.8; ctx.lineWidth = 0.2 * (1 - g) + 0.05; ctx.beginPath(); ctx.arc(e.x, e.y, r + g * 2.2, 0, 7); ctx.stroke(); }
+  ctx.restore();
+}
+function drawDeath(ctx, world, e) {
+  if (e.permanentDeath) return drawSeppuku(ctx, world, e);
+  const T = world.T, f = (world.time - e.diedAt) / T.death_anim_s, rm = reducedMotion();
+  const blink = !rm && f < T.death_blink_frac && Math.floor(f * T.death_anim_s * T.death_blink_hz * 2) % 2 === 1;
+  if (blink) return;
+  const squash = rm || f < T.death_blink_frac ? 1 : 1 - (f - T.death_blink_frac) / (1 - T.death_blink_frac);
+  ctx.save(); ctx.globalAlpha = 1 - (rm ? f : Math.max(0, f - T.death_blink_frac) / (1 - T.death_blink_frac)) * 0.9;
+  ctx.translate(e.x, e.y); ctx.scale(1 + (1 - squash) * 0.6, Math.max(0.08, squash)); ctx.translate(-e.x, -e.y);
+  drawEntity(ctx, world, { ...e, attackUntil: 0, swipeAt: -99, blockedAt: -99, hitAt: -99, channel: null, hp: e.maxHp, sprinting: false }, false);
+  ctx.restore();
+}
+
+// #165 silhouettes per unit row (`shape`): circle (ninja and civilians share it, so it is never a tell), square (samurai), diamond (target).
+// Square and diamond keep roughly the circle's area and turn with the unit's facing.
+export const SHAPES = ['circle', 'square', 'diamond'];
+export function bodyPath(ctx, shape, x, y, r, a = 0) {
+  ctx.beginPath();
+  if (shape === 'square' || shape === 'diamond') {
+    const h = shape === 'square' ? r * 0.89 : r * 1.25, pts = shape === 'square' ? [[1, 1], [-1, 1], [-1, -1], [1, -1]] : [[1, 0], [0, 1], [-1, 0], [0, -1]];
+    pts.forEach(([px, py], i) => { const sx = px * h, sy = py * h, c = Math.cos(a), s = Math.sin(a);
+      const X = x + sx * c - sy * s, Y = y + sx * s + sy * c; i ? ctx.lineTo(X, Y) : ctx.moveTo(X, Y); });
+    ctx.closePath();
+  } else ctx.arc(x, y, r, 0, 7);
+}
+
+export const swordShown = (world, e) => !!e.unit.sword_always || (e.unit.sword_show_s > 0 && world.time - (e.armedAt ?? -99) < e.unit.sword_show_s);
+
+// #171 dodge roll squish: squash on take-off, stretch along the roll mid-way (with a small hop), squash on landing. Area is kept (across = 1 / along).
+export function rollSquish(T, u) {
+  const sq = T.dodge_squash, land = u < 0.15 ? 1 - u / 0.15 : u > 0.85 ? (u - 0.85) / 0.15 : 0;
+  const along = 1 + sq * Math.sin(Math.PI * u) - sq * 0.6 * land;
+  return { along, across: 1 / along, hop: 0.3 * Math.sin(Math.PI * u) };
+}
+// #222: sprinting units trail three speed streaks behind them (visible to anyone who can see the unit).
+function drawSprintStreaks(ctx, world, e) {
+  const T = world.T, a = Math.atan2(e.dir.y, e.dir.x), r = bodyR(world, e), wob = (world.time * 14) % 1;
+  ctx.save(); ctx.strokeStyle = T.ink; ctx.lineCap = 'round'; ctx.lineWidth = 0.14;
+  for (const k of [-1, 0, 1]) { const len = T.sprint_streak_len * (0.7 + 0.3 * ((wob + k * 0.33 + 1) % 1)), ox = -Math.sin(a) * k * r * 0.6, oy = Math.cos(a) * k * r * 0.6, sx = e.x - Math.cos(a) * (r + 0.3) + ox, sy = e.y - Math.sin(a) * (r + 0.3) + oy;
+    ctx.globalAlpha = 0.55; ctx.beginPath(); ctx.moveTo(sx, sy); ctx.lineTo(sx - Math.cos(a) * len, sy - Math.sin(a) * len); ctx.stroke(); }
+  ctx.restore();
+}
+// #90 facing cone: its own pass, drawn before every body on its layer so it sits underneath all units and never covers one.
+// Google Maps style fan, solid at the body fading to nothing; identical on every unit, so it is never a tell.
+function drawFacingCone(ctx, world, e) {
+  const T = world.T, r = bodyR(world, e), a = Math.atan2(e.dir.y, e.dir.x), half = T.facing_cone_deg * Math.PI / 360, len = T.facing_cone_len, g = ctx.createRadialGradient(e.x, e.y, r * 0.6, e.x, e.y, len);
+  g.addColorStop(0, T.ink); g.addColorStop(1, 'rgba(0,0,0,0)');
+  ctx.globalAlpha = T.facing_alpha; ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(e.x, e.y);
+  for (let i = 0, n = T.facing_cone_rays; i <= n; i++) { const b = a - half + 2 * half * i / n, d = rayReach(world.village, T, e.x, e.y, b, len); ctx.lineTo(e.x + Math.cos(b) * d, e.y + Math.sin(b) * d); } // stops at walls
+  ctx.closePath(); ctx.fill(); ctx.globalAlpha = 1;
+}
+export function drawEntity(ctx, world, e, outline = false) {
+  if (e.sprinting && !outline) drawSprintStreaks(ctx, world, e);
+  if (!e.roll) { // #266 bob and wobble while moving, scaled by speed; the same for every unit
+    const T = world.T, k = Math.min(1, (e.speed ?? 0) / T.bob_ref_speed), chatting = e.chatUntil > world.time;
+    if (chatting) { ctx.save(); ctx.translate(Math.sin(world.time * 45 + e.id) * T.chat_jiggle, Math.cos(world.time * 38 + e.id) * T.chat_jiggle); drawEntityBody(ctx, world, e, outline); ctx.restore(); return; } // #264 vibrate while chatting
+    if (!(k > 0.02)) return drawEntityBody(ctx, world, e, outline);
+    const ph = world.time * T.bob_hz * 6.283 * (0.6 + 0.4 * k) + e.id * 1.7;
+    ctx.save(); ctx.translate(e.x, e.y - Math.abs(Math.sin(ph)) * T.bob_amp * k); ctx.rotate(Math.sin(ph) * T.wobble_deg * k * Math.PI / 180); ctx.translate(-e.x, -e.y);
+    drawEntityBody(ctx, world, e, outline); ctx.restore(); return;
+  }
+  const s = rollSquish(world.T, e.roll.t / e.roll.dur), a = Math.atan2(e.roll.dy, e.roll.dx);
+  ctx.save(); ctx.translate(e.x, e.y - s.hop); ctx.rotate(a); ctx.scale(s.along, s.across); ctx.rotate(-a); ctx.translate(-e.x, -e.y);
+  drawEntityBody(ctx, world, e, outline); ctx.restore();
+}
+function drawEntityBody(ctx, world, e, outline = false) {
+  const T = world.T;
+  ctx.fillStyle = e.role === 'samurai' ? T.ink : e.role === 'target' ? T.accent : e.role === 'dog' ? '#b58b5a' : T.look_colors[e.look % T.look_colors.length];
+  ctx.strokeStyle = T.ink; ctx.lineWidth = 0.15;
+  const r = bodyR(world, e);
+  bodyPath(ctx, e.unit.shape, e.x, e.y, r, Math.atan2(e.dir.y, e.dir.x)); outline ? ctx.stroke() : (ctx.fill(), ctx.stroke());
+  if (e.role === 'target') { // #66: halo ring + floating diamond marker, never worn by anyone else
+    ctx.strokeStyle = T.accent; ctx.lineWidth = T.target_halo_w; ctx.beginPath(); ctx.arc(e.x, e.y, r + T.target_halo_gap, 0, 7); ctx.stroke();
+    const my = e.y - r - T.target_marker_up, z = T.target_marker_size; ctx.fillStyle = T.accent;
+    ctx.beginPath(); ctx.moveTo(e.x, my - z); ctx.lineTo(e.x + z * 0.7, my); ctx.lineTo(e.x, my + z); ctx.lineTo(e.x - z * 0.7, my); ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = T.ink; ctx.lineWidth = 0.08; ctx.stroke(); ctx.lineWidth = 0.15;
+  }
+  if (e.role === 'samurai' && !outline) { // #65 silhouette: paper crest band, readable at a glance
+    ctx.strokeStyle = T.background; ctx.lineWidth = T.samurai_crest_w; ctx.beginPath(); ctx.arc(e.x, e.y, r * 0.55, 0, 7); ctx.stroke(); ctx.strokeStyle = T.ink; ctx.lineWidth = 0.15;
+  }
+  const sa = swordAlpha(world, e), swinging = world.time - (e.swipeAt ?? -99) < T.swipe_vis_s && world.time >= (e.swipeAt ?? -99);
+  if (sa > 0 && !swinging) { // held sword (#84): samurai always, ninja for sword_show_s after a swipe or kunai, then a short sheathe
+    const p = heldPose(world, e); if (sa < 1) { p.tr = lerp(0.45, p.tr, sa); p.ta = lerp(p.ha, p.ta, sa); } drawBlade(ctx, world, e, p, sa);
+  }
+  drawSwipe(ctx, world, e);
+  const bf = (world.time - (e.blockedAt ?? -99)) / T.block_flash_s;
+  if (bf >= 0 && bf < 1) { // #60 block: paper shield arc toward the attacker with an ink rim (a damage hit flashes red instead)
+    const h = T.block_deg * Math.PI / 180, R = r + 0.35;
+    ctx.globalAlpha = 1 - bf; ctx.lineCap = 'round';
+    ctx.strokeStyle = T.ink; ctx.lineWidth = 0.42; ctx.beginPath(); ctx.arc(e.x, e.y, R, e.blockFrom - h, e.blockFrom + h); ctx.stroke();
+    ctx.strokeStyle = T.block_color; ctx.lineWidth = 0.26; ctx.beginPath(); ctx.arc(e.x, e.y, R, e.blockFrom - h, e.blockFrom + h); ctx.stroke();
+    ctx.lineCap = 'butt'; ctx.globalAlpha = 1;
+  }
+  const hf = (world.time - (e.hitAt ?? -99)) / T.hit_flash_s;
+  if (hf >= 0 && hf < 1) { ctx.globalAlpha = 0.6 * (1 - hf); ctx.fillStyle = T.accent; ctx.beginPath(); ctx.arc(e.x, e.y, r + 0.15, 0, 7); ctx.fill(); ctx.globalAlpha = 1; }
   if (e.channel) { // disguise progress, visible to everyone
     const f = (world.time - e.channel.start) / (e.channel.until - e.channel.start);
     ctx.fillStyle = T.ink; ctx.fillRect(e.x - 1, e.y - 1.7, 2, 0.3); ctx.fillStyle = T.accent; ctx.fillRect(e.x - 1, e.y - 1.7, 2 * Math.min(1, f), 0.3);
   }
-  if (e.hp < e.maxHp && e.role !== 'civilian') { // hp bar
+  if (e.hp < e.maxHp && (e.role !== 'civilian' || e.bar)) { // hp bar
     ctx.fillStyle = T.ink; ctx.fillRect(e.x - 0.8, e.y - 1.1, 1.6, 0.25);
     ctx.fillStyle = T.accent; ctx.fillRect(e.x - 0.8, e.y - 1.1, 1.6 * Math.max(0, e.hp / e.maxHp), 0.25);
   }
-  if (e === world.view) { ctx.strokeStyle = T.accent; ctx.beginPath(); ctx.moveTo(e.x, e.y); ctx.lineTo(e.x + e.dir.x, e.y + e.dir.y); ctx.stroke(); }
 }
 
 // Dim everything outside the viewer's cone (map stays readable).
@@ -95,15 +292,187 @@ export function markKind(world, viewer, e) {
   if (inCloud(world, e)) return null; // smoke hides indicators
   if (e.pingUntil > world.time) return 'ping';
   if (e.markedUntil > world.time && viewer.role === 'samurai') return 'mark';
+  if (revealedTo(world, viewer, e)) return 'reveal'; // #83 hit, #111 too close; distinct from a Yell mark
   if (noiseMarked(world, viewer, e)) return 'noise';
   return null;
 }
 
+// #59 Yell mark: glow, "!" badge and a ring that empties over the mark's duration; pops in on apply, fades in the last mark_fade_s.
+function drawMarkTimer(ctx, world, e) {
+  const T = world.T, left = e.markedUntil - world.time, total = T.mark_duration_s, since = world.time - (e.markedAt ?? -99);
+  const pop = since < T.mark_pop_s ? 1 + (1 - since / T.mark_pop_s) * 0.6 : 1, R = T.mark_timer_r * pop;
+  ctx.save(); ctx.globalAlpha = Math.min(1, left / T.mark_fade_s);
+  ctx.fillStyle = T.mark_glow; ctx.beginPath(); ctx.arc(e.x, e.y, R + 0.3, 0, 7); ctx.fill();
+  ctx.strokeStyle = T.accent; ctx.lineWidth = T.mark_timer_w; ctx.beginPath(); ctx.arc(e.x, e.y, R, -Math.PI / 2, -Math.PI / 2 + 2 * Math.PI * left / total); ctx.stroke();
+  const by = e.y - R - 0.55; ctx.fillStyle = T.accent; ctx.beginPath(); ctx.arc(e.x + R * 0.8, by + 0.2, 0.42, 0, 7); ctx.fill();
+  ctx.fillStyle = T.background; ctx.font = 'bold 0.65px system-ui'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('!', e.x + R * 0.8, by + 0.23);
+  ctx.restore();
+}
+
+// #57 Yell: rings race out to yell_range and fade; three speech lines burst toward where they yelled.
+function drawYell(ctx, world, e) {
+  const T = world.T, f = (world.time - e.yellAt) / T.yell_anim_s;
+  ctx.save(); ctx.strokeStyle = T.accent;
+  for (let i = 0; i < T.yell_rings; i++) { const g = f - i * 0.15; if (g <= 0 || g >= 1) continue;
+    ctx.globalAlpha = (1 - g) * 0.8; ctx.lineWidth = 0.25 * (1 - g) + 0.05; ctx.beginPath(); ctx.arc(e.x, e.y, 0.8 + g * (T.yell_range - 0.8), 0, 7); ctx.stroke(); }
+  ctx.globalAlpha = Math.max(0, 1 - f * 2); ctx.lineWidth = 0.18; ctx.lineCap = 'round';
+  for (const da of [-0.45, 0, 0.45]) { const a = e.yellDir + da, r0 = 0.8 + f * 1.2, r1 = r0 + 0.9;
+    ctx.beginPath(); ctx.moveTo(e.x + Math.cos(a) * r0, e.y + Math.sin(a) * r0); ctx.lineTo(e.x + Math.cos(a) * r1, e.y + Math.sin(a) * r1); ctx.stroke(); }
+  ctx.restore();
+}
+
+// #58 Direct target: the issuing samurai gets a line flash to the order point; samurai see the current order as a badge on the target
+// (stop square / move arrow with a flag at the destination / go triangle for a moment after resuming).
+function drawOrder(ctx, world, viewer) {
+  const T = world.T, t = world.target, o = t.lastOrder; if (!o) return;
+  const since = world.time - o.at, cur = t.order?.type ?? (since < T.order_go_show_s ? 'go' : null);
+  if (o.by === viewer && since < T.order_flash_s) {
+    ctx.save(); ctx.globalAlpha = 1 - since / T.order_flash_s; ctx.strokeStyle = T.accent; ctx.lineWidth = 0.18; ctx.setLineDash([0.5, 0.3]);
+    const to = o.type === 'move' ? o : t; ctx.beginPath(); ctx.moveTo(viewer.x, viewer.y); ctx.lineTo(to.x, to.y); ctx.stroke(); ctx.setLineDash([]);
+    ctx.beginPath(); ctx.arc(to.x, to.y, 0.6 + since * 2, 0, 7); ctx.stroke(); ctx.restore();
+  }
+  if (!cur) return;
+  if (cur === 'move') { const m = t.order; ctx.strokeStyle = T.ink; ctx.lineWidth = 0.12; ctx.beginPath(); ctx.moveTo(m.x, m.y); ctx.lineTo(m.x, m.y - 1.4); ctx.stroke();
+    ctx.fillStyle = T.accent; ctx.beginPath(); ctx.moveTo(m.x, m.y - 1.4); ctx.lineTo(m.x + 0.9, m.y - 1.1); ctx.lineTo(m.x, m.y - 0.8); ctx.fill(); }
+  const bx = t.x + 1.1, by = t.y + 0.9, z = 0.42;
+  ctx.fillStyle = T.background; ctx.strokeStyle = T.ink; ctx.lineWidth = 0.08; ctx.beginPath(); ctx.arc(bx, by, z + 0.15, 0, 7); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = T.accent; ctx.beginPath();
+  if (cur === 'stop') ctx.rect(bx - z * 0.6, by - z * 0.6, z * 1.2, z * 1.2);
+  else if (cur === 'go') { ctx.moveTo(bx - z * 0.5, by - z * 0.7); ctx.lineTo(bx + z * 0.7, by); ctx.lineTo(bx - z * 0.5, by + z * 0.7); }
+  else { const a = Math.atan2(t.order.y - t.y, t.order.x - t.x); for (const [r, da] of [[z, 0], [z * 0.8, 2.5], [z * 0.8, -2.5]]) ctx.lineTo(bx + Math.cos(a + da) * r, by + Math.sin(a + da) * r); }
+  ctx.fill();
+}
+
+// #61 generic ability / consumable animations from each row's `anim` (kind, s). Radius comes from the row, so the area shown is the real one.
+function drawFx(ctx, world, f) {
+  const T = world.T, g = (world.time - f.at) / f.s; ctx.save(); ctx.strokeStyle = T.accent; ctx.fillStyle = T.accent; ctx.globalAlpha = 1 - g;
+  if (f.kind === 'ring') { ctx.lineWidth = 0.25; ctx.beginPath(); ctx.arc(f.x, f.y, f.r * Math.min(1, g * 1.6), 0, 7); ctx.stroke();
+    ctx.globalAlpha = 0.15 * (1 - g); ctx.beginPath(); ctx.arc(f.x, f.y, f.r, 0, 7); ctx.fill(); }
+  else if (f.kind === 'line' || f.kind === 'throw') { const k = Math.min(1, g * 2); ctx.lineWidth = 0.15; ctx.setLineDash([0.4, 0.3]);
+    ctx.beginPath(); ctx.moveTo(f.fx, f.fy); ctx.lineTo(f.fx + (f.x - f.fx) * k, f.fy + (f.y - f.fy) * k); ctx.stroke(); ctx.setLineDash([]);
+    if (f.kind === 'throw' && g > 0.4) { ctx.lineWidth = 0.2; ctx.beginPath(); ctx.arc(f.x, f.y, f.r * (g - 0.4) / 0.6, 0, 7); ctx.stroke(); } }
+  else if (f.kind === 'puff') for (let i = 0; i < 6; i++) { const a = i * Math.PI / 3, d = 0.6 + g * 1.2; ctx.beginPath(); ctx.arc(f.x + Math.cos(a) * d, f.y + Math.sin(a) * d, 0.25 * (1 - g) + 0.08, 0, 7); ctx.fill(); }
+  ctx.restore();
+}
+
+// #55 selection reticle: the visible civilian / ninja nearest the mouse (hover) or last tap (fades after reticle_fade_s).
+export function pickedUnit(world, viewer, cam, canvas, ptr, shown) {
+  if (!ptr) return null;
+  const T = world.T, age = (performance.now() - ptr.t) / 1000, alpha = ptr.touch ? 1 - age / T.reticle_fade_s : 1; if (alpha <= 0) return null;
+  const d = devicePixelRatio, wx = cam.x + (ptr.x * d - canvas.width / 2) / cam.s, wy = cam.y + (ptr.y * d - canvas.height / 2) / cam.s;
+  const e = shown.filter(e => e !== viewer && (e.role === 'civilian' || e.role === 'ninja') && Math.hypot(e.x - wx, e.y - wy) <= T.tap_pick_radius)
+    .sort((a, b) => Math.hypot(a.x - wx, a.y - wy) - Math.hypot(b.x - wx, b.y - wy))[0];
+  return e ? { e, alpha } : null;
+}
+
+// #195: with a thrown item selected, a dashed line from the player toward the pointer (or facing, if no pointer) out to the item's range, with an arrowhead.
+function drawAimGuide(ctx, world, p, cam, canvas, input) {
+  const row = input?.selected && world.data.consumables[input.selected]; if (!row || row.effect !== 'projectile' || !p.alive) return;
+  const T = world.T, ptr = input.pointer, d = devicePixelRatio; let dx = p.dir.x, dy = p.dir.y;
+  if (ptr) { const wx = cam.x + (ptr.x * d - canvas.width / 2) / cam.s, wy = cam.y + (ptr.y * d - canvas.height / 2) / cam.s, l = Math.hypot(wx - p.x, wy - p.y); if (l > 0.3) { dx = (wx - p.x) / l; dy = (wy - p.y) / l; } }
+  const R = row.range, ex = p.x + dx * R, ey = p.y + dy * R, a = Math.atan2(dy, dx);
+  ctx.save(); ctx.strokeStyle = T.accent; ctx.fillStyle = T.accent; ctx.lineWidth = 0.14; ctx.globalAlpha = 0.8; ctx.setLineDash([0.5, 0.4]);
+  ctx.beginPath(); ctx.moveTo(p.x + dx * 0.8, p.y + dy * 0.8); ctx.lineTo(ex, ey); ctx.stroke(); ctx.setLineDash([]);
+  ctx.beginPath(); ctx.moveTo(ex, ey); ctx.lineTo(ex - Math.cos(a - 0.4) * 0.9, ey - Math.sin(a - 0.4) * 0.9); ctx.lineTo(ex - Math.cos(a + 0.4) * 0.9, ey - Math.sin(a + 0.4) * 0.9); ctx.closePath(); ctx.fill();
+  ctx.restore();
+}
+
+// #220: a failed Yell shows a floating cross and the reason where it landed (own shout only).
+function drawMarkFail(ctx, world, p) {
+  const f = p.markFail, T = world.T; if (!f || world.time - f.at > T.mark_fail_s) return;
+  const g = (world.time - f.at) / T.mark_fail_s; ctx.save(); ctx.globalAlpha = 1 - g * g; ctx.fillStyle = T.accent; ctx.strokeStyle = T.accent; ctx.lineWidth = 0.2; ctx.lineCap = 'round';
+  const x = f.x, y = f.y - 1.4 - g * 0.8; ctx.beginPath(); ctx.moveTo(x - 0.4, y - 0.4); ctx.lineTo(x + 0.4, y + 0.4); ctx.moveTo(x + 0.4, y - 0.4); ctx.lineTo(x - 0.4, y + 0.4); ctx.stroke();
+  ctx.font = '0.9px system-ui'; ctx.textAlign = 'center'; ctx.textBaseline = 'bottom'; ctx.fillText(f.why, x, y - 0.6); ctx.restore();
+}
+
+// #203: a samurai's suspicion of someone: a "?" with a filling arc above them. Same for civilians and ninja (behaviour only), so it is never a tell by itself.
+function drawSuspicion(ctx, world, e, v) {
+  const T = world.T, x = e.x, y = e.y - bodyR(world, e) - 1.0;
+  ctx.save(); ctx.globalAlpha = 0.5 + v * 0.5; ctx.lineWidth = 0.16; ctx.lineCap = 'round';
+  ctx.strokeStyle = '#2b2b2b33'; ctx.beginPath(); ctx.arc(x, y, 0.5, 0, 7); ctx.stroke();
+  ctx.strokeStyle = v >= 1 ? T.accent : '#d9a400'; ctx.beginPath(); ctx.arc(x, y, 0.5, -Math.PI / 2, -Math.PI / 2 + v * Math.PI * 2); ctx.stroke();
+  ctx.fillStyle = T.ink; ctx.font = 'bold 0.7px system-ui'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('?', x, y + 0.03); ctx.restore();
+}
+
+// #219: panicking civilians (scared, then fleeing) wear a bobbing "!" bubble; it flashes while they are still in the scared delay.
+// #264/#265/#270 chat bubble: a random nonsense symbol that changes a few times a second. Shouts get a red rim.
+function drawChat(ctx, world, e) {
+  const T = world.T, sy = T.chat_symbols, ch = sy[Math.floor(world.time * 3 + e.id * 7) % sy.length], x = e.x + 0.5, y = e.y - bodyR(world, e) - 0.9 + Math.sin(world.time * 5 + e.id) * 0.06;
+  ctx.save(); ctx.fillStyle = '#f4efe2'; ctx.strokeStyle = e.shout ? T.accent : T.ink; ctx.lineWidth = 0.12; ctx.beginPath(); ctx.arc(x, y, 0.45, 0, 7); ctx.fill(); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(x - 0.2, y + 0.38); ctx.lineTo(x - 0.35, y + 0.7); ctx.lineTo(x, y + 0.42); ctx.fill();
+  ctx.fillStyle = e.shout ? T.accent : T.ink; ctx.font = 'bold 0.7px system-ui'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(ch, x, y + 0.04); ctx.restore();
+}
+// #260 a barking dog: a red ring and a "!" for dog_alert_s, shown to anyone within the bark's hearing range.
+function drawBark(ctx, world, e, v) {
+  const T = world.T, f = (world.time - e.barkAt) / T.dog_alert_s; if (f < 0 || f > 1 || Math.hypot(e.x - v.x, e.y - v.y) > T.bark_noise_radius) return;
+  ctx.save(); ctx.globalAlpha = 1 - f; ctx.strokeStyle = T.accent; ctx.lineWidth = 0.15; ctx.beginPath(); ctx.arc(e.x, e.y, 0.8 + f * 2.2, 0, 7); ctx.stroke();
+  ctx.fillStyle = T.accent; ctx.font = 'bold 1.1px system-ui'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('!', e.x, e.y - 1.2); ctx.restore();
+}
+function drawPanic(ctx, world, e) {
+  const T = world.T, fleeing = e.ai.state === 'flee', bob = Math.sin(world.time * T.panic_bob_hz * 6.28 + e.id) * 0.12, x = e.x, y = e.y - bodyR(world, e) - 1.1 + bob;
+  if (!fleeing && Math.floor(world.time * 6) % 2) return;
+  ctx.save(); ctx.fillStyle = '#f4efe2'; ctx.strokeStyle = T.accent; ctx.lineWidth = 0.14; ctx.beginPath(); ctx.arc(x, y, 0.5, 0, 7); ctx.fill(); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(x - 0.15, y + 0.45); ctx.lineTo(x, y + 0.75); ctx.lineTo(x + 0.15, y + 0.45); ctx.fill();
+  ctx.fillStyle = T.accent; ctx.font = 'bold 0.8px system-ui'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('!', x, y + 0.04); ctx.restore();
+}
+
+// #91 debug overlay: "!" while an AI samurai is aware of a ninja (chasing), "?" while it searches or checks a suspect. Reads `aiState` set by bots.js; no logic here.
+function drawAiState(ctx, world, e) {
+  const T = world.T, aware = e.aiState === 'aware', x = e.x, y = e.y - bodyR(world, e) - 1.1 + Math.sin(world.time * T.panic_bob_hz * 6.28 + e.id) * 0.1;
+  ctx.save(); ctx.fillStyle = aware ? T.accent : T.ink; ctx.beginPath(); ctx.arc(x, y, 0.5, 0, 7); ctx.fill();
+  ctx.fillStyle = T.background; ctx.font = 'bold 0.8px system-ui'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(aware ? '!' : '?', x, y + 0.04); ctx.restore();
+}
+
+function drawReticle(ctx, world, e, alpha) {
+  const T = world.T, r = T.reticle_r, k = r * 0.45; ctx.save(); ctx.globalAlpha = alpha; ctx.strokeStyle = T.ink; ctx.lineWidth = 0.14;
+  for (const [sx, sy] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { ctx.beginPath(); ctx.moveTo(e.x + sx * r, e.y + sy * (r - k)); ctx.lineTo(e.x + sx * r, e.y + sy * r); ctx.lineTo(e.x + sx * (r - k), e.y + sy * r); ctx.stroke(); }
+  ctx.restore();
+}
+
+// #56 cooldown reticle on the player: inner arc = attack, outer arc = the ability that is ready soonest. Each hides when ready.
+export function cooldownArcs(world, p) {
+  const T = world.T, out = [], atk = (p.cd.attack ?? 0) - world.time;
+  if (atk > 0) out.push({ ring: 0, frac: atk / T.attack_cooldown_s });
+  const ab = (p.unit.abilities ?? []).map(id => ({ id, left: (p.cd[id] ?? 0) - world.time, total: world.data.abilities[id].cooldown_s })).filter(a => a.left > 0 && a.total > 0).sort((a, b) => a.left - b.left)[0];
+  if (ab) out.push({ ring: 1, frac: ab.left / ab.total, secs: Math.ceil(ab.left) });
+  return out;
+}
+function drawCooldowns(ctx, world, p) {
+  const T = world.T, r0 = (p.unit.body_r ?? T.body_r) + T.cd_ring_gap;
+  for (const a of cooldownArcs(world, p)) { const r = r0 + a.ring * T.cd_ring_step;
+    ctx.globalAlpha = 0.25; ctx.strokeStyle = T.ink; ctx.lineWidth = T.cd_ring_w; ctx.beginPath(); ctx.arc(p.x, p.y, r, 0, 7); ctx.stroke();
+    ctx.globalAlpha = 0.85; ctx.strokeStyle = T.accent; ctx.beginPath(); ctx.arc(p.x, p.y, r, -Math.PI / 2, -Math.PI / 2 + 2 * Math.PI * a.frac); ctx.stroke(); ctx.globalAlpha = 1;
+    if (a.secs) { ctx.fillStyle = T.accent; ctx.font = 'bold 0.6px system-ui'; ctx.textAlign = 'center'; ctx.fillText(a.secs, p.x, p.y + r + 0.75); } }
+}
+
+// #67 nameplates: same-team players only (ninja see ninja, samurai see samurai), and only units already drawn for the viewer.
+export const isTeammate = (viewer, e) => e !== viewer && (e.role === 'ninja' || e.role === 'samurai') && e.role === viewer.role;
+function drawNameplate(ctx, world, e) {
+  const T = world.T, y = e.y - (e.unit.body_r ?? T.body_r) - T.nameplate_up;
+  ctx.font = `${T.nameplate_px}px system-ui`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  const w = ctx.measureText(e.name).width + 0.5, h = T.nameplate_px * 1.3;
+  ctx.fillStyle = 'rgba(232,223,200,0.85)'; ctx.fillRect(e.x - w / 2, y - h / 2, w, h);
+  ctx.fillStyle = T.ink; ctx.fillText(e.name, e.x, y + 0.03);
+}
+
 function drawRing(ctx, world, e, kind) {
-  const T = world.T; ctx.lineWidth = 0.2; ctx.strokeStyle = kind === 'noise' ? T.ink : T.accent;
-  ctx.setLineDash(kind === 'noise' ? [0.4, 0.4] : []);
+  const T = world.T; ctx.lineWidth = 0.2; ctx.strokeStyle = kind === 'noise' ? T.ink : kind === 'reveal' ? T.reveal_color : T.accent;
+  ctx.setLineDash(kind === 'noise' ? [0.4, 0.4] : kind === 'reveal' ? [0.9, 0.35] : []);
   ctx.beginPath(); ctx.arc(e.x, e.y, kind === 'noise' ? 1.3 : 1.1, 0, 7); ctx.stroke(); ctx.setLineDash([]);
 }
+
+// #116 arrow size (css px): noise scales with its radius (louder = bigger, sqrt so 24 is not 3x 8); pings, marks and reveals use the top size.
+export function edgeSize(T, kind, e) {
+  if (kind === 'ally' || kind === 'target') return T.edge_track_px;
+  if (kind !== 'noise') return T.edge_px_max;
+  return Math.max(T.edge_px_min, Math.min(T.edge_px_max, T.edge_px_base * Math.sqrt((e.noise?.r ?? T.edge_ref_radius) / T.edge_ref_radius)));
+}
+
+// #68 samurai always know where their teammates and the target are: hollow edge arrows (filled ones are marks / noise).
+// #204 ninja now know their ninja teammates the same way, but never the target (#69).
+export const trackArrows = (world, viewer) => world.entities
+  .filter(e => e.alive && e !== viewer && ((viewer.role === 'samurai' && e.role === 'target') || (e.role === viewer.role && (e.role === 'samurai' || e.role === 'ninja'))))
+  .map(e => [e, e.role === 'target' ? 'target' : 'ally']);
 
 // Off-screen marked people show as arrows on the screen edge.
 function drawEdgeIndicators(ctx, canvas, world, cam, marks) {
@@ -112,9 +481,11 @@ function drawEdgeIndicators(ctx, canvas, world, cam, marks) {
     const sx = (e.x - cam.x) * cam.s + W / 2, sy = (e.y - cam.y) * cam.s + H / 2;
     if (sx >= 0 && sx <= W && sy >= 0 && sy <= H) continue;
     const dx = sx - W / 2, dy = sy - H / 2, k = Math.min((W / 2 - m) / Math.abs(dx || 1e-9), (H / 2 - m) / Math.abs(dy || 1e-9));
-    const x = W / 2 + dx * k, y = H / 2 + dy * k, a = Math.atan2(dy, dx), r = 9 * devicePixelRatio;
-    ctx.fillStyle = kind === 'noise' ? world.T.ink : world.T.accent;
+    const x = W / 2 + dx * k, y = H / 2 + dy * k, a = Math.atan2(dy, dx), r = edgeSize(world.T, kind, e) * devicePixelRatio;
+    const T = world.T, hollow = kind === 'ally' || kind === 'target';
     ctx.beginPath(); ctx.moveTo(x + Math.cos(a) * r, y + Math.sin(a) * r);
-    ctx.lineTo(x + Math.cos(a + 2.5) * r, y + Math.sin(a + 2.5) * r); ctx.lineTo(x + Math.cos(a - 2.5) * r, y + Math.sin(a - 2.5) * r); ctx.fill();
+    ctx.lineTo(x + Math.cos(a + 2.5) * r, y + Math.sin(a + 2.5) * r); ctx.lineTo(x + Math.cos(a - 2.5) * r, y + Math.sin(a - 2.5) * r); ctx.closePath();
+    if (hollow) { ctx.strokeStyle = kind === 'target' ? T.edge_target_color : T.edge_ally_color; ctx.lineWidth = T.edge_track_w * devicePixelRatio; ctx.stroke(); continue; }
+    ctx.fillStyle = kind === 'noise' ? T.ink : kind === 'reveal' ? T.reveal_color : T.accent; ctx.fill();
   }
 }

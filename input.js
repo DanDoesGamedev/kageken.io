@@ -1,19 +1,37 @@
 // Input: keyboard + mouse (desktop) and touch (mobile). No game logic; game.js reads the state.
 // Touch: drag on the left 60% to move (short drag walks, long drag runs); double-tap the right side to attack;
-// tap a bottom-bar icon, then tap the target. Desktop: WASD/arrows, Shift run, F or click attack, 1-5 slots, E climb, Space drop.
+// tap a bottom-bar icon, then tap the target. Desktop: WASD/arrows, Shift run, Space, F or click attack, 1-5 slots, E interact (climb or drop; touch button).
 export function createInput(canvas, T, toWorld) {
   const keys = new Set();
-  const inp = { x: 0, y: 0, run: false, joy: null, selected: null, slots: [], _attack: null, _tap: null, _climb: false, _drop: false, _slotCb: null, _lastTap: null };
+  const inp = { x: 0, y: 0, run: false, joy: null, selected: null, slots: [], _attack: null, _tap: null, _interact: false, _slotCb: null, _lastTap: null };
   const bar = document.getElementById('bar');
 
-  inp.setSlots = slots => {
-    inp.slots = slots; bar.innerHTML = '';
-    slots.forEach((s, i) => {
+  const tip = document.getElementById('tip'), TIP_LONG_MS = 450, TIP_HOVER_MS = 250;
+  const esc = t => String(t).replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[c]);
+  function showTip(b, s) {
+    if (!tip || !s.tip) return; const [name, ...rest] = s.tip();
+    tip.innerHTML = `<b>${esc(name)}</b>` + rest.map(l => `<span>${esc(l)}</span>`).join(''); tip.hidden = false;
+    const r = b.getBoundingClientRect(), w = tip.offsetWidth, m = 8;
+    tip.style.left = Math.max(m, Math.min(innerWidth - w - m, r.left + r.width / 2 - w / 2)) + 'px'; tip.style.bottom = (innerHeight - r.top + 8) + 'px';
+  }
+  function hideTip() { if (tip) tip.hidden = true; }
+  inp.setSlots = slots => { hideTip();
+    inp.slots = slots; bar.innerHTML = ''; const rows = slots.length > 8 ? 2 : 1; document.documentElement.style.setProperty('--n', Math.ceil(slots.length / rows)); document.documentElement.style.setProperty('--rows', rows); // #168: slot size depends on the count
+    let n = 0;
+    slots.forEach(s => {
       const b = document.createElement('button');
-      b.dataset.id = s.id; b.innerHTML = `<span class="ico">${s.icon ?? s.label[0]}</span><span class="lbl">${s.label}</span><span class="key">${i + 1}</span><span class="cd"></span><span class="fill"></span>`;
-      b.addEventListener('pointerdown', e => { e.preventDefault(); inp.pick(s.id); });
+      b.dataset.id = s.id; b.innerHTML = `<span class="ico">${s.icon ?? s.label[0]}</span><span class="lbl">${s.label}</span><span class="key">${s.key ?? ++n}</span><span class="cd"></span><span class="pips"></span><span class="fill"></span>`;
+      // #166 tooltip: hover (mouse) or long-press (touch). Touch fires on release so a long-press only shows the tip.
+      b.addEventListener('pointerdown', e => { e.preventDefault();
+        if (e.pointerType === 'mouse') { inp.pick(s.id); return; }
+        b._long = false; clearTimeout(b._t); b._t = setTimeout(() => { b._long = true; showTip(b, s); }, TIP_LONG_MS); });
+      b.addEventListener('pointerup', e => { if (e.pointerType === 'mouse') return; clearTimeout(b._t); if (!b._long) inp.pick(s.id); hideTip(); });
+      b.addEventListener('pointercancel', () => { clearTimeout(b._t); hideTip(); });
+      b.addEventListener('pointerenter', e => { if (e.pointerType === 'mouse') { clearTimeout(b._t); b._t = setTimeout(() => showTip(b, s), TIP_HOVER_MS); } });
+      b.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse') { clearTimeout(b._t); hideTip(); } });
       bar.appendChild(b);
     });
+    refresh();
   };
   // Selecting a slot: abilities with no target fire instantly via callback; others wait for a target tap.
   inp.pick = id => {
@@ -22,26 +40,48 @@ export function createInput(canvas, T, toWorld) {
     else inp.selected = inp.selected === id ? null : id;
     refresh();
   };
+  inp.clearSelection = () => { inp.selected = null; refresh(); };
   inp.onSlot = cb => { inp._slotCb = cb; };
-  inp.slotState = (id, text, ready, frac = 0) => { const b = bar.querySelector(`[data-id="${id}"]`); if (b) { b.querySelector('.cd').textContent = text ?? ''; b.classList.toggle('off', !ready); b.style.setProperty('--f', frac); } };
-  function refresh() { for (const b of bar.children) b.classList.toggle('sel', b.dataset.id === inp.selected); }
+  inp.slotState = (id, text, ready, frac = 0, pips = null) => { const b = bar.querySelector(`[data-id="${id}"]`); if (b) { b.querySelector('.cd').textContent = text ?? '';
+    if (pips) { const el = b.querySelector('.pips'), key = pips.n + '/' + pips.max; if (el.dataset.k !== key) { el.dataset.k = key; el.innerHTML = Array.from({ length: pips.max }, (_, i) => `<i class="${i < pips.n ? 'on' : ''}"></i>`).join(''); } } // #256 one pip per charge: filled = left, hollow = used
+ b.classList.toggle('off', !ready); b.style.setProperty('--f', frac); } };
+  // #196: a selected slot lifts, pulses and gets a tick, and a hint above the bar says what to do next.
+  const hint = document.getElementById('selhint');
+  function refresh() {
+    for (const b of bar.children) b.classList.toggle('sel', b.dataset.id === inp.selected);
+    const s = inp.slots.find(x => x.id === inp.selected);
+    if (hint) { hint.hidden = !s; if (s) { const touch = matchMedia('(pointer: coarse)').matches;
+      hint.innerHTML = `<span class="chip">${esc(s.label)} ✓</span><span class="do">${touch ? 'Tap' : 'Click'} ${esc(s.aim ?? 'a target')}</span><span class="undo">${touch ? 'Tap the icon again' : 'Esc'} to cancel</span>`;
+      hint.style.bottom = (innerHeight - Math.min(bar.getBoundingClientRect().top, document.getElementById('route')?.getBoundingClientRect().top ?? Infinity) + 42) + 'px'; } }
+  }
 
   inp.consumeAttack = () => { const a = inp._attack; inp._attack = null; return a; };
   inp.consumeTap = () => { const a = inp._tap; inp._tap = null; return a; };
-  inp.consumeClimb = () => { const a = inp._climb; inp._climb = false; return a; };
-  inp.consumeDrop = () => { const a = inp._drop; inp._drop = false; return a; };
+  inp.consumeInteract = () => { const a = inp._interact; inp._interact = false; return a; };
+  // Touch interact button: shown only while an action is available (game.js passes the action id or null).
+  const ib = document.getElementById('interact');
+  inp.setInteract = act => { ib.hidden = !act; ib.textContent = act === 'drop' ? 'Jump down' : act === 'climb' ? 'Climb' : ''; ib.title = act === 'drop' ? 'Jump down from the roof. The landing makes noise.' : act === 'climb' ? 'Climb the ladder to the roof' : ''; }; // #200: 'Drop' read like an item action
+  ib.addEventListener('pointerdown', e => { e.preventDefault(); inp._interact = true; });
 
   // ---- keyboard ----
+  // Physical keys (e.code) so Shift+1 and non-QWERTY layouts work. Ignored while typing in a field or while a menu/settings overlay is open.
+  const CODES = { KeyW: 'w', KeyA: 'a', KeyS: 's', KeyD: 'd', KeyE: 'e', KeyF: 'f', KeyQ: 'q', ArrowUp: 'arrowup', ArrowDown: 'arrowdown', ArrowLeft: 'arrowleft', ArrowRight: 'arrowright', ShiftLeft: 'shift', ShiftRight: 'shift', Space: ' ', Escape: 'escape' };
+  const keyOf = e => CODES[e.code] ?? (/^(Digit|Numpad)[1-9]$/.test(e.code) ? e.code.slice(-1) : e.key.toLowerCase());
+  const blocked = e => /^(INPUT|SELECT|TEXTAREA)$/.test(e.target?.tagName) || !document.getElementById('overlay')?.hidden;
   addEventListener('keydown', e => {
-    if (e.repeat) return;
-    const k = e.key.toLowerCase(); keys.add(k);
-    if (k === 'e') inp._climb = true;
-    if (k === ' ') { inp._drop = true; e.preventDefault(); }
+    if (blocked(e)) return;
+    const k = keyOf(e);
+    if (e.repeat) { if (k === ' ') e.preventDefault(); return; }
+    keys.add(k);
+    if (k === 'e') inp._interact = true;
+    if (k === ' ') { inp._attack = { aim: null }; e.preventDefault(); } // Space attacks; preventDefault stops page scroll / focused-button click
     if (k === 'f') inp._attack = { aim: null };
-    if (/^[1-9]$/.test(k) && inp.slots[+k - 1]) inp.pick(inp.slots[+k - 1].id);
+    const keyed = inp.slots.find(s => s.key && s.id !== 'attack' && s.key.toLowerCase() === k); if (keyed) inp.pick(keyed.id); // e.g. Q = Dodge roll (#171)
+    const numbered = inp.slots.filter(s => !s.key); // slots with their own key (Attack: Space) are not on the digits
+    if (/^[1-9]$/.test(k) && numbered[+k - 1]) inp.pick(numbered[+k - 1].id);
     if (k === 'escape') { inp.selected = null; refresh(); }
   });
-  addEventListener('keyup', e => keys.delete(e.key.toLowerCase()));
+  addEventListener('keyup', e => keys.delete(keyOf(e)));
   addEventListener('blur', () => keys.clear());
 
   // ---- mouse ----
@@ -52,6 +92,9 @@ export function createInput(canvas, T, toWorld) {
     else inp._attack = { aim: w };
   });
   canvas.addEventListener('contextmenu', e => e.preventDefault());
+  // #55 selection reticle: last pointer position (screen px). Mouse = hover (stays), touch = tap (fades in render).
+  canvas.addEventListener('mousemove', e => { inp.pointer = { x: e.clientX, y: e.clientY, t: performance.now(), touch: false }; });
+  canvas.addEventListener('mouseleave', () => { inp.pointer = null; });
 
   // ---- touch ----
   let joyId = null, down = new Map();
@@ -74,6 +117,7 @@ export function createInput(canvas, T, toWorld) {
       if (!d) continue;
       const now = performance.now(), moved = Math.hypot(t.clientX - d.x, t.clientY - d.y), isTap = moved < 14 && now - d.t < 250;
       if (!isTap) continue;
+      inp.pointer = { x: t.clientX, y: t.clientY, t: now, touch: true };
       const w = toWorld(t.clientX, t.clientY);
       if (inp.selected) { inp._tap = { ...w, slot: inp.selected }; inp.selected = null; refresh(); inp._lastTap = null; continue; }
       const l = inp._lastTap;

@@ -3,7 +3,7 @@
   "tag": "Asymmetric party \u00b7 browser",
   "detail": "Ninja hide among villagers to strike the target; samurai escort it and must tell assassin from innocent.",
   "status": "live",
-  "version": "0.1",
+  "version": "1.5",
   "order": 100,
   "shots": {
     "steps": [

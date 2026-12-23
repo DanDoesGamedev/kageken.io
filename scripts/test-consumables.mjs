@@ -14,7 +14,9 @@ const ninja = (w, x = 90, y = 104) => spawn(w, 'ninja', x, y, { dir: { x: 1, y: 
 const civ = (w, x, y) => spawn(w, 'civilian', x, y, { dir: { x: -1, y: 0 }, ai: { state: 'routine', wps: [{ x, y }], i: 0, wait: 99, delay: 0, stuckT: 0, lx: x, ly: y } });
 const res = [], t = (n, r) => res.push([n, r]);
 const run = (w, secs) => { for (let i = 0; i < secs * 30; i++) { w.time += 1 / 30; w.entities.forEach(e => e.ai && e.alive && updateCivilian(w, e, 1 / 30)); updateConsumables(w, 1 / 30); } };
-{ const w = mk(), n = ninja(w); assignLoadout(w, n); t('loadout: 3 distinct types x 3 charges', n.loadout.length === 3 && new Set(n.loadout.map(l => l.id)).size === 3 && n.loadout.every(l => l.charges === 3)); }
+{ const w = mk(), n = ninja(w); assignLoadout(w, n); const c = Object.fromEntries(n.loadout.map(l => [l.id, l.charges]));
+  t('fixed loadout: all eight tools, kunai 3, caltrops 2', n.loadout.length === 8 && c.caltrops === 2 && c.whistle === 1 && c.rope === 1 && c.kunai === 3 && c.disguise === 1 && c.smoke === 1 && c.grapple === 1 && c.noisemaker === 1);
+  const n2 = ninja(w); assignLoadout(w, n2); t('loadout is the same for every ninja', JSON.stringify(n2.loadout) === JSON.stringify(n.loadout)); }
 const give = (e, ...ids) => { e.loadout = ids.map(id => ({ id, charges: 3 })); };
 { const w = mk(), n = ninja(w), s = spawn(w, 'samurai', 92, 104); give(n, 'smoke'); n.noise = { id: 'run_soft', r: 8, t: 0 };
   t('smoke cloud 5 s', useConsumable(w, n, 'smoke') && inCloud(w, n) && n.loadout[0].charges === 2);
@@ -29,9 +31,19 @@ const give = (e, ...ids) => { e.loadout = ids.map(id => ({ id, charges: 3 })); }
   t('still samurai blocks kunai', s.hp === 8);
   s.speed = 4; useConsumable(w, n, 'kunai', { x: 96, y: 104 }); run(w, 1); t('moving samurai takes 1', s.hp === 7); }
 { const w = mk(), n = ninja(w); give(n, 'kunai'); n.onRoof = true; useConsumable(w, n, 'kunai', { x: 100, y: 104 }); t('kunai from roof wasted', w.projectiles.length === 0 && n.loadout[0].charges === 2); }
-{ const w = mk(), n = ninja(w); give(n, 'disguise'); n.markedUntil = 99; n.pingUntil = 99; const look = n.look;
+{ const w = mk(), n = ninja(w); give(n, 'disguise'); n.markedUntil = 99; n.pingUntil = 99; n.revealTo = { 1: 99 }; const look = n.look;
   useConsumable(w, n, 'disguise'); run(w, 4.9); t('disguise: still channelling at 4.9 s', !!n.channel && n.markedUntil === 99);
-  run(w, 0.2); t('disguise: new look, clears mark and ping after 5 s', n.look !== look && n.markedUntil === 0 && n.pingUntil === 0 && !n.channel); }
+  run(w, 0.2); t('disguise: new look, clears mark and ping after 5 s', n.look !== look && n.markedUntil === 0 && n.pingUntil === 0 && !n.channel);
+  t('disguise: clears a hit reveal (#177)', Object.keys(n.revealTo).length === 0); }
+{ // #201 a samurai who watches the change keeps a reveal on that ninja; one who does not see it does not
+  const w = mk(), n = ninja(w); give(n, 'disguise'); const eye = spawn(w, 'samurai', n.x - 5, n.y, { dir: { x: 1, y: 0 } }), blind = spawn(w, 'samurai', n.x + 5, n.y, { dir: { x: 1, y: 0 } });
+  useConsumable(w, n, 'disguise'); run(w, 5.2);
+  t('disguise: samurai who watched knows the ninja afterwards (#201)', (n.nearTo?.[eye.id] ?? 0) > w.time && !(n.nearTo?.[blind.id] > w.time)); }
 { const w = mk(), n = ninja(w); give(n, 'smoke'); n.loadout[0].charges = 0; t('no charges, no use', !useConsumable(w, n, 'smoke')); }
+{ const w = mk(), n = ninja(w); give(n, 'smoke'); useConsumable(w, n, 'smoke'); t('smoke queues its data animation (#61)', w.fx.some(f => f.kind === 'ring' && f.r === 4)); }
+{ // #172 a row with enabled:false is not in the loadout and cannot be used
+  const w = mk(), n = ninja(w); w.data.consumables.smoke.enabled = false; assignLoadout(w, n);
+  t('disabled consumable is not in the loadout (#172)', !n.loadout.some(s => s.id === 'smoke') && n.loadout.length > 0);
+  n.loadout.push({ id: 'smoke', charges: 1 }); t('disabled consumable cannot be used (#172)', !useConsumable(w, n, 'smoke')); }
 for (const [n, r] of res) console.log(r ? 'PASS' : 'FAIL', n);
 process.exit(res.every(x => x[1]) ? 0 : 1);

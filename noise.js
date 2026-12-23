@@ -24,10 +24,11 @@ export function updateNoise(world) {
 
 const inCloud = (world, e) => world.clouds.some(c => c.until > world.time && Math.hypot(c.x - e.x, c.y - e.y) <= c.r);
 
-// Does `viewer` currently see `e` marked by noise? Smoke hides the mark (#12).
-export function noiseMarked(world, viewer, e) {
-  if (viewer === e || !e.alive || !e.noise) return false;
-  if (world.time - e.noise.t > world.T.noise_mark_fade_s) return false;
-  if (inCloud(world, e)) return false;
-  return Math.hypot(viewer.x - e.x, viewer.y - e.y) <= e.noise.r;
+// The loudest thing `viewer` hears `e` do right now, as { r, t }, or null. Smoke hides it (#12).
+export function heardNoise(world, viewer, e) {
+  if (viewer === e || !e.alive || inCloud(world, e)) return null;
+  const T = world.T, d = Math.hypot(viewer.x - e.x, viewer.y - e.y), n = e.noise && world.time - e.noise.t <= T.noise_mark_fade_s && d <= e.noise.r ? e.noise : null;
+  const talk = e.speech?.until > world.time && e.role === 'samurai' && viewer.role === 'ninja' && d <= T.samurai_voice_range ? { r: T.samurai_voice_range, t: world.time } : null; // #22 speech marks samurai to ninja, never the other way
+  return talk && (!n || talk.r > n.r) ? talk : n;
 }
+export const noiseMarked = (world, viewer, e) => heardNoise(world, viewer, e) !== null;

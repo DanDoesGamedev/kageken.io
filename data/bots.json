@@ -1,0 +1,39 @@
+[
+  {
+    "id": "easy",
+    "label": "Easy",
+    "desc": "Knows only what it sees.",
+    "hears": false,
+    "remembers_s": 0,
+    "ambush": false,
+    "set": {}
+  },
+  {
+    "id": "normal",
+    "label": "Normal",
+    "desc": "Also hears noise: samurai turn to it, ninja join a fight.",
+    "hears": true,
+    "remembers_s": 0,
+    "ambush": false,
+    "set": {
+      "bot_lead_on_ping": true,
+      "bot_dodge_chance": 0.5,
+      "bot_smoke_strike": 0.15
+    }
+  },
+  {
+    "id": "hard",
+    "label": "Hard",
+    "desc": "Also remembers ninja it has seen, and uses abilities well.",
+    "hears": true,
+    "remembers_s": 25,
+    "ambush": true,
+    "set": {
+      "bot_lead_on_ping": true,
+      "bot_yell_on_ping": true,
+      "bot_dodge_chance": 0.8,
+      "bot_ambush_lead": 30,
+      "bot_smoke_strike": 0.33
+    }
+  }
+]

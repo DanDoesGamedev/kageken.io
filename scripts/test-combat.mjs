@@ -2,7 +2,8 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from '../data.js';
 import { makeWorld, spawn } from '../world.js';
-import { attack } from '../combat.js';
+import { attack, updateReveals, revealedTo, isRevealed } from '../combat.js';
+import { swordShown } from '../render.js';
 const read = n => JSON.parse(readFileSync(new URL(`../data/${n}.json`, import.meta.url)));
 const T = read('tunables'), by = rows => Object.fromEntries(rows.map(r => [r.id, resolve(r, T)]));
 const data = { tunables: T, units: by(read('units')), noise: by(read('noise')) };
@@ -17,7 +18,8 @@ const t = (n, r) => res.push([n, r]);
 { const w = mk(), n = put(w, 'ninja', 0, 0), s = put(w, 'samurai', 1.5, 0, -1); attack(w, n); t('samurai blocks frontal attack when still', s.hp === 8);
   s.speed = 4; w.time = 5; attack(w, n); t('moving samurai cannot block', s.hp === 6); }
 { const w = mk(), s = put(w, 'samurai', 0, 0), c = put(w, 'civilian', 1, 0, -1); attack(w, s); t('civilian dies, 1 strike', !c.alive && s.strikes === 1);
-  const c2 = put(w, 'civilian', 1, 0, -1); w.time = 5; attack(w, s); t('2nd strike = seppuku', !s.alive && w.feed.some(f => /seppuku/.test(f.text))); }
+  put(w, 'civilian', 1, 0, -1); w.time = 5; attack(w, s); t('2nd strike: still alive', s.alive && s.strikes === 2);
+  put(w, 'civilian', 1, 0, -1); w.time = 10; attack(w, s); t('3rd strike = seppuku, permanent', T.samurai_strike_limit === 3 && !s.alive && s.permanentDeath && w.feed.some(f => /seppuku/.test(f.text))); }
 { const w = mk(), n = put(w, 'ninja', 0, 0), c = put(w, 'civilian', 1, 0, -1); attack(w, n); t('ninja civilian kill pings 10 s', n.pingUntil === 10); }
 { const w = mk(), a = put(w, 'ninja', 0, 0), b = put(w, 'ninja', 1, 0, -1); attack(w, a); t('friendly fire on', b.hp < 4); }
 { // Samurai (faces the nearest ninja, blocks it) vs ninja that attack from front and back.
@@ -28,5 +30,47 @@ const t = (n, r) => res.push([n, r]);
       const tgt = n.filter(x => x.alive).sort((p, q) => Math.abs(p.x) - Math.abs(q.x))[0]; if (s.alive && tgt) { s.dir = { x: Math.sign(tgt.x), y: 0 }; attack(w, s); } }
     return s.alive; };
   t('samurai beats 1 ninja', duel(false) === true); t('2 flanking ninja beat 1 samurai', duel(true) === false); }
+{ const w = mk(), sm = put(w, 'samurai', 0, 0), tg = put(w, 'target', 1, 0, -1); tg.hp = tg.maxHp = 8; attack(w, sm); t('samurai sweep skips the target', tg.hp === tg.maxHp);
+  const w2 = mk(), n = put(w2, 'ninja', 0, 0), tg2 = put(w2, 'target', 1, 0, -1); tg2.hp = tg2.maxHp = 8; attack(w2, n); t('ninja sweep still hurts the target', tg2.hp === tg2.maxHp - 2); }
+{ const w = mk(), n = put(w, 'ninja', 0, 0); attack(w, n); t('attack roots the attacker for attack_root_s', Math.abs(n.swingUntil - (w.time + T.attack_root_s)) < 1e-9 && T.attack_root_s <= T.attack_cooldown_s); }
+{ // #83 hit reveal, per samurai (#178): seen at any distance or within the combat noise radius
+  const R = data.noise.combat.radius;
+  const w = mk(), n = put(w, 'ninja', 0, 0), s = put(w, 'samurai', 1, 0, 1); attack(w, n);
+  t('hit on samurai reveals ninja to the victim for hit_reveal_s', s.hp < 8 && n.revealTo[s.id] === T.hit_reveal_s && revealedTo(w, s, n));
+  const w2 = mk(), n2 = put(w2, 'ninja', 0, 0), s3 = put(w2, 'samurai', 1.5, 0, -1); n2.revealTo[s3.id] = 99; w2.time = 1; attack(w2, s3);
+  t('reveal gives no marked bonus (3 dmg, not 4)', n2.hp === 1);
+  const w3 = mk(), n3 = put(w3, 'ninja', 0, 0), watch = put(w3, 'samurai', 5, 0, -1); n3.revealTo[watch.id] = 2; w3.time = 1.5; updateReveals(w3);
+  t('reveal refreshes while that samurai sees the ninja', n3.revealTo[watch.id] === 1.5 + T.hit_reveal_s);
+  watch.dir = { x: 1, y: 0 }; n3.revealTo[watch.id] = 2; updateReveals(w3); t('no refresh when unseen', n3.revealTo[watch.id] === 2);
+  const w4 = mk(), n4 = put(w4, 'ninja', 0, 0), s4 = put(w4, 'samurai', 1.5, 0, -1); attack(w4, n4); t('blocked hit does not reveal', !isRevealed(w4, n4));
+  const w5 = mk(), n5 = put(w5, 'ninja', 0, 0), v5 = put(w5, 'samurai', 1, 0, 1), near = put(w5, 'samurai', -(R - 2), 0, -1), far = put(w5, 'samurai', -(R + 5), 0, -1), seer = put(w5, 'samurai', R + 5, 0, -1);
+  seer.unit = { ...seer.unit, view_range: R + 10 }; attack(w5, n5);
+  t('heard within combat noise radius (facing away)', revealedTo(w5, near, n5));
+  t('not revealed to a samurai beyond the radius that cannot see', !revealedTo(w5, far, n5));
+  t('seen beyond the radius is revealed', revealedTo(w5, seer, n5)); }
+{ // #111 proximity reveal: only the samurai that close knows (#178)
+  const w = mk(), n = put(w, 'ninja', 0, 0), s = put(w, 'samurai', 0.9, 0, 1), other = put(w, 'samurai', 6, 0, -1); updateReveals(w);
+  t('ninja within 1 tile of a samurai is revealed to it', n.nearTo[s.id] === w.time + T.noise_mark_fade_s && revealedTo(w, s, n));
+  t('not to a samurai further away', !revealedTo(w, other, n));
+  n.x = -3; w.time = 0.5; updateReveals(w); t('still shown just after leaving (fade)', revealedTo(w, s, n));
+  w.time = 2; updateReveals(w); t('gone after the fade', !revealedTo(w, s, n));
+  const c = put(w, 'civilian', 0.5, 0, 1); updateReveals(w); t('civilians are never revealed', !isRevealed(w, c)); }
+{ // #63: the samurai swipe is wider, longer and heavier than a ninja's (data), and the drawn arc is the hit area
+  const S = data.units.samurai, N = data.units.ninja; t('samurai arc wider, range longer, swipe heavier', S.sword_arc_deg > N.sword_arc_deg && S.sword_range > N.sword_range && S.swipe_weight > N.swipe_weight);
+  const w = mk(), s = put(w, 'samurai', 0, 0), edge = put(w, 'ninja', S.sword_range - 0.01, 0, -1), out = put(w, 'ninja', S.sword_range + 0.01, 0.3, -1); s.speed = 1; attack(w, s);
+  t('hit area = drawn arc (inside hit, just outside missed)', edge.hp < 4 && out.hp === 4); }
+{ // #84 held sword: samurai always; ninja only for sword_show_s after a swipe; civilians never
+  const w = mk(), s = put(w, 'samurai', 0, 0), n = put(w, 'ninja', 5, 0), c = put(w, 'civilian', 9, 0);
+  t('samurai always show a sword; idle ninja and civilians do not', swordShown(w, s) && !swordShown(w, n) && !swordShown(w, c));
+  attack(w, n); w.time = T.ninja_sword_show_s - 0.1; t('ninja shows a sword after swiping', swordShown(w, n));
+  w.time = T.ninja_sword_show_s + 0.1; t('and hides it again after sword_show_s', !swordShown(w, n)); }
+{ // #65: samurai body is bigger and hit area grows with it
+  const w = mk(), n = put(w, 'ninja', 0, 0), s = put(w, 'samurai', data.units.ninja.sword_range + 0.1, 0, 1); s.speed = 1; attack(w, n);
+  t('samurai body bigger, so a ninja reaches it slightly further out', data.units.samurai.body_r > T.body_r && s.hp < 8);
+  const w2 = mk(), n2 = put(w2, 'ninja', 0, 0), m = put(w2, 'ninja', data.units.ninja.sword_range + 0.1, 0, 1); attack(w2, n2); t('normal body not hit at that range', m.hp === 4); }
+{ // #60 block feedback
+  const w = mk(), n = put(w, 'ninja', 0, 0), s = put(w, 'samurai', 1.5, 0, -1); attack(w, n);
+  t('blocked hit: blockedAt + sound hook, no hit flash', s.blockedAt === 0 && w.sfx.some(x => x.id === 'block') && s.hitAt === undefined && Math.abs(s.blockFrom - Math.PI) < 1e-6);
+  const w2 = mk(), n2 = put(w2, 'ninja', 0, 0), v = put(w2, 'ninja', 1, 0, -1); attack(w2, n2); t('damage hit sets hitAt, no block', v.hitAt === 0 && !v.blockedAt); }
 for (const [n, r] of res) console.log(r ? 'PASS' : 'FAIL', n);
 process.exit(res.every(x => x[1]) ? 0 : 1);
