@@ -7,6 +7,7 @@ import { control, advance } from './tick.js';
 import { setupRound, checkWin, updateView, dealSides } from './round.js';
 import { initBot } from './bots.js';
 import { draw } from './render.js';
+import { createIsoView } from './iso-view.js';
 import { createChat, toggleDebugPanel, showMenu, showResult, updateFeed, showSettings, updateHud, updateRouteBar, showTeamBanner, showDeathBanner, updateTeamPanel, tipLines, setUnitData, unitCards, drawUnitCards } from './ui.js';
 import { loadSettings, saveSettings } from './settings.js';
 import { runDebug, debugAllowed } from './debug.js';
@@ -38,7 +39,9 @@ syncDebug();
 addEventListener('keydown', e => { if (e.key === 'Escape') document.getElementById('overlay').hidden = document.getElementById('overlay').querySelector('#s-close') ? true : document.getElementById('overlay').hidden; });
 
 const cam = { x: 0, y: 0, s: 1 };
-const toWorld = (px, py) => ({ x: cam.x + (px * devicePixelRatio - canvas.width / 2) / cam.s, y: cam.y + (py * devicePixelRatio - canvas.height / 2) / cam.s });
+// ?iso=1: the isometric view (iso-view.js). Without WebGL 2 the flat view stays.
+const iso = new URLSearchParams(location.search).has('iso') ? await createIsoView(canvas, data).catch(e => { console.warn('Flat view: ' + e.message); return null; }) : null;
+const toWorld = (px, py) => iso ? iso.toWorld(px, py) : ({ x: cam.x + (px * devicePixelRatio - canvas.width / 2) / cam.s, y: cam.y + (py * devicePixelRatio - canvas.height / 2) / cam.s });
 const input = createInput(canvas, T, toWorld);
 const ATTACK_SLOT = { id: 'attack', label: 'Attack', icon: '⚔', key: 'Spc', needsTarget: false }; // #53: attack on the bar, both teams
 const ATTACK_ROW = { name: 'Attack', desc: 'Sword swipe in front of you. Samurai block hits from the front.', use: 'Space, F, click, or tap the slot.', cooldown_s: T.attack_cooldown_s };
@@ -125,7 +128,8 @@ addEventListener('resize', resize); resize();
 
 function update(dt) {
   const p = world.player, i = input.poll(), active = p.alive && !world.watch;
-  const inp = { x: i.x, y: i.y, run: i.run, interact: input.consumeInteract(), atk: input.consumeAttack(), tap: input.consumeTap(), slots: pressed.splice(0) };
+  const [mx, my] = iso ? iso.kit.turn(i.x, i.y) : [i.x, i.y]; // up on screen is not up on the map in the isometric view
+  const inp = { x: mx, y: my, run: i.run, interact: input.consumeInteract(), atk: input.consumeAttack(), tap: input.consumeTap(), slots: pressed.splice(0) };
   if (inp.slots.includes('attack')) { inp.atk ??= { aim: null }; inp.slots = inp.slots.filter(s => s !== 'attack'); }
   inp.next = cycle || (!active && !!inp.atk); cycle = false; // Tab, or an attack tap while dead or watching: next person to watch
   if (play instanceof JoinPlay) play.frame(dt, performance.now() / 1000, inp);
@@ -165,7 +169,7 @@ function turn(now) {
     }
     input.setInteract(p.alive && !world.watch && !p.channel && !world.winner ? availableInteract(p, world.village, T) : null);
     cam.x = v.x; cam.y = v.y;
-    draw(ctx, canvas, world, cam, input); updateFeed(world); updateHud(world); updateRouteBar(world); updateTeamPanel(world);
+    (iso?.draw ?? draw)(ctx, canvas, world, cam, input); updateFeed(world); updateHud(world); updateRouteBar(world); updateTeamPanel(world);
   }
 }
 requestAnimationFrame(frame);

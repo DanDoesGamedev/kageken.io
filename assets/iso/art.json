@@ -1,0 +1,133 @@
+{
+ "elev": 40,
+ "sprites": {
+  "dog": {
+   "file": "dog.webp",
+   "normals": "dog-n.webp",
+   "px": 80,
+   "cols": 25,
+   "rows": 3,
+   "units": 1.6,
+   "foot": 0.2,
+   "anims": {
+    "idle": {
+     "at": 0,
+     "frames": 2,
+     "fps": 2,
+     "dirs": 8
+    },
+    "walk": {
+     "at": 16,
+     "frames": 6,
+     "fps": 13,
+     "dirs": 8
+    }
+   }
+  },
+  "samurai": {
+   "file": "samurai.webp",
+   "normals": "samurai-n.webp",
+   "px": 128,
+   "cols": 16,
+   "rows": 9,
+   "units": 2.9,
+   "foot": 0.2,
+   "anims": {
+    "idle": {
+     "at": 0,
+     "frames": 2,
+     "fps": 1.6,
+     "dirs": 8
+    },
+    "walk": {
+     "at": 16,
+     "frames": 8,
+     "fps": 11,
+     "dirs": 8
+    },
+    "attack": {
+     "at": 80,
+     "frames": 4,
+     "fps": 14,
+     "dirs": 8
+    },
+    "fall": {
+     "at": 112,
+     "frames": 4,
+     "fps": 9,
+     "dirs": 8
+    }
+   }
+  },
+  "target": {
+   "file": "target.webp",
+   "normals": "target-n.webp",
+   "px": 112,
+   "cols": 18,
+   "rows": 8,
+   "units": 2.7,
+   "foot": 0.2,
+   "anims": {
+    "idle": {
+     "at": 0,
+     "frames": 2,
+     "fps": 1.6,
+     "dirs": 8
+    },
+    "walk": {
+     "at": 16,
+     "frames": 8,
+     "fps": 11,
+     "dirs": 8
+    },
+    "attack": {
+     "at": 80,
+     "frames": 4,
+     "fps": 14,
+     "dirs": 8
+    },
+    "fall": {
+     "at": 112,
+     "frames": 4,
+     "fps": 9,
+     "dirs": 8
+    }
+   }
+  },
+  "villager": {
+   "file": "villager.webp",
+   "normals": "villager-n.webp",
+   "px": 112,
+   "cols": 18,
+   "rows": 8,
+   "units": 2.5,
+   "foot": 0.2,
+   "anims": {
+    "idle": {
+     "at": 0,
+     "frames": 2,
+     "fps": 1.6,
+     "dirs": 8
+    },
+    "walk": {
+     "at": 16,
+     "frames": 8,
+     "fps": 11,
+     "dirs": 8
+    },
+    "attack": {
+     "at": 80,
+     "frames": 4,
+     "fps": 14,
+     "dirs": 8
+    },
+    "fall": {
+     "at": 112,
+     "frames": 4,
+     "fps": 9,
+     "dirs": 8
+    }
+   }
+  }
+ }
+}

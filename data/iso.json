@@ -1,0 +1,16 @@
+{
+  "elev": 40, "yaw": 45, "viewTiles": 27, "maxDpr": 1.5,
+  "wallH": 2.5, "roofSlope": 0.42, "eave": 0.9, "cutTo": 0.9, "cutSpeed": 9,
+  "outsideSight": 0.42,
+  "ghost": "#b3262b", "you": "#ffffff", "nameplateScale": 0.45,
+  "unitScale": { "villager": 1.12, "samurai": 1.22, "target": 1.16, "dog": 0.95 },
+  "strideTiles": 2.1,
+  "times": {
+    "day":  { "dir": [0.55, -0.35, 0.8],  "color": [1.3, 1.13, 0.86],  "sky": [0.42, 0.47, 0.56], "earth": [0.26, 0.22, 0.17], "lanterns": 0.25 },
+    "dusk": { "dir": [0.75, -0.2, 0.42], "color": [1.3, 0.62, 0.3], "sky": [0.2, 0.22, 0.38], "earth": [0.13, 0.09, 0.1], "lanterns": 1.5 }
+  },
+  "colors": {
+    "earth": "#cbbd98", "road": "#b3a27c", "moss": "#a9a878", "timber": "#4d3b2c", "plaster": "#ded2b6", "roof": "#59606e", "ridge": "#3f4450",
+    "floor": "#b0a06c", "paper": "#f3e6c4", "door": "#b3262b", "section": "#2b2b2b", "leaf": ["#76885a", "#8a9560", "#c78f8f"]
+  }
+}
