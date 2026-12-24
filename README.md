@@ -187,6 +187,12 @@ npx serve .
 
 Built from the [DDGD.io](https://github.com/DanDoesGamedev/DDGD.io) template. The template README explains how hub listing, versions and screenshots work.
 
+## Views
+
+- **Isometric 3D** is the default (`iso-view.js`, `isokit.js`; numbers and colours in `data/iso.json`).
+- **Flat:** add `?flat=1`. Also used by itself when WebGL 2 is missing or the graphics context is lost.
+- **Light:** each map is day or dusk, picked from its seed (`duskChance`). `?time=day` or `?time=dusk` forces it.
+
 ## Match, watch mode and debug
 
 - **Match (#96):** best of 3 by default (`rounds_to_win` 2 in `data/tunables.json`; the menu offers best of 1, 3 or 5). Your side flips after every round (`match_flip_sides`), bots fill the other seats, and the kit refreshes each round. The HUD shows `Round n/N · you–them`; the result card shows the score and a match-end card offers a new match. `?role=ninja&wins=2` in the URL starts a match.

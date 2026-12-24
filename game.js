@@ -39,8 +39,13 @@ syncDebug();
 addEventListener('keydown', e => { if (e.key === 'Escape') document.getElementById('overlay').hidden = document.getElementById('overlay').querySelector('#s-close') ? true : document.getElementById('overlay').hidden; });
 
 const cam = { x: 0, y: 0, s: 1 };
-// ?iso=1: the isometric view (iso-view.js). Without WebGL 2 the flat view stays.
-const iso = new URLSearchParams(location.search).has('iso') ? await createIsoView(canvas, data).catch(e => { console.warn('Flat view: ' + e.message); return null; }) : null;
+// The isometric view (iso-view.js) is the default. ?flat=1, no WebGL 2, or losing the graphics context mid-game: the flat view.
+let iso = null;
+const goFlat = why => { if (why) console.warn('Flat view: ' + why); iso = null; document.querySelector('canvas.iso')?.remove(); document.body.style.background = ''; document.documentElement.classList.remove('iso'); };
+if (!new URLSearchParams(location.search).has('flat')) try {
+  iso = await createIsoView(canvas, data); document.documentElement.classList.add('iso');
+  iso.kit.el.addEventListener('webglcontextlost', () => goFlat('the graphics context was lost'));
+} catch (e) { goFlat(e.message); }
 const toWorld = (px, py) => iso ? iso.toWorld(px, py) : ({ x: cam.x + (px * devicePixelRatio - canvas.width / 2) / cam.s, y: cam.y + (py * devicePixelRatio - canvas.height / 2) / cam.s });
 const input = createInput(canvas, T, toWorld);
 const ATTACK_SLOT = { id: 'attack', label: 'Attack', icon: '⚔', key: 'Spc', needsTarget: false }; // #53: attack on the bar, both teams

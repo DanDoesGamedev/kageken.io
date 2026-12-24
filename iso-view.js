@@ -1,18 +1,19 @@
-// The isometric view (?iso=1). Same job as draw() in render.js: reads world state, never changes it, and shows only what draw() would show.
-// The village becomes 3D here; people are sprites from art/iso; every ring, bubble and slash is still drawn by render.js, through kit.flat (on the ground) or kit.upright (facing you).
+// The isometric view, the default (?flat=1 for the flat one). Same job as draw() in render.js: reads world state, never changes it, and shows only what draw() would show.
+// The village becomes 3D here; people are sprites from assets/iso; every ring, bubble and slash is still drawn by render.js, through kit.flat (on the ground) or kit.upright (facing you).
 import { createIso, Builder, MAT } from './isokit.js';
 import { canSee, insideBuilding, rayReach } from './vision.js';
 import { inCloud } from './consumables.js';
 import { bodyR } from './world.js';
 import * as R from './render.js';
+import { rng } from './village.js';
 
 const near = (r, x, y, pad = 0) => x >= r[0] - pad && y >= r[1] - pad && x <= r[0] + r[2] + pad && y <= r[1] + r[3] + pad;
 const CELL = 16; // props are grouped in squares this big, so far ones are skipped
 
 export async function createIsoView(canvas, data) {
   const get = async f => (await fetch(f)).json(), [C, art] = await Promise.all([get('data/iso.json'), get('assets/iso/art.json')]), K = C.colors;
-  const kit = await createIso(canvas, { elev: C.elev, yaw: C.yaw, maxDpr: C.maxDpr, sprites: art.sprites, folder: 'assets/iso/' }), sun = C.times[new URLSearchParams(location.search).get('time')] ?? C.times.day, slope = Math.tan(C.elev * Math.PI / 180);
-  let built = null, V = null, last = 0;
+  const kit = await createIso(canvas, { elev: C.elev, yaw: C.yaw, maxDpr: C.maxDpr, sprites: art.sprites, folder: 'assets/iso/' }), forced = C.times[new URLSearchParams(location.search).get('time')], slope = Math.tan(C.elev * Math.PI / 180);
+  let sun = C.times.day, built = null, V = null, last = 0;
   const roofZ = (b, x, y) => { const [bx, by, w, h] = b.walls, e = C.eave; return C.wallH + .12 + C.roofSlope * Math.max(0, Math.min(x - bx + e, bx + w + e - x, y - by + e, by + h + e - y)); };
 
   // ---- the village as triangles ----
@@ -46,8 +47,9 @@ export async function createIsoView(canvas, data) {
     else if (style === 'laundry') { for (const s of [-1, 1]) box(s * r - .05, -.05, s * r + .05, .05, 0, 1.7, K.timber); box(-r, -.02, r, .02, 1.62, 1.66, K.timber); for (const k of [-.9, 0, .9]) box(k - .3, -.02, k + .3, .02, .8, 1.62, k ? K.paper : '#8fa0ad', MAT.plain); }
   }
   function build(v) {
+    sun = forced ?? (rng(v.seed + ':light')() < C.duskChance ? C.times.dusk : C.times.day); // each map has its own light: same seed, same light, for everyone in the round
     if (built) { for (const h of built.houses) { kit.free(h.mesh); h.doors.forEach(d => kit.free(d.mesh)); } for (const g of built.groups) kit.free(g.mesh); kit.free(built.ground); }
-    const g = new Builder(), pad = 30; g.quad([-pad, -pad, 0], [v.width + pad, -pad, 0], [v.width + pad, v.height + pad, 0], [-pad, v.height + pad, 0], [0, 0, 1], K.earth, MAT.ground);
+    const g = new Builder(), pad = 80; /* past what a tall phone can see from the edge */ g.quad([-pad, -pad, 0], [v.width + pad, -pad, 0], [v.width + pad, v.height + pad, 0], [-pad, v.height + pad, 0], [0, 0, 1], K.earth, MAT.ground);
     const q = 8, cv = document.createElement('canvas'), c = cv.getContext('2d'), S = v.chunkSize, rw = data.tunables.road_width; cv.width = v.width * q; cv.height = v.height * q; c.scale(q, q); c.fillStyle = K.earth; c.fillRect(0, 0, v.width, v.height); // the ground is painted on a canvas; the shader roughens the edges
     c.fillStyle = K.moss; for (const f of v.cells) if (f.kind !== 'road') { c.globalAlpha = .5; c.beginPath(); c.arc((f.c + .5) * S + Math.sin(f.c * 7 + f.r) * 3, (f.r + .5) * S + Math.cos(f.r * 5 + f.c) * 3, 7, 0, 7); c.fill(); } c.globalAlpha = 1;
     c.fillStyle = K.road; const road = new Set(v.cells.filter(f => f.kind === 'road').map(f => f.c + ',' + f.r)); for (const f of v.cells) if (f.kind === 'road') { c.fillRect(f.c * S, f.r * S + S / 2 - rw / 2, S, rw); if (road.has(f.c + ',' + (f.r + 1))) c.fillRect(f.c * S + S / 2 - rw / 2, f.r * S + S / 2, rw, S); }
@@ -75,7 +77,7 @@ export async function createIsoView(canvas, data) {
   function draw(ctx, cv, world, cam, input) {
     const T = world.T, v = world.village, p = world.view, dpr = devicePixelRatio, dt = Math.max(0, Math.min(.1, world.time - last)); last = world.time; V = world;
     if (built?.village !== v) build(v);
-    const s = cam.s = Math.sqrt(cv.width * cv.height) / C.viewTiles, reachX = Math.hypot(cv.width, cv.height / Math.sin(C.elev * Math.PI / 180)) / s / 2 + 4; kit.look(cam.x, cam.y, s, .6);
+    const s = cam.s = Math.min(Math.sqrt(cv.width * cv.height) / C.viewTiles, cv.width / 2 / C.minSideTiles), /* narrow screens zoom out until a ninja's sight fits */ reachX = Math.hypot(cv.width, cv.height / Math.sin(C.elev * Math.PI / 180)) / s / 2 + 4; kit.look(cam.x, cam.y, s, .6);
     const { shown, dying } = R.shownTo(world, p); // the flat view's own rule
     // Houses open up when you are inside, when someone you can see is inside, or when they would hide you or someone you can see
     const eyes = [[p.x, p.y, .3], ...[[2.5, 0], [-2.5, 0], [0, 2.5], [0, -2.5]].map(([a, b]) => [p.x + a, p.y + b, .1]), ...shown.filter(e => !e.onRoof).map(e => [e.x, e.y, .6])], inside = insideBuilding(v, p.x, p.y), meshes = [{ mesh: built.ground, cast: false }];
@@ -111,7 +113,7 @@ export async function createIsoView(canvas, data) {
     for (const [e, k] of marks) { flat(e, () => R.drawRing(ctx, world, e, k), .05); if (k === 'mark') flat(e, () => R.drawMarkTimer(ctx, world, e), .05); } if (p.markedUntil > world.time && p.role === 'ninja') flat(p, () => R.drawMarkTimer(ctx, world, p), .05);
     ctx.restore(); ctx.setTransform(1, 0, 0, 1, 0, 0);
     R.drawEdgeIndicators(ctx, cv, world, { x: 0, y: 0, s: 1 }, [...marks, ...R.trackArrows(world, p)].map(([e, k]) => { const [x, y] = kit.at(e.x, e.y); return [{ ...e, x: x - cv.width / 2, y: y - cv.height / 2 }, k]; }));
-    R.drawStick(ctx, cv, world, input);
+    R.drawStick(ctx, cv, world, input, C.textHalo);
   }
   return { kit, draw, toWorld: (px, py) => kit.pick(px * devicePixelRatio, py * devicePixelRatio, V?.view?.onRoof ? C.wallH : .6) };
 }

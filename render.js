@@ -53,7 +53,7 @@ export function draw(ctx, canvas, world, cam, input) {
   drawStick(ctx, canvas, world, input);
 }
 // The touch stick and the status line (screen space).
-export function drawStick(ctx, canvas, world, input) {
+export function drawStick(ctx, canvas, world, input, halo = 0) { // halo: paper outline in px, for text over the 3D scene
   const T = world.T, p = world.view, v = world.village, d = devicePixelRatio;
   if (input.joy) {
     const j = input.joy; ctx.strokeStyle = T.ink; ctx.lineWidth = 2 * d; ctx.globalAlpha = 0.5;
@@ -65,8 +65,9 @@ export function drawStick(ctx, canvas, world, input) {
   const st = p.sprinting ? 'sprint' : p.speed ? (p.speed > p.unit.walk_speed ? 'run' : 'walk') : 'idle';
   const top = Math.min(...['route', 'bar'].map(id => globalThis.document?.getElementById(id)?.getBoundingClientRect().top ?? Infinity));
   const y = (Number.isFinite(top) ? top - T.status_gap_px : canvas.height / d - 12) * d;
-  ctx.font = `bold ${12 * d}px system-ui`; ctx.fillText(`${world.player.alive ? '' : 'SPECTATING · '}${p.role.toUpperCase()} · ${st.toUpperCase()}`, 12 * d, y - 14 * d);
-  ctx.globalAlpha = 0.55; ctx.font = `${11 * d}px system-ui`; ctx.fillText(`seed ${v.seed}`, 12 * d, y); ctx.globalAlpha = 1;
+  ctx.font = `bold ${12 * d}px system-ui`; const say = (t, x, y) => { if (halo) { ctx.strokeStyle = T.background; ctx.lineWidth = halo * d; ctx.lineJoin = 'round'; ctx.strokeText(t, x, y); } ctx.fillText(t, x, y); };
+  say(`${world.player.alive ? '' : 'SPECTATING · '}${p.role.toUpperCase()} · ${st.toUpperCase()}`, 12 * d, y - 14 * d);
+  ctx.globalAlpha = halo ? 0.8 : 0.55; ctx.font = `${11 * d}px system-ui`; say(`seed ${v.seed}`, 12 * d, y); ctx.globalAlpha = 1;
 }
 
 function drawMap(ctx, world) {
