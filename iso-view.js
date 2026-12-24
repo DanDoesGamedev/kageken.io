@@ -65,18 +65,24 @@ export async function createIsoView(canvas, data) {
   const headZ = (world, e) => e.onRoof ? roofZ(world.village.buildings.find(b => near(b.walls, e.x, e.y)) ?? { walls: [e.x, e.y, 0, 0] }, e.x, e.y) : 0;
   const sheetOf = e => e.role === 'civilian' || e.role === 'ninja' ? 'villager' : e.role;
 
-  function spriteOf(world, e, viewer) {
-    const T = world.T, sheet = sheetOf(e), age = world.time - (e.swipeAt ?? -99), dead = !e.alive, roll = e.roll, k = roll ? roll.t / roll.dur : 0;
+  // Legs and turning as they look, kept per person and the same for everyone, so it never gives a ninja away: steps add up over distance walked, and a body swings round instead of snapping.
+  const gait = new Map();
+  function gaitOf(e, dt, now) {
+    const to = Math.atan2(e.dir.y, e.dir.x); let g = gait.get(e.id); if (!g || now - g.at > .5 || now < g.at) gait.set(e.id, g = { steps: e.id * .37, face: to });
+    g.at = now; g.steps += (e.speed ?? 0) * dt / C.strideTiles; g.face += Math.atan2(Math.sin(to - g.face), Math.cos(to - g.face)) * Math.min(1, dt * C.turnRate); return g;
+  }
+  function spriteOf(world, e, viewer, dt) {
+    const T = world.T, sheet = sheetOf(e), age = world.time - (e.swipeAt ?? -99), dead = !e.alive, roll = e.roll, g = gaitOf(e, dt, world.time), k = roll ? roll.t / roll.dur : 0;
     const anim = dead ? 'fall' : age >= 0 && age < T.swipe_vis_s && sheet !== 'dog' ? 'attack' : (e.speed ?? 0) > .2 || roll ? 'walk' : 'idle', a = kit.sheets[sheet].anims[anim] ?? {}, f = dead ? (world.time - e.diedAt) / R.deathDur(T, e) : 0;
-    const t = dead ? world.time - e.diedAt : anim === 'attack' ? age / T.swipe_vis_s * a.frames / a.fps : anim === 'walk' ? world.time * (e.speed ?? 5) / C.strideTiles * a.frames / a.fps + e.id * .37 : world.time + e.id * .7;
+    const t = dead ? world.time - e.diedAt : anim === 'attack' ? age / T.swipe_vis_s * a.frames / a.fps : anim === 'walk' ? g.steps * a.frames / a.fps : world.time + e.id * .7;
     const hit = 1 - (world.time - (e.hitAt ?? -99)) / T.hit_flash_s;
-    return { sheet, anim, t, x: e.x, y: e.y, z: headZ(world, e) + (roll ? Math.sin(Math.PI * k) * .5 : 0), face: Math.atan2(e.dir.y, e.dir.x), scale: C.unitScale[sheet], sy: roll ? 1 - .35 * Math.sin(Math.PI * k) : 1,
+    return { sheet, anim, t, x: e.x, y: e.y, z: headZ(world, e) + (roll ? Math.sin(Math.PI * k) * .5 : 0), face: anim === 'attack' ? Math.atan2(e.dir.y, e.dir.x) : g.face, scale: C.unitScale[sheet], sy: roll ? 1 - .35 * Math.sin(Math.PI * k) : 1,
       tint: sheet === 'villager' ? T.look_colors[e.look % T.look_colors.length] : null, flash: hit > 0 && hit <= 1 ? T.accent : null, flashA: hit * .6, alpha: inCloud(world, e) ? .35 : dead ? 1 - Math.max(0, f - .6) / .4 : 1, ghost: dead ? null : e === viewer ? T.ink : C.ghost };
   }
 
   function draw(ctx, cv, world, cam, input) {
     const T = world.T, v = world.village, p = world.view, dpr = devicePixelRatio, dt = Math.max(0, Math.min(.1, world.time - last)); last = world.time; V = world;
-    if (built?.village !== v) build(v);
+    if (built?.village !== v) { build(v); gait.clear(); }
     const s = cam.s = Math.min(Math.sqrt(cv.width * cv.height) / C.viewTiles, cv.width / 2 / C.minSideTiles) * (cam.zoom ?? 1), /* the player's own zoom goes on top */ reachX = Math.hypot(cv.width, cv.height / Math.sin(C.elev * Math.PI / 180)) / s / 2 + 4; kit.look(cam.x, cam.y, s, .6);
     const { shown, dying } = R.shownTo(world, p); // the flat view's own rule
     // Houses open up when you are inside, when someone you can see is inside, or when they would hide you or someone you can see
@@ -86,7 +92,7 @@ export async function createIsoView(canvas, data) {
       meshes.push({ mesh: h.mesh, cut }); for (const q of h.doors) if (!q.d.open) meshes.push({ mesh: q.mesh, cut }); }
     for (const g of built.groups) if (Math.hypot(g.x - cam.x, g.y - cam.y) < reachX + CELL) meshes.push({ mesh: g.mesh });
     const u = p.unit, sight = { ...v, buildings: v.buildings.filter(b => near(b.walls, p.x, p.y, u.view_range)) };
-    kit.draw({ meshes, sprites: [...dying, ...shown].map(e => spriteOf(world, e, p)), time: world.time, sun, radius: Math.min(34, reachX), cutColor: K.section, glow: 1 + sun.lanterns * .5,
+    kit.draw({ meshes, sprites: [...dying, ...shown].map(e => spriteOf(world, e, p, dt)), time: world.time, sun, radius: Math.min(34, reachX), cutColor: K.section, glow: 1 + sun.lanterns * .5,
       lights: built.lanterns.map(l => ({ x: l.x, y: l.y, z: 1.4, r: 7, color: '#ffb85c', power: sun.lanterns })),
       marks: [{ kind: 5, x: p.x, y: p.y, z: headZ(world, p), r: .75, color: C.you, a: .75 }, ...world.lures.filter(l => l.until > world.time).map(l => ({ kind: 5, x: l.x, y: l.y, r: 1, color: T.accent }))],
       eye: { x: p.x, y: p.y, face: Math.atan2(p.dir.y, p.dir.x), half: u.view_deg * Math.PI / 360, range: u.view_range, dark: u.view_deg < 360 ? C.outsideCone : C.outsideSight, reach: a => p.onRoof ? 99 : rayReach(sight, T, p.x, p.y, a, u.view_range) } });

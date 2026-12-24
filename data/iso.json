@@ -4,7 +4,7 @@
   "outsideSight": 0.42, "outsideCone": 0.27, "coneEdge": "#fff3cf", "coneEdgeW": 0.09, "targetFlagPx": 11,
   "ghost": "#b3262b", "you": "#ffffff", "nameplateScale": 0.45,
   "unitScale": { "villager": 1.12, "samurai": 1.22, "target": 1.16, "dog": 0.95 },
-  "strideTiles": 2.1,
+  "strideTiles": 3, "turnRate": 14,
   "duskChance": 0.4, "textHalo": 3,
   "times": {
     "day":  { "dir": [0.55, -0.35, 0.8],  "color": [1.3, 1.13, 0.86],  "sky": [0.42, 0.47, 0.56], "earth": [0.26, 0.22, 0.17], "lanterns": 0.25 },

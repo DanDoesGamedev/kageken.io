@@ -83,6 +83,8 @@
   "civ_react_radius": 6,
   "civ_part_radius": 4,
   "civ_part_strength": 2.5,
+  "civ_part_margin": 1,
+  "civ_part_turn": 5,
   "target_follow_dist": 3.5,
   "civ_react_delay_s": 0.8,
   "target_hp_base": 6,

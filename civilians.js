@@ -36,7 +36,7 @@ export function updateCivilian(world, c, dt) {
   if (ai.state === 'scared') { ai.delay -= dt; if (ai.delay <= 0) { ai.state = 'flee'; ai.until = world.time + T.civ_flee_s; } }
   if (ai.state === 'chat') { // #264 stop and chat: face the partner, vibrate (render), then move on
     if (world.time >= ai.until) ai.state = 'routine';
-    else { const o = ai.partner; if (o?.alive) { const d = Math.hypot(o.x - c.x, o.y - c.y) || 1; c.dir = { x: (o.x - c.x) / d, y: (o.y - c.y) / d }; } step(c, { x: 0, y: 0 }, dt, world.village, T); return; }
+    else { const o = ai.partner; if (o?.alive) { const d = Math.hypot(o.x - c.x, o.y - c.y); if (d > 0.1) c.dir = { x: (o.x - c.x) / d, y: (o.y - c.y) / d }; } step(c, { x: 0, y: 0 }, dt, world.village, T); return; }
   }
   if (ai.state === 'block') { // #271 blockade member: walk to the spot, then stand across the road
     const g = ai.goal, d = Math.hypot(g.x - c.x, g.y - c.y);
@@ -61,9 +61,12 @@ export function updateCivilian(world, c, dt) {
   if (c.role === 'dog') bark(world, c);
   // #216 parting the sea: routine civilians steer away from a samurai close by, like a crowd making room. Lures (noisemakers) win: they skip this because the lure branch above takes over.
   if (ai.state === 'routine' && !lure) {
-    const sam = world.entities.find(e => e.alive && e.role === 'samurai' && Math.hypot(e.x - c.x, e.y - c.y) < T.civ_part_radius);
-    if (sam) { const sx = c.x - sam.x, sy = c.y - sam.y, sd = Math.hypot(sx, sy) || 1, k = (1 - sd / T.civ_part_radius) * T.civ_part_strength, l = Math.hypot(dx, dy) || 1; dx = dx / l + (sx / sd) * k; dy = dy / l + (sy / sd) * k; }
-  }
+    // Once moving aside, keep going a little past the edge, and turn smoothly: without both, someone on the edge steps and stops, or swings to and fro, many times a second.
+    const sam = world.entities.find(e => e.alive && e.role === 'samurai' && Math.hypot(e.x - c.x, e.y - c.y) < T.civ_part_radius + (ai.aside ? T.civ_part_margin : 0));
+    if (sam) { const sx = c.x - sam.x, sy = c.y - sam.y, sd = Math.hypot(sx, sy) || 1, k = (1 - sd / (T.civ_part_radius + T.civ_part_margin)) * T.civ_part_strength, l = Math.hypot(dx, dy) || 1; dx = dx / l + (sx / sd) * k; dy = dy / l + (sy / sd) * k;
+      const m = Math.hypot(dx, dy) || 1, f = Math.min(1, dt * T.civ_part_turn), h = ai.aside ?? { x: dx / m, y: dy / m }; ai.aside = { x: h.x + (dx / m - h.x) * f, y: h.y + (dy / m - h.y) * f }; dx = ai.aside.x; dy = ai.aside.y; }
+    else ai.aside = null;
+  } else ai.aside = null;
   // Stuck on a wall: skip to the next waypoint.
   if (dx || dy) {
     ai.stuckT += dt;
