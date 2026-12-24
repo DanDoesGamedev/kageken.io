@@ -173,7 +173,7 @@ function turn(now) {
       const over = match && matchOver(match), next = !match || over ? null : T.match_flip_sides ? (match.role === 'ninja' ? 'samurai' : 'ninja') : match.role, seed = () => Math.random().toString(36).slice(2, 7), again = () => { shownResult = false;
         if (!match) startRound({ ...cfg, seed: seed() });                                    // single round or watch mode: go again
         else if (over) startMatch({ ...cfg, seed: seed(), role: cfg.role });                  // match over: a new match
-        else { match.round++; startRound({ ...cfg, seed: seed(), role: next, round: match.round, kit: settings.kit }); } };
+        else { match.round++; startRound({ ...cfg, seed: seed(), role: next, round: match.round, kit: cleanKit(data, settings.kit) }); } };
       showResult(world, cfg, again, () => { shownResult = false; match = null; menu(cfg); }, match && { ...match, rounds: matchRounds(match), over, next }, null, next === 'ninja' ? kitChoice('Pick three items') : null); }
     const p = world.player, v = world.view;
     for (const s of input.slots) {

@@ -26,7 +26,7 @@ export function openSeat(world) {
 }
 
 // cfg: { seed, role: 'ninja'|'samurai'|'random', players: 4..8 }. Everyone except the local player is a bot. Online (#18) `humans` = [{ id, name, role }] take the first seats, the host first.
-// Kits: round 1 gives every ninja the fixed kit; from `round` 2 people bring their pick (`kit`, or `humans[].kit`) and bots a random one.
+// Kits: round 1 gives every ninja the fixed kit; from `round` 2 people bring their pick (`kit`, or `humans[].kit`) and bots a random one. A local player without `kit` counts as a bot (test runs).
 export function setupRound(data, cfg) {
   const T = data.tunables, n = Math.max(T.min_players, Math.min(T.lobby_cap, cfg.players ?? 6));
   // #221: seats split by `ninja_per_samurai` (default 2 = two ninja per samurai), each side at least `min_per_team`; target HP scales with the ninja count (spawnTarget).
