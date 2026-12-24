@@ -57,11 +57,11 @@ export function showResult(world, cfg, onAgain, onMenu, match = null, online = n
 
 // #212: show only the controls for the device in use (coarse pointer = touch). Rows are [keys, what, device] with device 'k' (keyboard) or 't' (touch).
 export const isTouch = () => typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
-export const CONTROLS = [['W A S D / arrows', 'Move (walk)', 'k'], ['Shift', 'Run', 'k'], ['Space, F or click', 'Attack', 'k'], ['1 – 9', 'Select ability or item, then click the target', 'k'],
+export const CONTROLS = [['W A S D / arrows', 'Move (walk)', 'k'], ['Shift', 'Run. Samurai: keep straight to sprint', 'k'], ['Mouse wheel, PgUp / PgDn', 'Zoom', 'k'], ['Space, F or click', 'Attack', 'k'], ['1 – 9', 'Select ability or item, then click the target', 'k'],
   ['E', 'Interact (context action): climb a ladder, jump down from a roof (landing is noisy)', 'k'], ['Tab', 'Spectate: next player', 'k'], ['Enter', 'Online: type a message to people in earshot', 'k'], ['V or mic button', 'Online: mic on or off', 'k'], ['Mic button', 'Online: mic on or off. People nearby hear you', 't'], ['Esc', 'Cancel selection', 'k'],
-  ['Drag', 'Move (short walks, long runs)', 't'], ['Double-tap', 'Attack', 't'], ['Icon, then tap', 'Use ability or item on a target', 't'], ['Climb / Jump down button', 'Interact (shown when available)', 't']];
+  ['Drag', 'Move. Past the ring: run. Samurai: keep straight to sprint', 't'], ['Pinch', 'Zoom', 't'], ['Double-tap', 'Attack', 't'], ['Icon, then tap', 'Use ability or item on a target', 't'], ['Climb / Jump down button', 'Interact (shown when available)', 't']];
 export const HOTKEYS = (touch = isTouch()) => CONTROLS.filter(r => r[2] === (touch ? 't' : 'k'));
-const controlsHint = () => isTouch() ? 'Touch: drag to move, double-tap to attack, tap a bottom-bar icon then a target.' : 'Desktop: WASD, Shift run, Space, F or click attack, 1-9 slots.';
+const controlsHint = () => isTouch() ? 'Touch: drag to move, drag past the ring to run, pinch to zoom, double-tap to attack, tap a bottom-bar icon then a target.' : 'Desktop: WASD, Shift run, wheel or PgUp / PgDn zoom, Space, F or click attack, 1-9 slots.';
 
 export function showSettings(settings, onChange) {
   const o = $('overlay'); o.hidden = false;

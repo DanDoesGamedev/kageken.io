@@ -1,7 +1,7 @@
 {
-  "elev": 40, "yaw": 45, "viewTiles": 27, "minSideTiles": 14.5, "maxDpr": 1.5,
+  "elev": 40, "yaw": 45, "viewTiles": 27, "minSideTiles": 10, "maxDpr": 1.5,
   "wallH": 2.5, "roofSlope": 0.42, "eave": 0.9, "cutTo": 0.9, "cutSpeed": 9,
-  "outsideSight": 0.42,
+  "outsideSight": 0.42, "outsideCone": 0.27, "coneEdge": "#fff3cf", "coneEdgeW": 0.09, "targetFlagPx": 11,
   "ghost": "#b3262b", "you": "#ffffff", "nameplateScale": 0.45,
   "unitScale": { "villager": 1.12, "samurai": 1.22, "target": 1.16, "dog": 0.95 },
   "strideTiles": 2.1,

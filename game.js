@@ -48,6 +48,7 @@ if (!new URLSearchParams(location.search).has('flat')) try {
 } catch (e) { goFlat(e.message); }
 const toWorld = (px, py) => iso ? iso.toWorld(px, py) : ({ x: cam.x + (px * devicePixelRatio - canvas.width / 2) / cam.s, y: cam.y + (py * devicePixelRatio - canvas.height / 2) / cam.s });
 const input = createInput(canvas, T, toWorld);
+input.setZoom(settings.zoom ?? 1); { let t; input.onZoom = z => { clearTimeout(t); t = setTimeout(() => { settings.zoom = +z.toFixed(3); saveSettings(settings); }, 400); }; } // your zoom level is kept for next time
 const ATTACK_SLOT = { id: 'attack', label: 'Attack', icon: '⚔', key: 'Spc', needsTarget: false }; // #53: attack on the bar, both teams
 const ATTACK_ROW = { name: 'Attack', desc: 'Sword swipe in front of you. Samurai block hits from the front.', use: 'Space, F, click, or tap the slot.', cooldown_s: T.attack_cooldown_s };
 const pressed = []; input.onSlot(s => pressed.push(s.id)); // used on the next frame, like every other control
@@ -173,7 +174,7 @@ function turn(now) {
       else { const cd = cooldownLeft(world, p, s.id); input.slotState(s.id, cd > 0 ? Math.ceil(cd) : '', cd <= 0 && p.alive, cd / (data.abilities[s.id].cooldown_s || 1)); }
     }
     input.setInteract(p.alive && !world.watch && !p.channel && !world.winner ? availableInteract(p, world.village, T) : null);
-    cam.x = v.x; cam.y = v.y;
+    cam.x = v.x; cam.y = v.y; cam.zoom = input.zoom;
     (iso?.draw ?? draw)(ctx, canvas, world, cam, input); updateFeed(world); updateHud(world); updateRouteBar(world); updateTeamPanel(world);
   }
 }

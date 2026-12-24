@@ -1,9 +1,12 @@
 // Input: keyboard + mouse (desktop) and touch (mobile). No game logic; game.js reads the state.
 // Touch: drag on the left 60% to move (short drag walks, long drag runs); double-tap the right side to attack;
-// tap a bottom-bar icon, then tap the target. Desktop: WASD/arrows, Shift run, Space, F or click attack, 1-5 slots, E interact (climb or drop; touch button).
+// tap a bottom-bar icon, then tap the target; pinch zooms. Mouse wheel or PgUp / PgDn zoom on desktop. Desktop: WASD/arrows, Shift run, Space, F or click attack, 1-5 slots, E interact (climb or drop; touch button).
 export function createInput(canvas, T, toWorld) {
   const keys = new Set();
-  const inp = { x: 0, y: 0, run: false, joy: null, selected: null, slots: [], _attack: null, _tap: null, _interact: false, _slotCb: null, _lastTap: null };
+  const inp = { x: 0, y: 0, run: false, joy: null, selected: null, slots: [], _attack: null, _tap: null, _interact: false, _slotCb: null, _lastTap: null, zoom: 1, zoomAt: -Infinity };
+  // Zoom: 1 is the default view, bigger is closer. Only the camera changes; who may be seen is decided elsewhere.
+  inp.setZoom = z => { inp.zoom = Math.max(T.zoom_min, Math.min(T.zoom_max, Number.isFinite(z) ? z : 1)); };
+  const zoomBy = f => { inp.setZoom(inp.zoom * f); inp.zoomAt = performance.now(); inp.onZoom?.(inp.zoom); };
   const bar = document.getElementById('bar');
 
   const tip = document.getElementById('tip'), TIP_LONG_MS = 450, TIP_HOVER_MS = 250;
@@ -71,6 +74,7 @@ export function createInput(canvas, T, toWorld) {
   addEventListener('keydown', e => {
     if (blocked(e)) return;
     const k = keyOf(e);
+    if (k === 'pageup' || k === 'pagedown') { e.preventDefault(); zoomBy(k === 'pageup' ? T.zoom_step : 1 / T.zoom_step); return; } // holding the key keeps zooming
     if (e.repeat) { if (k === ' ') e.preventDefault(); return; }
     keys.add(k);
     if (k === 'e') inp._interact = true;
@@ -91,30 +95,42 @@ export function createInput(canvas, T, toWorld) {
     if (inp.selected) { inp._tap = { ...w, slot: inp.selected }; inp.selected = null; refresh(); }
     else inp._attack = { aim: w };
   });
+  canvas.addEventListener('wheel', e => { e.preventDefault(); const px = e.deltaY * (e.deltaMode === 1 ? 33 : e.deltaMode === 2 ? 400 : 1); zoomBy(T.zoom_step ** (-Math.max(-200, Math.min(200, px)) / 100)); }, { passive: false }); // one mouse notch (about 100 px) = one step
   canvas.addEventListener('contextmenu', e => e.preventDefault());
   // #55 selection reticle: last pointer position (screen px). Mouse = hover (stays), touch = tap (fades in render).
   canvas.addEventListener('mousemove', e => { inp.pointer = { x: e.clientX, y: e.clientY, t: performance.now(), touch: false }; });
   canvas.addEventListener('mouseleave', () => { inp.pointer = null; });
 
   // ---- touch ----
-  let joyId = null, down = new Map();
+  let joyId = null, down = new Map(), pinch = null; // pinch = { a, b: touch ids, d: last distance in px }
+  const apart = p => { const [a, b] = [down.get(p.a), down.get(p.b)]; return Math.hypot(a.cx - b.cx, a.cy - b.cy); };
+  // Two fingers landing together, or a second one while the first has not moved, is a pinch. A finger already steering keeps steering, so a tap on the right still works while running.
+  const maybePinch = id => {
+    const o = [...down].find(([k]) => k !== id); if (pinch || inp.selected || down.size !== 2 || !o) return;
+    const d = o[1]; if (Math.hypot(d.cx - d.x, d.cy - d.y) > T.touch_deadzone_px) return;
+    pinch = { a: o[0], b: id }; pinch.d = apart(pinch); joyId = null; inp.joy = null; inp._lastTap = null; for (const t of down.values()) t.used = true;
+  };
   canvas.addEventListener('touchstart', e => {
     e.preventDefault();
     for (const t of e.changedTouches) {
-      down.set(t.identifier, { x: t.clientX, y: t.clientY, t: performance.now() });
+      down.set(t.identifier, { x: t.clientX, y: t.clientY, cx: t.clientX, cy: t.clientY, t: performance.now() }); maybePinch(t.identifier); if (pinch) continue;
       if (joyId === null && t.clientX < innerWidth * 0.6 && !inp.selected) { joyId = t.identifier; inp.joy = { ox: t.clientX, oy: t.clientY, px: t.clientX, py: t.clientY }; }
     }
   }, { passive: false });
   canvas.addEventListener('touchmove', e => {
     e.preventDefault();
-    for (const t of e.changedTouches) if (t.identifier === joyId && inp.joy) { inp.joy.px = t.clientX; inp.joy.py = t.clientY; }
+    for (const t of e.changedTouches) {
+      const d = down.get(t.identifier); if (d) { d.cx = t.clientX; d.cy = t.clientY; }
+      if (t.identifier === joyId && inp.joy) { inp.joy.px = t.clientX; inp.joy.py = t.clientY; }
+    }
+    if (pinch) { const n = apart(pinch); if (n > 0 && pinch.d > 0 && n !== pinch.d) zoomBy(n / pinch.d); pinch.d = n; }
   }, { passive: false });
   const end = e => {
     e.preventDefault();
     for (const t of e.changedTouches) {
-      const d = down.get(t.identifier); down.delete(t.identifier);
+      const d = down.get(t.identifier); down.delete(t.identifier); if (pinch && (t.identifier === pinch.a || t.identifier === pinch.b)) pinch = null;
       if (t.identifier === joyId) { joyId = null; inp.joy = null; }
-      if (!d) continue;
+      if (!d || d.used) continue; // a finger that pinched never taps
       const now = performance.now(), moved = Math.hypot(t.clientX - d.x, t.clientY - d.y), isTap = moved < 14 && now - d.t < 250;
       if (!isTap) continue;
       inp.pointer = { x: t.clientX, y: t.clientY, t: now, touch: true };

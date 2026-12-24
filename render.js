@@ -7,7 +7,7 @@ import { revealedTo } from './combat.js';
 export function draw(ctx, canvas, world, cam, input) {
   const T = world.T, v = world.village, p = world.view, d = devicePixelRatio;
   ctx.fillStyle = T.background; ctx.fillRect(0, 0, canvas.width, canvas.height);
-  const s = cam.s = Math.min(canvas.width, canvas.height) / T.view_tiles;
+  const s = cam.s = Math.min(canvas.width, canvas.height) / T.view_tiles * (cam.zoom ?? 1);
   ctx.save();
   ctx.translate(canvas.width / 2 - cam.x * s, canvas.height / 2 - cam.y * s); ctx.scale(s, s);
   drawMap(ctx, world);
@@ -57,8 +57,14 @@ export function drawStick(ctx, canvas, world, input, halo = 0) { // halo: paper 
   const T = world.T, p = world.view, v = world.village, d = devicePixelRatio;
   if (input.joy) {
     const j = input.joy; ctx.strokeStyle = T.ink; ctx.lineWidth = 2 * d; ctx.globalAlpha = 0.5;
-    ctx.beginPath(); ctx.arc(j.ox * d, j.oy * d, T.touch_run_px * d, 0, 7); ctx.stroke();
-    ctx.fillStyle = T.accent; ctx.beginPath(); ctx.arc(j.px * d, j.py * d, 16 * d, 0, 7); ctx.fill(); ctx.globalAlpha = 1;
+    // Inside the ring walks, past it runs. The ring says so, turns red while you run, and for units that sprint it fills up as you hold a straight line.
+    const R = T.touch_run_px * d, x = j.ox * d, y = j.oy * d, live = p === world.player && p.alive, run = live && Math.hypot(j.px - j.ox, j.py - j.oy) > T.touch_run_px, can = run && p.unit.sprint_speed, build = can ? Math.min(1, (p.straightT ?? 0) / T.samurai_sprint_delay_s) : 0;
+    if (run) { ctx.globalAlpha = 0.12; ctx.fillStyle = T.accent; ctx.beginPath(); ctx.arc(x, y, R, 0, 7); ctx.fill(); ctx.globalAlpha = 0.9; ctx.strokeStyle = T.accent; }
+    ctx.beginPath(); ctx.arc(x, y, R, 0, 7); ctx.stroke();
+    if (build) { ctx.lineWidth = 6 * d; ctx.beginPath(); ctx.arc(x, y, R, -Math.PI / 2, -Math.PI / 2 + build * Math.PI * 2); ctx.stroke(); }
+    ctx.globalAlpha = 0.85; ctx.fillStyle = T.accent; ctx.beginPath(); ctx.arc(j.px * d, j.py * d, 16 * d, 0, 7); ctx.fill(); ctx.globalAlpha = 1;
+    if (live) { ctx.font = `bold ${12 * d}px system-ui`; ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic'; const t = p.sprinting ? 'SPRINT' : can ? 'KEEP STRAIGHT TO SPRINT' : run ? 'RUN' : 'DRAG PAST RING TO RUN', w = ctx.measureText(t).width / 2 + 6 * d;
+      const tx = Math.max(w, Math.min(canvas.width - w, x)), ty = y - R - 12 * d; ctx.strokeStyle = T.background; ctx.lineWidth = 3 * d; ctx.lineJoin = 'round'; ctx.strokeText(t, tx, ty); ctx.fillStyle = run ? T.accent : T.ink; ctx.fillText(t, tx, ty); }
   }
   // #167 status line sits bottom-left just above the route bar (and so above the ability bar); the interact button owns the bottom-right.
   ctx.fillStyle = T.ink; ctx.font = `${12 * d}px system-ui`; ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
@@ -68,6 +74,8 @@ export function drawStick(ctx, canvas, world, input, halo = 0) { // halo: paper 
   ctx.font = `bold ${12 * d}px system-ui`; const say = (t, x, y) => { if (halo) { ctx.strokeStyle = T.background; ctx.lineWidth = halo * d; ctx.lineJoin = 'round'; ctx.strokeText(t, x, y); } ctx.fillText(t, x, y); };
   say(`${world.player.alive ? '' : 'SPECTATING · '}${p.role.toUpperCase()} · ${st.toUpperCase()}`, 12 * d, y - 14 * d);
   ctx.globalAlpha = halo ? 0.8 : 0.55; ctx.font = `${11 * d}px system-ui`; say(`seed ${v.seed}`, 12 * d, y); ctx.globalAlpha = 1;
+  const za = (performance.now() - (input.zoomAt ?? -Infinity)) / 1000; // the zoom level, for a moment after it changes
+  if (za < T.zoom_show_s) { ctx.globalAlpha = Math.min(1, (T.zoom_show_s - za) * 4); ctx.font = `bold ${14 * d}px system-ui`; ctx.textAlign = 'center'; halo ||= 3; const z = input.zoom; say(`Zoom ${Math.round(z * 100)}%${z <= T.zoom_min ? ' (furthest)' : z >= T.zoom_max ? ' (closest)' : ''}`, canvas.width / 2, canvas.height * 0.2); ctx.textAlign = 'left'; ctx.globalAlpha = 1; }
 }
 
 function drawMap(ctx, world) {
