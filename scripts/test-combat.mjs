@@ -2,7 +2,7 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from '../data.js';
 import { makeWorld, spawn } from '../world.js';
-import { attack, updateReveals, revealedTo, isRevealed } from '../combat.js';
+import { attack, updateReveals, updateBlood, revealedTo, isRevealed } from '../combat.js';
 import { swordShown } from '../render.js';
 const read = n => JSON.parse(readFileSync(new URL(`../data/${n}.json`, import.meta.url)));
 const T = read('tunables'), by = rows => Object.fromEntries(rows.map(r => [r.id, resolve(r, T)]));
@@ -72,5 +72,10 @@ const t = (n, r) => res.push([n, r]);
   const w = mk(), n = put(w, 'ninja', 0, 0), s = put(w, 'samurai', 1.5, 0, -1); attack(w, n);
   t('blocked hit: blockedAt + sound hook, no hit flash', s.blockedAt === 0 && w.sfx.some(x => x.id === 'block') && s.hitAt === undefined && Math.abs(s.blockFrom - Math.PI) < 1e-6);
   const w2 = mk(), n2 = put(w2, 'ninja', 0, 0), v = put(w2, 'ninja', 1, 0, -1); attack(w2, n2); t('damage hit sets hitAt, no block', v.hitAt === 0 && !v.blockedAt); }
+{ // blood trail: only a ninja cut by a samurai, only while identified, and the drops outlive the bleeding
+  const w = mk(), s = put(w, 'samurai', 0, 0), n = put(w, 'ninja', 1.5, 0, -1), walk = k => { for (let i = 0; i < k; i++) { n.x += T.blood_step + 0.01; updateBlood(w); } };
+  walk(3); t('an unhurt ninja leaves no blood', w.blood.length === 0); n.x = 1.5; attack(w, s); walk(4); t('a cut ninja drips as it moves', w.blood.length === 4 && n.hitDir === 0);
+  updateBlood(w); t('standing still adds nothing', w.blood.length === 4); w.time = T.bleed_s + 1; walk(3); t('no more drops once nobody knows who it is, but the old ones stay', w.blood.length === 4);
+  n.markedUntil = w.time + 5; walk(1); t('a mark starts the trail again', w.blood.length === 5); w.time = T.blood_fade_s + 0.1; n.markedUntil = 0; updateBlood(w); t('old drops fade away', w.blood.length === 1); }
 for (const [n, r] of res) console.log(r ? 'PASS' : 'FAIL', n);
 process.exit(res.every(x => x[1]) ? 0 : 1);

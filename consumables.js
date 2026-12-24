@@ -63,6 +63,7 @@ export function updateConsumables(world, dt) {
   for (const e of world.entities) if (e.channel && e.alive && world.time >= e.channel.until) { // disguise done
     e.look = (e.look + 1 + Math.floor(world.rand() * (T.civilian_looks - 1))) % T.civilian_looks;
     playFx(world, world.data.consumables[e.channel.id], e.x, e.y);
+    e.cut = false; e.bleedUntil = 0; // clean clothes: the blood trail stops here (combat.js)
     for (const k of world.data.consumables[e.channel.id].clears ?? []) CLEARS[k](e); // data: which timers a finished disguise ends (#177 adds reveal)
     const wr = world.data.consumables[e.channel.id].watched_reveal_s; // survives the clears above: the watchers saw who changed
     if (wr && e.channel.seenBy?.size) { e.nearTo ??= {}; for (const id of e.channel.seenBy) e.nearTo[id] = world.time + wr; }

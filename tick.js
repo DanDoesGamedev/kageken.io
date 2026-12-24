@@ -4,7 +4,7 @@ import { updateCivilian } from './civilians.js';
 import { updateTarget } from './target.js';
 import { updateNoise } from './noise.js';
 import { updateDoors } from './vision.js';
-import { attack, updateReveals } from './combat.js';
+import { attack, updateReveals, updateBlood } from './combat.js';
 import { updateSuspicion } from './suspicion.js';
 import { updateEvents } from './events.js';
 import { regen } from './world.js';
@@ -26,5 +26,5 @@ export function control(world, p, c, dt, act = f => f()) {
 // Everyone else and the world. The caller moves world.time on first.
 export function advance(world, dt) {
   for (const e of world.entities) if (e.alive) { if (e.bot) updateBot(world, e, dt); else if (e.ai) updateCivilian(world, e, dt); }
-  updateConsumables(world, dt); updateEvents(world, dt); updateTarget(world, dt); regen(world, dt); updateNoise(world); updateDoors(world); updateReveals(world); updateSuspicion(world, dt);
+  updateConsumables(world, dt); updateEvents(world, dt); updateTarget(world, dt); regen(world, dt); updateNoise(world); updateDoors(world); updateReveals(world); updateBlood(world); updateSuspicion(world, dt);
 }

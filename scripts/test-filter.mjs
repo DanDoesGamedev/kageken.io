@@ -41,6 +41,8 @@ const watch = (w, me, ids) => snapshot(w, me, me, 0, ids);
   const s = watch(w, sam, ids); t('rows are sorted by number', s.e.every((o, i) => !i || s.e[i - 1].i < o.i)); }
 
 // 5. Doors, traps, orders, throws.
+{ const w = make('door', 6), sam = viewerOf(w, 'samurai'); sam.dir = { x: 1, y: 0 }; w.blood = [{ x: sam.x + 1.5, y: sam.y, at: w.time }, { x: sam.x - 6, y: sam.y, at: w.time }]; const bd = watch(w, sam, new Map()).bd ?? [];
+  t('a samurai is told only of blood it can see', bd.length === 1 && Math.abs(bd[0][0] - sam.x - 1.5) < 0.1); }
 { const w = make('door', 6), sam = viewerOf(w, 'samurai'), n = viewerOf(w, 'ninja'); w.village.propGrid = {}; const far = w.village.buildings.reduce((a, b) => Math.hypot(b.doors[0].x - sam.x, b.doors[0].y - sam.y) > Math.hypot(a.doors[0].x - sam.x, a.doors[0].y - sam.y) ? b : a);
   for (const b of w.village.buildings) for (const d of b.doors) d.open = false; far.doors[0].open = true; t('a door opening out of sight is not sent', watch(w, sam, new Map()).dr === undefined);
   w.traps.push({ x: sam.x, y: sam.y, r: 2, until: 99, owner: n }); t('samurai are not told about traps, ninja are', watch(w, sam, new Map()).tr === undefined && (n.x = sam.x + 5, watch(w, n, new Map()).tr.length === 1));

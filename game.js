@@ -6,7 +6,7 @@ import { cooldownLeft } from './abilities.js';
 import { control, advance } from './tick.js';
 import { setupRound, checkWin, updateView, dealSides } from './round.js';
 import { initBot } from './bots.js';
-import { draw } from './render.js';
+import { draw, freshBlow, shakeCam } from './render.js';
 import { createIsoView } from './iso-view.js';
 import { createChat, toggleDebugPanel, showMenu, showResult, updateFeed, showSettings, updateHud, updateRouteBar, showTeamBanner, showDeathBanner, updateTeamPanel, tipLines, setUnitData, unitCards, drawUnitCards } from './ui.js';
 import { loadSettings, saveSettings } from './settings.js';
@@ -154,7 +154,8 @@ function frame(now = last) {
 }
 function turn(now) {
   voice?.update(now / 1000);
-  const dt = Math.min((now - last) / 1000, 0.1); last = now;
+  let dt = Math.min((now - last) / 1000, 0.1); last = now;
+  if (world && !world.online && !world.watch && freshBlow(world, T.hit_stop_s)) dt *= T.hit_stop_rate; // a blow you land or take almost stops time for a blink (offline only: online, everyone shares one clock)
   if (world) {
     // #205: after the round ends the world keeps running for result_delay_s so the last kill plays out, then the result card appears.
     if (world.winner && world.winnerAt === undefined) { world.winnerAt = now; if (play instanceof HostPlay) hostEnd(); }
@@ -174,7 +175,7 @@ function turn(now) {
       else { const cd = cooldownLeft(world, p, s.id); input.slotState(s.id, cd > 0 ? Math.ceil(cd) : '', cd <= 0 && p.alive, cd / (data.abilities[s.id].cooldown_s || 1)); }
     }
     input.setInteract(p.alive && !world.watch && !p.channel && !world.winner ? availableInteract(p, world.village, T) : null);
-    cam.x = v.x; cam.y = v.y; cam.zoom = input.zoom;
+    cam.x = v.x; cam.y = v.y; cam.zoom = input.zoom; shakeCam(world, cam);
     (iso?.draw ?? draw)(ctx, canvas, world, cam, input); updateFeed(world); updateHud(world); updateRouteBar(world); updateTeamPanel(world);
   }
 }

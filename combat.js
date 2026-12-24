@@ -42,7 +42,8 @@ export function blocked(world, v, fromX, fromY) {
 
 export function damage(world, v, dmg, by) {
   if (!v.alive) return;
-  v.hp -= dmg; v.hitAt = world.time;
+  v.hp -= dmg; v.hitAt = world.time; v.hitDir = by ? Math.atan2(v.y - by.y, v.x - by.x) : 0; // which way the blow went: the spray flies that way
+  if (by?.role === 'samurai' && v.role === 'ninja') { v.cut = true; v.bleedUntil = world.time + world.T.bleed_s; }
   if (v.role === 'target') v.hurtAt = world.time;
   if (by?.role === 'ninja' && v.role === 'samurai' && dmg > 0) hitReveal(world, by); // #83: no damage bonus
   if (v.hp <= 0) kill(world, v, by);
@@ -68,6 +69,17 @@ export function updateReveals(world) {
       if ((n.revealTo[s.id] ?? 0) > world.time && canSee(world, s, n)) n.revealTo[s.id] = world.time + T.hit_reveal_s; // each samurai refreshes its own while it watches
       if (s.onRoof === n.onRoof && Math.hypot(s.x - n.x, s.y - n.y) <= T.proximity_reveal_radius) n.nearTo[s.id] = Math.max(n.nearTo[s.id] ?? 0, world.time + T.noise_mark_fade_s); // only the samurai that is that close
     }
+  }
+}
+
+// A cut ninja drips blood while someone knows who it is: for bleed_s after the blow, and whenever it is marked or revealed again. A finished disguise stops it (consumables.js).
+// The drops stay and fade over blood_fade_s, so they show where it went. Seeing one still needs sight of that spot (render.js, sync.js).
+export function updateBlood(world) {
+  const T = world.T, now = world.time; world.blood = (world.blood ?? []).filter(b => now - b.at < T.blood_fade_s);
+  for (const n of world.entities) {
+    if (n.role !== 'ninja' || !n.alive || !n.cut || n.onRoof || !(n.bleedUntil > now || n.markedUntil > now || isRevealed(world, n))) { n.dripAt = null; continue; }
+    if (n.dripAt && Math.hypot(n.x - n.dripAt.x, n.y - n.dripAt.y) < T.blood_step) continue;
+    n.dripAt = { x: n.x, y: n.y }; world.blood.push({ x: n.x, y: n.y, at: now });
   }
 }
 

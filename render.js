@@ -33,7 +33,9 @@ export function draw(ctx, canvas, world, cam, input) {
   for (const e of shown) if (e.role === 'civilian' && (e.ai?.state === 'scared' || e.ai?.state === 'flee')) drawPanic(ctx, world, e);
   if (world.debug?.ai && !world.online) for (const e of shown) if (e.bot && e.role === 'samurai' && e.aiState) drawAiState(ctx, world, e); // #91 debug overlay
   for (const c of world.clouds) { ctx.fillStyle = 'rgba(120,120,120,0.55)'; ctx.beginPath(); ctx.arc(c.x, c.y, c.r, 0, 7); ctx.fill(); }
+  drawBlood(ctx, world, p);
   drawFog(ctx, world, p);
+  for (const e of [...shown, ...dying]) drawHit(ctx, world, e);
   drawRoute(ctx, world, p);
   const marks = world.entities.filter(e => e.alive && e !== p).map(e => [e, markKind(world, p, e)]).filter(m => m[1]);
   for (const e of world.entities) if (e.alive && world.time - (e.yellAt ?? -99) < T.yell_anim_s && (e === p || canSee(world, p, e))) drawYell(ctx, world, e);
@@ -145,21 +147,22 @@ export function drawRoute(ctx, world, viewer) {
 // Timing: the swing is `swipe_swing_frac` of swipe_vis_s, the rest is the return. In the swing, the first `swipe_fast_time` of the time covers `swipe_fast_arc` (85 %) of the arc, the rest is slower but still fast.
 const lerp = (a, b, k) => a + (b - a) * k, ease = k => 1 - (1 - k) * (1 - k);
 const heldPose = (world, e) => { const a = Math.atan2(e.dir.y, e.dir.x), r = bodyR(world, e) * 0.9; return { ha: a + 0.9, hr: 0.45, ta: a - 0.5, tr: 0.45 + world.T.sword_len, r }; }; // hand and tip as polar points round the body
-function drawBlade(ctx, world, e, p, alpha = 1, wt = 1) { // #267 a sword: grip, guard (tsuba) and a pale blade with an ink edge
+function drawBlade(ctx, world, e, p, alpha = 1, wt = 1) { // #267 a sword: a slim curved steel blade with a dark back, small guard and wrapped grip
   const T = world.T, hx = e.x + Math.cos(p.ha) * p.hr, hy = e.y + Math.sin(p.ha) * p.hr, tx = e.x + Math.cos(p.ta) * p.tr, ty = e.y + Math.sin(p.ta) * p.tr;
-  const L = Math.hypot(tx - hx, ty - hy) || 1, ux = (tx - hx) / L, uy = (ty - hy) / L, grip = Math.min(T.sword_grip, L * 0.4), gx = hx + ux * grip, gy = hy + uy * grip, w = T.sword_w * wt;
-  ctx.save(); ctx.globalAlpha = alpha; ctx.lineCap = 'round';
-  ctx.strokeStyle = T.ink; ctx.lineWidth = w * 1.9; ctx.beginPath(); ctx.moveTo(gx, gy); ctx.lineTo(tx, ty); ctx.stroke(); // blade edge
-  ctx.strokeStyle = T.block_color; ctx.lineWidth = w * 0.9; ctx.beginPath(); ctx.moveTo(gx, gy); ctx.lineTo(tx, ty); ctx.stroke(); // blade face
-  ctx.strokeStyle = T.accent; ctx.lineWidth = w * 1.7; ctx.beginPath(); ctx.moveTo(hx, hy); ctx.lineTo(gx, gy); ctx.stroke(); // wrapped grip
-  ctx.strokeStyle = T.ink; ctx.lineWidth = w * 1.1; ctx.lineCap = 'butt'; const gw = T.sword_guard * wt; ctx.beginPath(); ctx.moveTo(gx - uy * gw, gy + ux * gw); ctx.lineTo(gx + uy * gw, gy - ux * gw); ctx.stroke(); // guard
+  const L = Math.hypot(tx - hx, ty - hy) || 1, ux = (tx - hx) / L, uy = (ty - hy) / L, grip = Math.min(T.sword_grip, L * 0.4), w = T.sword_w * wt, bend = L * T.sword_curve;
+  const at = (a, s) => [hx + ux * a - uy * s, hy + uy * a + ux * s], line = (...q) => { ctx.beginPath(); q.forEach((v, i) => i ? ctx.lineTo(...v) : ctx.moveTo(...v)); }; // a = along the sword, s = sideways
+  const blade = k => { ctx.beginPath(); ctx.moveTo(...at(grip, w * k)); ctx.quadraticCurveTo(...at((grip + L) / 2, bend + w * k), ...at(L + w * (k - 0.5), 0)); ctx.quadraticCurveTo(...at((grip + L) / 2, bend - w * k), ...at(grip, -w * k)); ctx.closePath(); };
+  ctx.save(); ctx.globalAlpha = alpha; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  ctx.fillStyle = T.ink; blade(0.75); ctx.fill(); ctx.fillStyle = T.sword_steel; blade(0.45); ctx.fill();
+  ctx.strokeStyle = T.ink; ctx.lineWidth = w * 0.9; line(at(0, 0), at(grip, 0)); ctx.stroke();
+  ctx.lineWidth = w * 0.7; const g = T.sword_guard * wt * 0.7; line(at(grip, -g), at(grip, g)); ctx.stroke();
   ctx.restore();
 }
 // Swing progress 0..1 of the arc at swing time u (0..1): fast first, then slower.
 export const swingArc = (T, u) => u < T.swipe_fast_time ? T.swipe_fast_arc * (u / T.swipe_fast_time) : T.swipe_fast_arc + (1 - T.swipe_fast_arc) * ((u - T.swipe_fast_time) / (1 - T.swipe_fast_time));
 // Ninja swords go away after sword_show_s: a short sheathe (fade and slide to the hip) over swipe_sheathe_s. Samurai always hold theirs.
 export const swordAlpha = (world, e) => { if (e.unit.sword_always) return 1; const T = world.T, el = world.time - (e.armedAt ?? -99), s = e.unit.sword_show_s; return !(s > 0) ? 0 : el < s ? 1 : Math.max(0, 1 - (el - s) / T.swipe_sheathe_s); };
-function drawSwipe(ctx, world, e) {
+function drawSwipe(ctx, world, e, blade = true) {
   const T = world.T, f = (world.time - (e.swipeAt ?? -99)) / T.swipe_vis_s; if (f < 0 || f > 1) return;
   const tilt = (Math.sin(e.id * 12.9898 + (e.swipeAt ?? 0) * 78.233) < 0 ? -1 : 1) * T.swipe_tilt_deg * Math.PI / 180; // varies swing to swing so repeats do not look copied
   const a = Math.atan2(e.dir.y, e.dir.x) + tilt, h = e.unit.sword_arc_deg * Math.PI / 360, R = e.unit.sword_range, H = h * T.swipe_arc_scale, wt = e.unit.swipe_weight ?? 1; // #63: heavier samurai swipe
@@ -167,11 +170,13 @@ function drawSwipe(ctx, world, e) {
   let pose, trail = 0, tAng;
   if (f < sw) { const k = swingArc(T, f / sw); tAng = lerp(start, end, k); pose = { ha: tAng, hr: r0, ta: tAng, tr: RV }; trail = 1; }
   else { const k = ease((f - sw) / (1 - sw)); tAng = end; pose = { ha: lerp(end, held.ha, k), hr: lerp(r0, held.hr, k), ta: lerp(end, held.ta, k), tr: lerp(RV, held.tr, k) }; trail = 1 - k; }
-  if (trail > 0) { // slash trail: slices behind the blade tip, older = fainter, ending at the blade
-    const from = f < sw ? start : start, cur = f < sw ? tAng : end, len = Math.min(Math.abs(from - cur), T.swipe_trail_rad), dir = Math.sign(cur - from) || -1, N = 9;
-    for (let n = 0; n < N; n++) { const a0 = cur - dir * len * (n + 1) / N, a1 = cur - dir * len * n / N;
-      ctx.save(); ctx.globalAlpha = trail * (1 - n / N) * 0.55; ctx.fillStyle = T.swipe_fill_solid; ctx.beginPath(); ctx.arc(e.x, e.y, RV, Math.min(a0, a1), Math.max(a0, a1)); ctx.arc(e.x, e.y, r0, Math.max(a0, a1), Math.min(a0, a1), true); ctx.closePath(); ctx.fill(); ctx.restore(); }
+  if (trail > 0) { // slash: one crescent behind the blade, thin at the tail and widest just behind the tip, pale with a red outer edge
+    const cur = f < sw ? tAng : end, len = Math.min(Math.abs(start - cur), T.swipe_trail_rad), dir = Math.sign(cur - start) || -1, N = 16, edge = [], inner = [];
+    for (let n = 0; n <= N; n++) { const k = n / N, b = cur - dir * len * (1 - k), wide = (RV - r0) * 0.8 * Math.pow(k, 1.4) * (1 - 0.35 * k); edge.push([e.x + Math.cos(b) * RV, e.y + Math.sin(b) * RV]); inner.push([e.x + Math.cos(b) * (RV - wide), e.y + Math.sin(b) * (RV - wide)]); }
+    ctx.save(); ctx.lineCap = 'round'; ctx.globalAlpha = trail * 0.8; ctx.fillStyle = T.slash_color; ctx.beginPath(); [...edge, ...inner.reverse()].forEach((q, n) => n ? ctx.lineTo(...q) : ctx.moveTo(...q)); ctx.closePath(); ctx.fill();
+    ctx.globalAlpha = trail * 0.9; ctx.strokeStyle = T.accent; ctx.lineWidth = T.slash_edge_w * wt; ctx.beginPath(); edge.slice(N >> 2).forEach((q, n) => n ? ctx.lineTo(...q) : ctx.moveTo(...q)); ctx.stroke(); ctx.restore();
   }
+  if (!blade) return;
   drawBlade(ctx, world, e, pose, 1, wt * 1.2);
 }
 
@@ -270,12 +275,12 @@ function drawEntityBody(ctx, world, e, outline = false) {
   drawGear(ctx, world, e, r); drawBars(ctx, world, e);
 }
 // Swords, slash, block and hit flash. Apart from the body so the isometric view (iso-view.js) can use them too.
-export function drawGear(ctx, world, e, r = bodyR(world, e)) {
+export function drawGear(ctx, world, e, r = bodyR(world, e), blade = true) { // blade: false when the sprite already holds a sword
   const T = world.T, sa = swordAlpha(world, e), swinging = world.time - (e.swipeAt ?? -99) < T.swipe_vis_s && world.time >= (e.swipeAt ?? -99);
-  if (sa > 0 && !swinging) { // held sword (#84): samurai always, ninja for sword_show_s after a swipe or kunai, then a short sheathe
+  if (blade && sa > 0 && !swinging) { // held sword (#84): samurai always, ninja for sword_show_s after a swipe or kunai, then a short sheathe
     const p = heldPose(world, e); if (sa < 1) { p.tr = lerp(0.45, p.tr, sa); p.ta = lerp(p.ha, p.ta, sa); } drawBlade(ctx, world, e, p, sa);
   }
-  drawSwipe(ctx, world, e);
+  drawSwipe(ctx, world, e, blade);
   const bf = (world.time - (e.blockedAt ?? -99)) / T.block_flash_s;
   if (bf >= 0 && bf < 1) { // #60 block: paper shield arc toward the attacker with an ink rim (a damage hit flashes red instead)
     const h = T.block_deg * Math.PI / 180, R = r + 0.35;
@@ -286,6 +291,35 @@ export function drawGear(ctx, world, e, r = bodyR(world, e)) {
   }
   const hf = (world.time - (e.hitAt ?? -99)) / T.hit_flash_s;
   if (hf >= 0 && hf < 1) { ctx.globalAlpha = 0.6 * (1 - hf); ctx.fillStyle = T.accent; ctx.beginPath(); ctx.arc(e.x, e.y, r + 0.15, 0, 7); ctx.fill(); ctx.globalAlpha = 1; }
+}
+// A landed blow: a white cut across the body, and drops thrown the way the blow went. Drawn upright round the unit; the same for anyone who is hit.
+export function drawHit(ctx, world, e, ang = e.hitDir ?? 0) {
+  const T = world.T, f = (world.time - (e.hitAt ?? -99)) / T.hit_burst_s; if (f < 0 || f >= 1) return;
+  const rnd = n => { const v = Math.sin((e.hitAt * 97 + n) * 127.1) * 43758.5453; return v - Math.floor(v); };
+  ctx.save(); ctx.lineCap = 'round';
+  if (f < 0.35 && !reducedMotion()) { const g = f / 0.35, c = ang + Math.PI / 2 + (rnd(0) - 0.5), R = T.hit_cut_len * (0.6 + 0.4 * g); ctx.strokeStyle = T.block_color; ctx.globalAlpha = 1 - g * g; ctx.lineWidth = 0.22 * (1 - g) + 0.03; ctx.beginPath(); ctx.moveTo(e.x - Math.cos(c) * R, e.y - Math.sin(c) * R); ctx.lineTo(e.x + Math.cos(c) * R, e.y + Math.sin(c) * R); ctx.stroke(); }
+  ctx.strokeStyle = T.blood_color; ctx.globalAlpha = Math.min(1, (1 - f) * 1.8); const out = 1 - (1 - f) * (1 - f);
+  for (let n = 0; n < T.hit_drops; n++) { const a = ang + (rnd(n + 1) - 0.5) * 1.7, d = T.hit_spray * (0.35 + rnd(n + 20) * 0.65), r0 = d * out, x = e.x + Math.cos(a) * r0, y = e.y + Math.sin(a) * r0 + f * f * 0.9, l = 0.3 * (1 - f); ctx.lineWidth = 0.09 + rnd(n + 40) * 0.12; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x - Math.cos(a) * l, y - Math.sin(a) * l); ctx.stroke(); }
+  ctx.restore();
+}
+// The blood trail on the ground: only the spots the viewer can see right now.
+export function drawBlood(ctx, world, p) {
+  const T = world.T; ctx.save(); ctx.fillStyle = T.blood_color;
+  for (const b of world.blood ?? []) { if (Math.hypot(b.x - p.x, b.y - p.y) > p.unit.view_range || !canSee(world, p, b)) continue;
+    const k = b.x * 12.9 + b.y * 78.2, j = n => { const v = Math.sin(k + n * 3.7) * 43758.5; return v - Math.floor(v) - 0.5; }; ctx.globalAlpha = 0.85 * (1 - (world.time - b.at) / T.blood_fade_s);
+    for (let n = 0; n < 3; n++) { ctx.beginPath(); ctx.arc(b.x + j(n) * 0.6, b.y + j(n + 5) * 0.6, T.blood_r * (1 - n * 0.3), 0, 7); ctx.fill(); } }
+  ctx.restore();
+}
+// The blow you just landed or took, or null. game.js holds time for a blink on it and shakes the camera.
+export function freshBlow(world, within) {
+  const p = world.player, T = world.T; if (!p) return null;
+  for (const e of world.entities) { const age = world.time - (e.hitAt ?? -99); if (age < 0 || age >= within) continue;
+    if (e === p) return { age, ang: e.hitDir ?? 0 }; const swing = e.hitAt - (p.swipeAt ?? -99); if (swing >= -0.05 && swing < 0.05 && Math.hypot(e.x - p.x, e.y - p.y) < p.unit.sword_range + 2) return { age, ang: e.hitDir ?? 0 }; }
+  return null;
+}
+export function shakeCam(world, cam) {
+  const T = world.T, b = reducedMotion() ? null : freshBlow(world, T.hit_shake_s); if (!b) return;
+  const k = (1 - b.age / T.hit_shake_s) ** 2 * T.hit_shake, w = Math.cos(b.age * 70); cam.x += Math.cos(b.ang) * k * w; cam.y += Math.sin(b.ang) * k * w;
 }
 export function drawBars(ctx, world, e) {
   const T = world.T;

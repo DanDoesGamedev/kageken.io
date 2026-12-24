@@ -85,7 +85,7 @@ function packEntity(world, view, e, how, id) {
   if (mate) o.n = e.name;
   if (e.markedUntil > now && (view.role === 'samurai' || e === view)) o.mk = [r2(e.markedUntil), r2(e.markedAt ?? LONG_AGO)];
   const rv = Math.max(e.revealTo?.[view.id] ?? 0, e.nearTo?.[view.id] ?? 0); if (rv > now) o.rv = r2(rv);
-  if (fresh(e.swipeAt, now)) o.sw = r2(e.swipeAt); if (fresh(e.armedAt, now)) o.ar = r2(e.armedAt); if (fresh(e.hitAt, now)) o.ht = r2(e.hitAt);
+  if (fresh(e.swipeAt, now)) o.sw = r2(e.swipeAt); if (fresh(e.armedAt, now)) o.ar = r2(e.armedAt); if (fresh(e.hitAt, now)) { o.ht = r2(e.hitAt); o.hd = r2(e.hitDir ?? 0); }
   if (fresh(e.blockedAt, now)) o.bl = [r2(e.blockedAt), r2(e.blockFrom)]; if (fresh(e.yellAt, now)) o.yl = [r2(e.yellAt), r2(e.yellDir)];
   if (e.channel) o.ch = [r2(e.channel.start), r2(e.channel.until)]; if (e.roll) o.ro = [r2(e.roll.t), e.roll.dur, r2(e.roll.dx), r2(e.roll.dy)];
   if (e.chatUntil > now) o.ct = r2(e.chatUntil);
@@ -114,6 +114,7 @@ export function snapshot(world, me, view, ack, ids = new Map()) {
   const put = (key, list, f) => { if (list.length) s[key] = list.map(f); };
   put('cl', world.clouds.filter(near), c => [r2(c.x), r2(c.y), c.r, r2(c.until)]); put('lu', world.lures.filter(near), c => [r2(c.x), r2(c.y), r2(c.until)]);
   if (view.role === 'ninja') put('tr', world.traps.filter(near), c => [r2(c.x), r2(c.y), c.r]);
+  put('bd', (world.blood ?? []).filter(b => near(b) && sees(b.x, b.y)), b => [r1(b.x), r1(b.y), r1(b.at)]);
   put('pr', world.projectiles.filter(p => p.owner === me || sees(p.x, p.y)), p => [r2(p.x), r2(p.y), r3(p.dx), r3(p.dy), p.speed]);
   put('fx', world.fx.filter(f => now - f.at < f.s && (sees(f.x, f.y) || Math.hypot(f.x - view.x, f.y - view.y) < 1)), f => [f.kind, r2(f.x), r2(f.y), f.r, r2(f.at), f.s, r2(f.fx ?? 0), r2(f.fy ?? 0)]);
   return s;
@@ -124,7 +125,7 @@ function unpackEntity(world, e, o, viewId) {
   const role = ROLES[o.r] ?? 'civilian', at = v => v ?? LONG_AGO;
   return Object.assign(e, { id: o.i, role, unit: world.data.units[role], unseen: !!o.u, x: o.x, y: o.y, dir: { x: Math.cos(o.d ?? 0), y: Math.sin(o.d ?? 0) }, speed: o.s ?? 0, look: o.k ?? 0, sprinting: !!(o.f & 1), onRoof: !!(o.f & 2), shout: !!(o.f & 4), permanentDeath: !!(o.f & 8),
     hp: o.h?.[0] ?? 1, maxHp: o.h?.[1] ?? 1, bar: !!o.h, name: o.n ?? '', strikes: o.st ?? 0, markedUntil: o.mk?.[0] ?? 0, markedAt: at(o.mk?.[1]), pingUntil: o.pg ?? 0, revealTo: {}, nearTo: o.rv ? { [viewId]: o.rv } : {},
-    swipeAt: at(o.sw), armedAt: at(o.ar), hitAt: at(o.ht), blockedAt: at(o.bl?.[0]), blockFrom: o.bl?.[1] ?? 0, yellAt: at(o.yl?.[0]), yellDir: o.yl?.[1] ?? 0, barkAt: o.bk, channel: o.ch ? { start: o.ch[0], until: o.ch[1] } : null,
+    swipeAt: at(o.sw), armedAt: at(o.ar), hitAt: at(o.ht), hitDir: o.hd ?? 0, blockedAt: at(o.bl?.[0]), blockFrom: o.bl?.[1] ?? 0, yellAt: at(o.yl?.[0]), yellDir: o.yl?.[1] ?? 0, barkAt: o.bk, channel: o.ch ? { start: o.ch[0], until: o.ch[1] } : null,
     roll: o.ro ? { t: o.ro[0], dur: o.ro[1], dx: o.ro[2], dy: o.ro[3] } : null, chatUntil: o.ct ?? 0, noise: o.nz ? { r: o.nz[0], t: o.nz[1] } : null, sus: o.su ? { [viewId]: o.su } : {}, ai: { state: ['', 'scared', 'flee'][o.pn ?? 0] },
     alive: o.dd === undefined, diedAt: o.dd, cd: e.cd ?? {} });
 }
@@ -147,6 +148,7 @@ export function showAt(world, buf, at) {
   world.roster = a.tm.map(([name, alive]) => ({ name, alive: !!alive }));
   const open = new Set(a.dr ?? []); let d = 0; for (const h of world.village.buildings) for (const door of h.doors) door.open = open.has(d++);
   world.clouds = (a.cl ?? []).map(c => ({ x: c[0], y: c[1], r: c[2], until: c[3] })); world.traps = (a.tr ?? []).map(c => ({ x: c[0], y: c[1], r: c[2] })); world.lures = (a.lu ?? []).map(c => ({ x: c[0], y: c[1], until: c[2] }));
+  world.blood = (a.bd ?? []).map(b => ({ x: b[0], y: b[1], at: b[2] }));
   world.projectiles = (a.pr ?? []).map(p => ({ x: p[0] + p[2] * p[4] * late, y: p[1] + p[3] * p[4] * late, dx: p[2], dy: p[3] }));
   world.fx = (a.fx ?? []).map(v => ({ kind: v[0], x: v[1], y: v[2], r: v[3], at: v[4], s: v[5], fx: v[6], fy: v[7] }));
 }
