@@ -3,7 +3,7 @@ import { generateVillage } from './village.js';
 import { makeWorld, spawn, living } from './world.js';
 import { spawnCivilians } from './civilians.js';
 import { spawnTarget } from './target.js';
-import { assignLoadout } from './consumables.js';
+import { assignLoadout, randomKit } from './consumables.js';
 import { setupEvents } from './events.js';
 
 // Seats per side for n players (#221).
@@ -26,6 +26,7 @@ export function openSeat(world) {
 }
 
 // cfg: { seed, role: 'ninja'|'samurai'|'random', players: 4..8 }. Everyone except the local player is a bot. Online (#18) `humans` = [{ id, name, role }] take the first seats, the host first.
+// Kits: round 1 gives every ninja the fixed kit; from `round` 2 people bring their pick (`kit`, or `humans[].kit`) and bots a random one.
 export function setupRound(data, cfg) {
   const T = data.tunables, n = Math.max(T.min_players, Math.min(T.lobby_cap, cfg.players ?? 6));
   // #221: seats split by `ninja_per_samurai` (default 2 = two ninja per samurai), each side at least `min_per_team`; target HP scales with the ninja count (spawnTarget).
@@ -45,7 +46,8 @@ export function setupRound(data, cfg) {
     const at = { x: p.x, y: p.y + (i % 2 ? 1 : -1) * T.spawn_spacing };
     const e = spawn(world, r, at.x, at.y,
       { name: cfg.humans?.[i]?.name ?? (i === 0 ? 'You' : `Bot ${i + 1}`), bot: i >= (cfg.humans?.length ?? 1), peer: cfg.humans?.[i]?.id ?? null, look: Math.floor(world.rand() * T.civilian_looks) });
-    if (r === 'ninja') assignLoadout(world, e); // full kit every round: charges never carry over (#113). A match loop (#96) must call setupRound per round
+    const kit = !(cfg.round > 1) ? null : cfg.humans?.[i] ? cfg.humans[i].kit : (i === 0 && cfg.kit) || (r === 'ninja' ? randomKit(world) : null);
+    if (r === 'ninja') assignLoadout(world, e, kit); // full charges every round: charges never carry over (#113). A match loop (#96) must call setupRound per round
     if (i === 0) world.player = e;
   });
   world.view = world.player;

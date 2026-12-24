@@ -12,7 +12,7 @@ const res = [], t = (n, r) => res.push([n, r]);
 const cnt = (w, r) => w.entities.filter(e => e.role === r).length;
 for (const [n, nn, ss] of [[4, 2, 2], [5, 3, 2], [6, 4, 2], [7, 5, 2], [8, 5, 3]]) { const w = setupRound(data, { seed: 's', role: 'random', players: n }); t(`${n} players = ${nn}N:${ss}S, ninja_per_samurai 2, min 2 per team (#221)`, cnt(w, 'ninja') === nn && cnt(w, 'samurai') === ss); }
 { const w = setupRound(data, { seed: 's', role: 'samurai', players: 8 }); t('chosen role honoured, 1 human + bots', w.player.role === 'samurai' && w.entities.filter(e => e.bot).length === 7);
-  t('every ninja has a loadout', w.entities.filter(e => e.role === 'ninja').every(e => e.loadout?.length === 8)); t('civilian_count civilians + target', cnt(w, 'civilian') === T.civilian_count && cnt(w, 'target') === 1);
+  t('every ninja has a loadout', w.entities.filter(e => e.role === 'ninja').every(e => e.loadout?.map(l => l.id).join() === 'kunai,smoke,disguise')); t('civilian_count civilians + target', cnt(w, 'civilian') === T.civilian_count && cnt(w, 'target') === 1);
   t('no winner at start', !checkWin(w)); }
 { const w = setupRound(data, { seed: 's', role: 'ninja', players: 6 }); kill(w, w.target, w.player); t('target dead = ninja win', checkWin(w)?.team === 'ninja'); }
 { const w = setupRound(data, { seed: 's', role: 'ninja', players: 6 }); w.entities.filter(e => e.role === 'samurai').forEach(e => kill(w, e, null)); t('all samurai dead = ninja win', checkWin(w)?.team === 'ninja'); }
@@ -35,7 +35,11 @@ for (const [n, nn, ss] of [[4, 2, 2], [5, 3, 2], [6, 4, 2], [7, 5, 2], [8, 5, 3]
 { // #113: charges spent in one round are back at the start of the next
   const cfg = { seed: 's', role: 'ninja', players: 6 }, w = setupRound(data, cfg), p = w.player, full = JSON.stringify(p.loadout);
   useConsumable(w, p, 'smoke'); const spent = p.loadout.find(l => l.id === 'smoke').charges;
-  const w2 = setupRound(data, { ...cfg, seed: 'next' }); t('loadout refreshes each round', spent === 0 && JSON.stringify(w2.player.loadout) === full); }
+  const w2 = setupRound(data, { ...cfg, seed: 'next' }); t('charges refresh each round', spent === 0 && JSON.stringify(w2.player.loadout) === full);
+  const kits = c => setupRound(data, { ...cfg, ...c }).entities.filter(e => e.role === 'ninja').map(e => e.loadout.map(l => l.id).join()), mine = ['rope', 'grapple', 'whistle'];
+  t('round 1 is the fixed kit even with a pick sent', kits({ round: 1, kit: mine }).every(k => k === 'kunai,smoke,disguise'));
+  const r2 = kits({ round: 2, kit: mine }); t('round 2: your pick, bots a random one', r2[0] === mine.join() && r2.slice(1).some(k => k !== r2[0] && k !== 'kunai,smoke,disguise'));
+  const on = kits({ round: 2, humans: [{ id: 'host', name: 'A', role: 'ninja' }, { id: 'b', name: 'B', role: 'ninja', kit: mine }] }); t('online: each their own pick, fixed kit if none was sent', on[0] === 'kunai,smoke,disguise' && on[1] === mine.join()); }
 { // #67 nameplates only on same-team players
   const w = setupRound(data, { seed: 's', role: 'ninja', players: 6 }), p = w.player, by = r => w.entities.find(e => e.role === r && e !== p);
   t('nameplates: ninja see ninja, not samurai, civilians or the target', isTeammate(p, by('ninja')) && !isTeammate(p, by('samurai')) && !isTeammate(p, by('civilian')) && !isTeammate(p, w.target) && !isTeammate(p, p)); }

@@ -1,6 +1,6 @@
 // Input: keyboard + mouse (desktop) and touch (mobile). No game logic; game.js reads the state.
 // Touch: drag on the left 60% to move (short drag walks, long drag runs); double-tap the right side to attack;
-// tap a bottom-bar icon, then tap the target; pinch zooms. Mouse wheel or PgUp / PgDn zoom on desktop. Desktop: WASD/arrows, Shift run, Space, F or click attack, 1-5 slots, E interact (climb or drop; touch button).
+// one tap on a bottom-bar button (Direct target: then tap where); pinch zooms. Mouse wheel or PgUp / PgDn zoom on desktop. Desktop: WASD/arrows, Shift run, Space, F or click attack, 1-5 slots, E interact (climb or drop; touch button).
 export function createInput(canvas, T, toWorld) {
   const keys = new Set();
   const inp = { x: 0, y: 0, run: false, joy: null, selected: null, slots: [], _attack: null, _tap: null, _interact: false, _slotCb: null, _lastTap: null, zoom: 1, zoomAt: -Infinity };
@@ -97,9 +97,6 @@ export function createInput(canvas, T, toWorld) {
   });
   canvas.addEventListener('wheel', e => { e.preventDefault(); const px = e.deltaY * (e.deltaMode === 1 ? 33 : e.deltaMode === 2 ? 400 : 1); zoomBy(T.zoom_step ** (-Math.max(-200, Math.min(200, px)) / 100)); }, { passive: false }); // one mouse notch (about 100 px) = one step
   canvas.addEventListener('contextmenu', e => e.preventDefault());
-  // #55 selection reticle: last pointer position (screen px). Mouse = hover (stays), touch = tap (fades in render).
-  canvas.addEventListener('mousemove', e => { inp.pointer = { x: e.clientX, y: e.clientY, t: performance.now(), touch: false }; });
-  canvas.addEventListener('mouseleave', () => { inp.pointer = null; });
 
   // ---- touch ----
   let joyId = null, down = new Map(), pinch = null; // pinch = { a, b: touch ids, d: last distance in px }
@@ -133,7 +130,6 @@ export function createInput(canvas, T, toWorld) {
       if (!d || d.used) continue; // a finger that pinched never taps
       const now = performance.now(), moved = Math.hypot(t.clientX - d.x, t.clientY - d.y), isTap = moved < 14 && now - d.t < 250;
       if (!isTap) continue;
-      inp.pointer = { x: t.clientX, y: t.clientY, t: now, touch: true };
       const w = toWorld(t.clientX, t.clientY);
       if (inp.selected) { inp._tap = { ...w, slot: inp.selected }; inp.selected = null; refresh(); inp._lastTap = null; continue; }
       const l = inp._lastTap;

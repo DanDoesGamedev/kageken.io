@@ -2,7 +2,7 @@
   {
     "id": "ninja",
     "label": "Ninja",
-    "explainer": "Looks exactly like a civilian. Shows a sword only for a moment after attacking.",
+    "explainer": "You look like a villager. Walk like one, get close to the target and kill it. Only your sword gives you away.",
     "shape": "circle",
     "team": "ninja",
     "hp": 4,
@@ -19,8 +19,7 @@
     "view_deg": "ninja_view_deg",
     "view_range": "ninja_view_range",
     "abilities": [
-      "dodge",
-      "chat"
+      "dodge"
     ],
     "loadout": [
       {
@@ -54,14 +53,32 @@
       {
         "id": "rope",
         "charges": 1
+      },
+      {
+        "id": "chat",
+        "charges": 5
       }
+    ],
+    "first_kit": [
+      "kunai",
+      "smoke",
+      "disguise"
+    ],
+    "bot_kit": [
+      "kunai",
+      "smoke",
+      "disguise",
+      "grapple",
+      "noisemaker",
+      "caltrops",
+      "rope"
     ],
     "can_block": false
   },
   {
     "id": "samurai",
     "label": "Samurai",
-    "explainer": "Square with a pale crest. Always carries a sword.",
+    "explainer": "Guard the target until it reaches B. One of those villagers is a ninja: watch who follows, then strike. Three innocent kills and you are out.",
     "shape": "square",
     "team": "samurai",
     "hp": 8,
@@ -90,7 +107,7 @@
   {
     "id": "target",
     "label": "Target",
-    "explainer": "Red diamond with a halo. Walks the route from A to B.",
+    "explainer": "Red robe, red marker overhead. Walks from A to B.",
     "shape": "diamond",
     "team": "samurai",
     "hp": {
@@ -114,7 +131,6 @@
   {
     "id": "civilian",
     "label": "Civilian",
-    "explainer": "Round, in many colours. Harmless. Ninja hide among them.",
     "shape": "circle",
     "team": "neutral",
     "hp": 1,
@@ -132,7 +148,6 @@
   {
     "id": "dog",
     "label": "Dog",
-    "explainer": "Rare. Barks at a ninja who gets close; samurai come to look.",
     "shape": "circle",
     "team": "neutral",
     "hp": 2,

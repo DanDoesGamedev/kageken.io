@@ -62,14 +62,14 @@ export class HostPlay {
 
 // ---- Joiner: builds the same village from the seed and fills it from snapshots.
 export class JoinPlay {
-  // start = { g, seed, role, name, match }
+  // start = { g, seed, role, name, kit }
   constructor(net, data, start, now) {
     const T = data.tunables, w = this.world = makeWorld(data, generateVillage(start.seed, data), start.seed);
     this.net = net; this.game = start.g; this.buf = []; this.sent = []; this.n = 0; this.offset = null; this.delays = []; this.wait = 0; this.err = { x: 0, y: 0 }; this.hold = {}; this.now = now; this.heardAt = now;
     const r = w.village.route, cum = [0]; r.forEach((p, i) => { if (i) cum.push(cum[i - 1] + Math.hypot(p.x - r[i - 1].x, p.y - r[i - 1].y)); });
     w.target = { x: w.village.A.x, y: w.village.A.y, alive: true, routeS: 0, route: { cum, total: cum[cum.length - 1] }, order: null };
     w.player = { id: -1, role: start.role, unit: data.units[start.role], x: w.village.A.x, y: w.village.A.y, dir: { x: 1, y: 0 }, alive: true, hp: 1, maxHp: 1, cd: {}, speed: 0, events: [], name: start.name, strikes: 0 };
-    if (start.role === 'ninja') assignLoadout(w, w.player);
+    if (start.role === 'ninja') assignLoadout(w, w.player, start.kit); // the host says which items: charges arrive by position
     w.view = w.player; w.online = true; w.known = new Map(); this.T = T;
   }
   get ready() { return this.buf.length > 0; }

@@ -7,7 +7,7 @@ import { spawnTarget } from '../target.js';
 import { cooldownArcs, rollSquish } from '../render.js';
 import { step } from '../player.js';
 import { attack, updateReveals, revealedTo } from '../combat.js';
-import { useAbility } from '../abilities.js';
+import { useAbility, focusOf } from '../abilities.js';
 import { tipLines } from '../ui.js';
 const read = n => JSON.parse(readFileSync(new URL(`../data/${n}.json`, import.meta.url)));
 const T = read('tunables'), by = rows => Object.fromEntries(rows.map(r => [r.id, resolve(r, T)]));
@@ -24,6 +24,13 @@ const YC = data.abilities.yell.cooldown_s, CC = data.abilities.clear_area.cooldo
   t('failed mark records why: civilian (#220)', s.markFail?.why === 'Not a ninja' && s.markFail.at === YC + 1);
   t('miss still starts the cooldown', s.cd.yell === YC + 1 + YC);
   const ninja = spawn(w, 'ninja', 100, 50, {}); t('ninja cannot use samurai abilities', useAbility(w, ninja, 'yell', { x: 108, y: 50 }) === false); }
+{ // one tap: no person given
+  const w = mk(), s = spawn(w, 'samurai', 100, 50, { dir: { x: 1, y: 0 } }); w.player = s; civ(w, 95, 50);
+  t('one-tap yell with nobody in view is not used up', useAbility(w, s, 'yell') === false && !s.cd.yell && s.markFail.why === 'Nobody in view' && focusOf(w, s) === null);
+  const c = civ(w, 104, 50), n = spawn(w, 'ninja', 110, 50); t('brackets show the nearest person, villager or ninja', focusOf(w, s) === c);
+  t('one-tap yell goes to the one in brackets', useAbility(w, s, 'yell') === 'miss' && n.markedUntil === 0); t('then the brackets are for Check, within its short range', focusOf(w, s) === null); c.x = 102; t('and come back close up', focusOf(w, s) === c);
+  c.x = 120; w.time = YC + 1; t('one-tap yell marks a ninja', useAbility(w, s, 'yell') === 'hit' && n.markedUntil > w.time);
+  w.time += YC; n.markedUntil = w.time + 5; n.x = 102; t('someone already marked is passed over', focusOf(w, s) === c && useAbility(w, s, 'inspect') === false); n.markedUntil = 0; t('one-tap check reveals a ninja close by', useAbility(w, s, 'inspect') === 'hit'); }
 { const w = mk(), s = spawn(w, 'samurai', 100, 50, { dir: { x: 1, y: 0 } }), tg = spawnTarget(w, 3); tg.x = 110; tg.y = 50;
   t('direct: tap ground = move order', useAbility(w, s, 'direct_target', { x: 105, y: 60 }) === 'ok' && tg.order.type === 'move');
   t('direct: order recorded for feedback', tg.lastOrder?.type === 'move' && tg.lastOrder.by === s);

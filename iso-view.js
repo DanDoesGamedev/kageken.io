@@ -3,6 +3,7 @@
 import { createIso, Builder, MAT } from './isokit.js';
 import { canSee, insideBuilding, rayReach } from './vision.js';
 import { inCloud } from './consumables.js';
+import { focusOf } from './abilities.js';
 import { bodyR } from './world.js';
 import * as R from './render.js';
 import { rng } from './village.js';
@@ -120,14 +121,12 @@ export async function createIsoView(canvas, data) {
     if (p.role === 'samurai' && world.target?.alive) flat(null, () => R.drawOrder(ctx, world, p), .1);
     for (const f of world.fx) if (world.time - f.at < f.s && (canSee(world, p, f) || Math.hypot(f.x - p.x, f.y - p.y) < 1)) flat(null, () => R.drawFx(ctx, world, f), .1);
     if (p === world.player && p.alive) flat(p, () => R.drawCooldowns(ctx, world, p), .05);
-    // The pointer helpers think in the flat view's camera, so hand them one centred on the spot under the pointer
-    const q = input?.pointer, w = q && kit.pick(q.x * dpr, q.y * dpr, .6), at = w && { x: w.x, y: w.y, s: 1 }, mid = q && { ...q, x: cv.width / 2 / dpr, y: cv.height / 2 / dpr }, pick = q && R.pickedUnit(world, p, at, cv, mid, shown);
-    if (pick) flat(pick.e, () => R.drawReticle(ctx, world, pick.e, pick.alpha), .05); flat(p, () => R.drawAimGuide(ctx, world, p, at ?? cam, cv, { ...input, selected: input?.selected, pointer: mid }), .1);
+    const focus = focusOf(world, p); if (focus) flat(focus, () => R.drawReticle(ctx, world, focus), .05);
     if (p.markFail) up(p.markFail, () => R.drawMarkFail(ctx, world, p));
     for (const [e, k] of marks) { flat(e, () => R.drawRing(ctx, world, e, k), .05); if (k === 'mark') flat(e, () => R.drawMarkTimer(ctx, world, e), .05); } if (p.markedUntil > world.time && p.role === 'ninja') flat(p, () => R.drawMarkTimer(ctx, world, p), .05);
     ctx.restore(); ctx.setTransform(1, 0, 0, 1, 0, 0);
     R.drawEdgeIndicators(ctx, cv, world, { x: 0, y: 0, s: 1 }, [...marks, ...R.trackArrows(world, p)].map(([e, k]) => { const [x, y] = kit.at(e.x, e.y); return [{ ...e, x: x - cv.width / 2, y: y - cv.height / 2 }, k]; }));
     R.drawStick(ctx, cv, world, input, C.textHalo);
   }
-  return { kit, draw, toWorld: (px, py) => kit.pick(px * devicePixelRatio, py * devicePixelRatio, V?.view?.onRoof ? C.wallH : .6) };
+  return { kit, draw, sheets: art.sprites, toWorld: (px, py) => kit.pick(px * devicePixelRatio, py * devicePixelRatio, V?.view?.onRoof ? C.wallH : .6) };
 }

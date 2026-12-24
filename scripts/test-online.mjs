@@ -1,6 +1,7 @@
 // Usage: node scripts/test-online.mjs — host and joiner sessions over a simulated link with delay, jitter and loss (#18).
 import { data, T } from './sim.mjs';
 import { rig } from './rig.mjs';
+import { JoinPlay } from '../online.js';
 import { setupRound } from '../round.js';
 import { control } from '../tick.js';
 import { cleanCmd, makeCmd, remember, rewound } from '../sync.js';
@@ -32,5 +33,6 @@ t('malformed commands are dropped', [null, 1, {}, { n: 1 }, { n: 1, d: 1e9, x: 0
   r.w.winner = { team: 'ninja', why: '' }; t('nobody is seated after the round is decided', r.host.join('j3', 'Aki') === null); }
 { const w = setupRound(data, { seed: 'rw', role: 'ninja', players: 4 }), e = w.entities[1]; e.x = 10; remember(w); w.time += 0.2; e.x = 12; remember(w); w.time += 0.05; e.x = 13; let seen; rewound(w, w.time - 0.25, null, () => { seen = e.x; }); t('rewind shows the past and puts everyone back', seen === 10 && e.x === 13); }
 { const r = rig({ seed: 'size', players: 8 }); r.run(4); console.log(`traffic per joiner: ${(r.bytes.down / 4 / 1024).toFixed(0)} KB/s down, ${(r.bytes.up / 4 / 1024).toFixed(0)} KB/s up`); }
+{ const net = { quick() {} }, kit = ['rope', 'chat', 'whistle'], w = new JoinPlay(net, data, { g: 1, seed: 'on', role: 'ninja', name: 'Ken', kit }, 0).world; t('a joiner gets the items the host names, in that order', w.player.loadout.map(l => l.id).join() === kit.join()); }
 for (const [n, r] of res) console.log(r ? 'PASS' : 'FAIL', n);
 process.exit(res.every(x => x[1]) ? 0 : 1);

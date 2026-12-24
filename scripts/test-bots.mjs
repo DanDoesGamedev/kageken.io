@@ -1,4 +1,5 @@
 // Usage: node scripts/test-bots.mjs — bot behaviours and a full bot-only simulation.
+import { assignLoadout } from '../consumables.js';
 import { T, data, make, tick, runRound } from './sim.mjs';
 import { scoutSpot, fightScore } from '../bots.js';
 import { spawn } from '../world.js';
@@ -64,8 +65,8 @@ const charges = (e, id) => e.loadout.find(s => s.id === id).charges;
   const w = make('b'); w.village.buildings = []; w.village.propGrid = {}; const n = w.entities.find(e => e.bot && e.role === 'ninja'), sm = w.entities.find(e => e.role === 'samurai'), tg = w.target;
   clear(w, [n, sm, tg]); tg.order = { type: 'stop' }; tg.x = 90; tg.y = 90; n.x = 50; n.y = 50; sm.x = 54; sm.y = 50; sm.dir = { x: -1, y: 0 }; sm.bot = false; n.markedUntil = 1e9;
   for (let i = 0; i < 20; i++) tick(w); t('exposed ninja bot with a samurai near uses smoke (#70)', charges(n, 'smoke') === 0 && w.clouds.length > 0);
-  const w2 = make('a'), ninjas = w2.entities.filter(e => e.bot && e.role === 'ninja'); w2.target.order = { type: 'stop' }; for (let i = 0; i < 20 * 70; i++) tick(w2);
-  t('each ninja bot uses at least one consumable in a round (#70)', ninjas.every(e => e.loadout.some(s => s.charges < data.units.ninja.loadout.find(l => l.id === s.id).charges))); }
+  const w2 = make('a'), ninjas = w2.entities.filter(e => e.bot && e.role === 'ninja'); ninjas.forEach(e => assignLoadout(w2, e, ['kunai', 'disguise', 'noisemaker'])); w2.target.order = { type: 'stop' }; for (let i = 0; i < 20 * 70; i++) tick(w2);
+  t('each ninja bot with a noisemaker uses at least one item in a round (#70)', ninjas.every(e => e.loadout.some(s => s.charges < data.units.ninja.loadout.find(l => l.id === s.id).charges))); }
 { // #71 samurai bot Yell on a pinged unit, Clear area on a crowd round the target, Direct target stops the target near a threat
   const w = make('b'); w.village.buildings = []; w.village.propGrid = {}; const sm = w.entities.find(e => e.bot && e.role === 'samurai'), nj = w.entities.find(e => e.role === 'ninja' && e.bot), tg = w.target;
   clear(w, [sm, nj, tg]); nj.ai = null; nj.bot = false; tg.x = 60; tg.y = 60; sm.x = 60; sm.y = 64; sm.dir = { x: 1, y: 0 }; nj.x = 66; nj.y = 64; nj.pingUntil = 1e9; T.bot_yell_on_ping = true;

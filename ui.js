@@ -3,22 +3,38 @@ import { drawEntity } from './render.js';
 const $ = id => document.getElementById(id);
 export const esc = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 
-// #164 unit explainer cards: each unit row with an `explainer`, drawn by the in-game renderer (same shape, colour, sword).
-let unitData = null;
-export const setUnitData = d => { unitData = d; };
-export function unitCards(data = unitData) {
-  if (!data) return '';
-  const rows = Object.values(data.units).filter(u => u.explainer);
-  return `<div class="units">${rows.map(u => `<figure><canvas data-unit="${u.id}" width="96" height="96"></canvas><figcaption><b>${u.label ?? u.id}</b>${u.explainer}</figcaption></figure>`).join('')}</div>`;
+// How to play: a picture and a line or two for each unit row with an `explainer`, on the title and loading screens. `sheets` = the isometric view's sprite sheets; without them the flat view's shapes are drawn.
+let unitData = null, sheets = null; const PORTRAIT = { ninja: 'villager', samurai: 'samurai', target: 'target' }, images = {};
+export const setUnitData = (d, s = null) => { unitData = d; sheets = s; };
+export function unitCards() {
+  return `<div class="units">${Object.values(unitData.units).filter(u => u.explainer).map(u => `<figure><canvas data-unit="${u.id}" width="112" height="112"></canvas><figcaption><b>${u.label ?? u.id}</b>${u.explainer}</figcaption></figure>`).join('')}</div>`;
 }
-export function drawUnitCards(root, data = unitData) {
-  if (!data) return;
+export function drawUnitCards(root) {
   for (const c of root.querySelectorAll('canvas[data-unit]')) {
-    const u = data.units[c.dataset.unit], ctx = c.getContext('2d'), T = data.tunables, s = c.width / 2.7;
+    const u = unitData.units[c.dataset.unit], ctx = c.getContext('2d'), T = unitData.tunables, s = c.width / 2.7, sheet = sheets?.[PORTRAIT[u.id]];
+    if (sheet) { // the middle of the first standing frame, facing the reader
+      const k = sheet.px * 0.62, at = 14, x = (at % sheet.cols + 0.5) * sheet.px - k / 2, y = (Math.floor(at / sheet.cols) + 0.5) * sheet.px - k / 2;
+      (images[sheet.file] ??= fetch('assets/iso/' + sheet.file).then(r => r.blob()).then(b => createImageBitmap(b))).then(im => { ctx.clearRect(0, 0, c.width, c.height); ctx.drawImage(im, x, y, k, k, 0, 0, c.width, c.height); }).catch(() => {});
+      continue;
+    }
     const e = { unit: u, role: u.id, x: 0, y: 0.3, dir: { x: 0.6, y: 0.8 }, look: 2, alive: true, hp: u.hp, maxHp: u.hp, armedAt: -99, swipeAt: -99, blockedAt: -99, hitAt: -99, cd: {} };
     ctx.clearRect(0, 0, c.width, c.height); ctx.save(); ctx.translate(c.width / 2, c.height / 2); ctx.scale(s, s);
-    drawEntity(ctx, { T, time: 0, data }, e); ctx.restore();
+    drawEntity(ctx, { T, time: 0, data: unitData }, e); ctx.restore();
   }
+}
+// The basic controls for the device in use, for the title screen. Everything else is in Settings and on the buttons themselves.
+const basics = () => (isTouch() ? [['Drag', 'walk. Past the ring: run'], ['Double-tap', 'attack'], ['Buttons', 'one tap. Hold to read about it'], ['Pinch', 'zoom']]
+  : [['W A S D', 'walk. With Shift: run'], ['Space, click', 'attack'], ['Q, 1 \u2013 4', 'other buttons. Hover to read'], ['Wheel', 'zoom']]).map(([k, d]) => `<tr><td><b>${k}</b></td><td>${d}</td></tr>`).join('');
+
+// The item picker on the result card. choice = { title, picks, onPick }. `ready(n)` hears how many are still to pick; onPick gets every complete pick.
+function kitPicker(root, choice, ready) {
+  const T = unitData.tunables, rows = unitData.units.ninja.loadout.map(l => ({ ...unitData.consumables[l.id], n: l.charges ?? unitData.consumables[l.id].charges ?? 1 })).filter(r => r.enabled !== false), size = Math.min(T.kit_size, rows.length); let picks = [...choice.picks];
+  root.innerHTML = `<b>${choice.title}</b><div class="grid">${rows.map(r => `<button type="button" data-id="${r.id}">${r.name}${r.n > 1 ? ` <small>\u00d7${r.n}</small>` : ''}</button>`).join('')}</div><p class="mini" role="status"></p>`;
+  const show = () => { for (const b of root.querySelectorAll('button')) { const on = picks.includes(b.dataset.id); b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); } ready(size - picks.length); };
+  root.querySelector('p').textContent = 'Tap an item to add or remove it.'; show();
+  root.querySelector('.grid').onclick = e => { const id = e.target.closest('button')?.dataset.id; if (!id) return;
+    picks = picks.includes(id) ? picks.filter(p => p !== id) : [...picks, id].slice(-size); // a fourth takes the place of the oldest
+    root.querySelector('p').textContent = `${unitData.consumables[id].name}: ${unitData.consumables[id].desc}`; show(); if (picks.length === size) choice.onPick(picks); };
 }
 
 // `online` = opens the lobby (null hides the button: no signalling address set, #17).
@@ -26,13 +42,14 @@ export function showMenu(T, onStart, defaults = {}, adv = null, online = null) {
   const o = $('overlay');
   o.hidden = false;
   o.innerHTML = `<div class="card"><h1>Kageken</h1><p>Hide in the crowd, or tell who is who.</p>
+    ${unitCards()}<table class="keys">${basics()}</table>
+    <button id="m-go">Play</button>
     <label>Role <select id="m-role"><option value="random">Random</option><option value="ninja">Ninja</option><option value="samurai">Samurai</option><option value="watch">Watch (bots only)</option></select></label>
     <label>Match <select id="m-wins">${[1, 2, 3].map(n => `<option value="${n}" ${n === (defaults.toWin ?? T.rounds_to_win) ? 'selected' : ''}>Best of ${2 * n - 1}</option>`).join('')}</select></label>
     <label>Players <select id="m-players">${[4, 5, 6, 7, 8].map(n => `<option ${n === (defaults.players ?? 6) ? 'selected' : ''}>${n}</option>`).join('')}</select></label>
     <label>Bots <select id="m-bots">${Object.values(unitData.bots).map(b => `<option value="${b.id}" title="${b.desc}" ${b.id === (defaults.bots ?? 'easy') ? 'selected' : ''}>${b.label}</option>`).join('')}</select></label>
     <label>Seed <input id="m-seed" value="${defaults.seed ?? Math.random().toString(36).slice(2, 7)}" maxlength="16"></label>
-    ${unitCards()}
-    <button id="m-go">Play</button>${online ? '<button id="m-online" class="alt">Play online</button>' : ''}${adv ? `<button id="m-adv" class="alt">Advanced options${adv.active() ? ' (custom)' : ''}</button>` : ''}<a class="cardquit" href="/">Quit game</a><small class="lines"><span>Bots fill empty slots.</span><span>${controlsHint()}</span></small></div>`;
+    ${online ? '<button id="m-online" class="alt">Play online</button>' : ''}${adv ? `<button id="m-adv" class="alt">Advanced options${adv.active() ? ' (custom)' : ''}</button>` : ''}<a class="cardquit" href="/">Quit game</a></div>`;
   drawUnitCards(o);
   $('m-role').value = defaults.role ?? 'random';
   const picked = () => ({ role: $('m-role').value, players: +$('m-players').value, seed: $('m-seed').value, toWin: +$('m-wins').value, bots: $('m-bots').value });
@@ -41,27 +58,27 @@ export function showMenu(T, onStart, defaults = {}, adv = null, online = null) {
   $('m-go').onclick = () => { o.hidden = true; const p = picked(); onStart({ ...p, seed: p.seed || 'kageken' }); };
 }
 
-// match = { round, rounds, wins: {you, them}, over } or null (single round / watch mode, #96, #119).
-// online = { host } in an online match (#18): only the host moves everyone on.
-export function showResult(world, cfg, onAgain, onMenu, match = null, online = null) {
+// match = { round, rounds, wins: {you, them}, over, next: your next side offline } or null (single round / watch mode, #96, #119).
+// online = { host } in an online match (#18): only the host moves everyone on. kit = the item choice for the next round (kitPicker), or null.
+export function showResult(world, cfg, onAgain, onMenu, match = null, online = null, kit = null) {
   const w = world.winner, mine = world.player.role === 'ninja' ? 'ninja' : 'samurai', o = $('overlay'), won = w.team === mine;
   o.hidden = false;
   const title = world.watch ? `${w.team === 'ninja' ? 'Ninja' : 'Samurai'} win` : match?.over ? (match.wins.you > match.wins.them ? 'Match won' : match.wins.you < match.wins.them ? 'Match lost' : 'Match drawn') : won ? 'Victory' : 'Defeat';
   const score = match ? `<span>Round ${match.round} of ${match.rounds} · You ${match.wins.you} – ${match.wins.them} Them</span>` : '';
   o.innerHTML = `<div class="card"><h1>${title}</h1><p class="lines"><b>${w.team === 'ninja' ? 'Ninja' : 'Samurai'} win.</b><span>${w.why}.</span>${score}</p>
-    <p class="mini">${world.feed.slice(-5).map(f => esc(f.text)).join('<br>')}</p>
-    ${online && !online.host ? '<p class="mini">Waiting for the host…</p>' : `<button id="r-again">${match ? (match.over ? 'New match' : online ? 'Next round' : 'Next round (switch sides)') : world.watch ? 'Watch again' : 'Play again'}</button>`}<button id="r-menu" class="alt">${!online ? 'Menu' : online.host ? 'Back to room' : 'Leave room'}</button><a class="cardquit" href="/">Quit game</a></div>`;
+    ${kit ? '<div class="kit"></div>' : ''}<p class="mini">${world.feed.slice(kit ? -2 : -5).map(f => esc(f.text)).join('<br>')}</p>
+    ${online && !online.host ? '<p class="mini">Waiting for the host…</p>' : `<button id="r-again">${match ? (match.over ? 'New match' : online ? 'Next round' : `Next round: ${match.next}`) : world.watch ? 'Watch again' : 'Play again'}</button>`}<button id="r-menu" class="alt">${!online ? 'Menu' : online.host ? 'Back to room' : 'Leave room'}</button><a class="cardquit" href="/">Quit game</a></div>`;
+  if (kit) { const b = $('r-again'), text = b?.textContent; kitPicker(o.querySelector('.kit'), kit, n => { if (b) { b.disabled = n > 0; b.textContent = n > 0 ? `Pick ${n} more` : text; } }); }
   if ($('r-again')) $('r-again').onclick = () => { o.hidden = true; onAgain(); };
   $('r-menu').onclick = onMenu;
 }
 
 // #212: show only the controls for the device in use (coarse pointer = touch). Rows are [keys, what, device] with device 'k' (keyboard) or 't' (touch).
 export const isTouch = () => typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
-export const CONTROLS = [['W A S D / arrows', 'Move (walk)', 'k'], ['Shift', 'Run. Samurai: keep straight to sprint', 'k'], ['Mouse wheel, PgUp / PgDn', 'Zoom', 'k'], ['Space, F or click', 'Attack', 'k'], ['1 – 9', 'Select ability or item, then click the target', 'k'],
+export const CONTROLS = [['W A S D / arrows', 'Move (walk)', 'k'], ['Shift', 'Run. Samurai: keep straight to sprint', 'k'], ['Mouse wheel, PgUp / PgDn', 'Zoom', 'k'], ['Space, F or click', 'Attack', 'k'], ['1 – 9', 'Use that button. Direct target: then click where', 'k'],
   ['E', 'Interact (context action): climb a ladder, jump down from a roof (landing is noisy)', 'k'], ['Tab', 'Spectate: next player', 'k'], ['Enter', 'Online: type a message to people in earshot', 'k'], ['V or mic button', 'Online: mic on or off', 'k'], ['Mic button', 'Online: mic on or off. People nearby hear you', 't'], ['Esc', 'Cancel selection', 'k'],
-  ['Drag', 'Move. Past the ring: run. Samurai: keep straight to sprint', 't'], ['Pinch', 'Zoom', 't'], ['Double-tap', 'Attack', 't'], ['Icon, then tap', 'Use ability or item on a target', 't'], ['Climb / Jump down button', 'Interact (shown when available)', 't']];
+  ['Drag', 'Move. Past the ring: run. Samurai: keep straight to sprint', 't'], ['Pinch', 'Zoom', 't'], ['Double-tap', 'Attack', 't'], ['Buttons', 'One tap each. Direct target: then tap where', 't'], ['Hold a button', 'Read what it does', 't'], ['Climb / Jump down button', 'Interact (shown when available)', 't']];
 export const HOTKEYS = (touch = isTouch()) => CONTROLS.filter(r => r[2] === (touch ? 't' : 'k'));
-const controlsHint = () => isTouch() ? 'Touch: drag to move, drag past the ring to run, pinch to zoom, double-tap to attack, tap a bottom-bar icon then a target.' : 'Desktop: WASD, Shift run, wheel or PgUp / PgDn zoom, Space, F or click attack, 1-9 slots.';
 
 export function showSettings(settings, onChange) {
   const o = $('overlay'); o.hidden = false;

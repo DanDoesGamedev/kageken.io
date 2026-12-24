@@ -2,7 +2,7 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from '../data.js';
 import { makeWorld, spawn } from '../world.js';
-import { assignLoadout, useConsumable, updateConsumables, inCloud } from '../consumables.js';
+import { kitPool, cleanKit, randomKit, assignLoadout, useConsumable, updateConsumables, inCloud } from '../consumables.js';
 import { updateNoise, noiseMarked, emitNoise } from '../noise.js';
 import { updateCivilian } from '../civilians.js';
 const read = n => JSON.parse(readFileSync(new URL(`../data/${n}.json`, import.meta.url)));
@@ -15,8 +15,12 @@ const civ = (w, x, y) => spawn(w, 'civilian', x, y, { dir: { x: -1, y: 0 }, ai: 
 const res = [], t = (n, r) => res.push([n, r]);
 const run = (w, secs) => { for (let i = 0; i < secs * 30; i++) { w.time += 1 / 30; w.entities.forEach(e => e.ai && e.alive && updateCivilian(w, e, 1 / 30)); updateConsumables(w, 1 / 30); } };
 { const w = mk(), n = ninja(w); assignLoadout(w, n); const c = Object.fromEntries(n.loadout.map(l => [l.id, l.charges]));
-  t('fixed loadout: all eight tools, kunai 3, caltrops 2', n.loadout.length === 8 && c.caltrops === 2 && c.whistle === 1 && c.rope === 1 && c.kunai === 3 && c.disguise === 1 && c.smoke === 1 && c.grapple === 1 && c.noisemaker === 1);
-  const n2 = ninja(w); assignLoadout(w, n2); t('loadout is the same for every ninja', JSON.stringify(n2.loadout) === JSON.stringify(n.loadout)); }
+  t('first round: the fixed three', JSON.stringify(c) === '{"kunai":3,"smoke":1,"disguise":1}');
+  assignLoadout(w, n, ['rope', 'caltrops', 'chat']); t('a pick of three, with its charges', n.loadout.map(l => `${l.id}${l.charges}`).join() === 'rope1,caltrops2,chat5');
+  const bad = [null, 'smoke', [], ['smoke', 'smoke', 'smoke'], ['sword', 7, {}, '__proto__'], ['rope', 'grapple', 'whistle', 'chat', 'kunai']];
+  t('any pick ends as three different real items', bad.every(b => { const k = cleanKit(data, b); return k.length === 3 && new Set(k).size === 3 && k.every(id => kitPool(data).some(s => s.id === id)); }) && cleanKit(data, bad[5]).join() === 'rope,grapple,whistle');
+  t('bots draw three different items', Array.from({ length: 50 }, () => randomKit(w)).every(k => new Set(k).size === 3)); assignLoadout(w, n);
+  const n2 = ninja(w); assignLoadout(w, n2); t('first-round kit is the same for every ninja', JSON.stringify(n2.loadout) === JSON.stringify(n.loadout)); }
 const give = (e, ...ids) => { e.loadout = ids.map(id => ({ id, charges: 3 })); };
 { const w = mk(), n = ninja(w), s = spawn(w, 'samurai', 92, 104); give(n, 'smoke'); n.noise = { id: 'run_soft', r: 8, t: 0 };
   t('smoke cloud 5 s', useConsumable(w, n, 'smoke') && inCloud(w, n) && n.loadout[0].charges === 2);
@@ -30,6 +34,13 @@ const give = (e, ...ids) => { e.loadout = ids.map(id => ({ id, charges: 3 })); }
 { const w = mk(), n = ninja(w), s = spawn(w, 'samurai', 96, 104, { dir: { x: -1, y: 0 } }); give(n, 'kunai'); useConsumable(w, n, 'kunai', { x: 96, y: 104 }); run(w, 1);
   t('still samurai blocks kunai', s.hp === 8);
   s.speed = 4; useConsumable(w, n, 'kunai', { x: 96, y: 104 }); run(w, 1); t('moving samurai takes 1', s.hp === 7); }
+{ // one tap: no aim given
+  const w = mk(), n = ninja(w); give(n, 'kunai', 'noisemaker', 'whistle', 'chat'); useConsumable(w, n, 'kunai'); t('one-tap kunai flies the way you face', w.projectiles[0].dx === 1 && w.projectiles[0].dy === 0);
+  civ(w, 95, 105); useConsumable(w, n, 'kunai'); t('it does not bend to a villager (that would be a tell)', w.projectiles[1].dy === 0);
+  const s = spawn(w, 'samurai', 95, 105.5); useConsumable(w, n, 'kunai'); t('it bends to a samurai nearly ahead', w.projectiles[2].dy > 0.2);
+  s.y = 112; n.loadout[0].charges = 1; useConsumable(w, n, 'kunai'); t('but not to one off to the side', w.projectiles[3].dy === 0);
+  useConsumable(w, n, 'noisemaker'); useConsumable(w, n, 'whistle'); t('one-tap throws land ahead', w.lures[0].x === n.x + T.throw_ahead && w.calls[0].x === n.x + T.throw_ahead);
+  t('fake chat is an item', useConsumable(w, n, 'chat') && n.chatUntil > w.time && !useConsumable(w, n, 'chat')); }
 { const w = mk(), n = ninja(w); give(n, 'kunai'); n.onRoof = true; useConsumable(w, n, 'kunai', { x: 100, y: 104 }); t('kunai from roof wasted', w.projectiles.length === 0 && n.loadout[0].charges === 2); }
 { const w = mk(), n = ninja(w); give(n, 'disguise'); n.markedUntil = 99; n.pingUntil = 99; n.revealTo = { 1: 99 }; const look = n.look;
   useConsumable(w, n, 'disguise'); run(w, 4.9); t('disguise: still channelling at 4.9 s', !!n.channel && n.markedUntil === 99);

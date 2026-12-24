@@ -12,7 +12,7 @@ Inspired by *Hidden in Plain Sight* and *Splinter Cell: Pandora Tomorrow* (Spies
 
 ## The pitch
 
-- **Ninja** look like civilians. They see all round but not far (360°, 14 tiles) and move silently when walking. Each ninja starts with the same kit: kunai ×3 plus one each of disguise, smoke, grapple and noisemaker.
+- **Ninja** look like civilians. They see all round but not far (360°, 14 tiles) and move silently when walking. Round 1 gives every ninja the same three items: kunai ×3, smoke and disguise. From round 2 each ninja picks three.
 - **Samurai** are strong and see further, but only in a narrow cone (110°, 20 tiles), and sprint only in straight lines. A samurai who kills 3 innocents commits **seppuku**.
 - **Target** walks a set route at 0.5× ninja walking speed. Both teams always know where it is.
 - **Vision and fog of war** are the core of the asymmetry.
@@ -83,7 +83,7 @@ Default ratio is **two ninja per samurai** (`ninja_per_samurai` 2 in `data/tunab
 
 | # | Ability | Cooldown | Effect |
 |---|---|---|---|
-| 1 | **Yell (mark)** | 90 s, used on a hit or a miss | Marked ninja is visible to all samurai for 30 s. Marking a civilian does nothing |
+| 1 | **Yell** | 90 s, used on a hit or a miss | One tap: goes to the nearest person in view, shown in brackets. Marked ninja is visible to all samurai for 30 s. Marking a civilian does nothing |
 | 2 | **Direct target** | none | Order the target to stop or move. Off-route, it must return to the route before continuing. Ignored while it cowers |
 | 3 | **Clear area** | 75 s | Nearby civilians flee (each reacts after a random delay of up to 2 s). Ninja who stay are exposed |
 
@@ -95,7 +95,9 @@ Default ratio is **two ninja per samurai** (`ninja_per_samurai` 2 in `data/tunab
 |---|---|---|---|
 | Q | **Dodge roll** | 5 s | First slot. A quick roll of 4 tiles along your facing: slow, fast, slow. No invulnerability and no attacking mid-roll. Samurai who see it know you're a ninja for 5 s |
 
-### Ninja consumables (fixed loadout, the `loadout` row on the ninja in `data/units.json`): kunai ×3, disguise, smoke bomb, grapple, noisemaker ×1 each. More via the shop later (#95)
+### Ninja items
+
+A ninja carries `kit_size` (3) of the items in the ninja's `loadout` row in `data/units.json`. Round 1 is fixed (`first_kit`). From round 2 you pick on the result card, and your last pick is remembered. Bots draw a random three from `bot_kit`. Every item is one tap; thrown ones go the way you face.
 
 Every ability and consumable row in `data/abilities.json` and `data/consumables.json` has `"enabled": true` (#172). Set `false` to remove it from the bar, the loadout and bot use. Cooldown, duration, radius, damage and `charges` (a loadout slot without its own `charges` uses the row's, default 1) are all on the row.
 
@@ -104,7 +106,8 @@ Every ability and consumable row in `data/abilities.json` and `data/consumables.
 | **Smoke bomb** | Stationary cloud for 5 s. Inside it, everyone sees outlines only. Off-screen indicators and target sense don't work on anyone in the cloud |
 | **Grapple** | Climb to the nearest roof or tree branch. Can't be used while under a roof |
 | **Noisemaker** | Civilians (not the target) gather around it. Everyone can see it. Lasts 15 s |
-| **Kunai** | Thrown in a straight horizontal line at slow-to-medium speed, 1 dmg. Samurai can swipe it out of the air or block it. Thrown from a roof, it is wasted. Hits civilians |
+| **Kunai** | Thrown the way you face, in a straight line at slow-to-medium speed, 1 dmg. It bends to a samurai or the target within 23° of that line (`kunai_assist_deg`), never to a villager. Samurai can swipe it out of the air or block it. Thrown from a roof, it is wasted. Hits civilians |
+| **Fake chat** | Look like a villager having a chat. Small noise; villagers nearby may answer. ×5 |
 | **Disguise** | Clothes change: switch to another random civilian look. Takes 5 s, during which the ninja can't move and a progress bar is visible to everyone. Clears an active mark, ping or hit reveal |
 
 **Killing a civilian** pings that ninja to everyone for 10 s and makes nearby civilians flee.
@@ -129,7 +132,7 @@ Seeded JSON chunks are placed along a generated road. The seed picks A and B, an
 |---|---|---|
 | Move | Keyboard (walk by default, hold to run) | Drag (a slow drag walks) |
 | Attack | Hotkey or mouse | Double-tap |
-| Abilities | Hotkeys | Tap the icon in the bottom bar, then tap the target |
+| Abilities and items | Hotkeys, one press | One tap on the button. Only *Direct target* needs a second tap, for the place |
 | Leave roof or branch | Drop anywhere (makes landing noise) | Same |
 | Chat | Text chat | Proximity voice |
 
@@ -149,7 +152,7 @@ Seeded JSON chunks are placed along a generated road. The seed picks A and B, an
 
 ## Menus
 
-- **Tutorial** slides
+- **How to play:** on the title screen: ninja, samurai, target and the basic controls. The text is each unit's `explainer` in `data/units.json`
 - **Bible:** samurai stats and abilities, ninja stats and consumables
 - **Settings:** SFX volume, music volume, controls
 
@@ -210,7 +213,7 @@ Built from the [DDGD.io](https://github.com/DanDoesGamedev/DDGD.io) template. Th
 - **Advanced options (#173):** the menu's *Advanced options* card edits tunables and ability / item rows as JSON (`{"tunables":{"samurai_walk_speed":3.5},"abilities":{"yell":{"cooldown_s":60}}}`), with Apply, Export, Import and Reset. Only existing keys with the same type are accepted (numbers within ±10000) and the whole data set is re-validated before it applies. Saved in the browser and used for every round.
 
 ## v1.3 additions (#251-#273)
-- **Ninja kit**: all eight tools by default (kunai, disguise, smoke, grapple, noisemaker, whistle, caltrops, rope trap) plus Dodge and Fake chat (C). Charges show as pips. The bar wraps to two rows above 8 slots.
+- **Ninja kit**: attack, dodge and three items out of nine (kunai, disguise, smoke, grapple, noisemaker, whistle, caltrops, rope trap, fake chat). Charges show as pips.
 - **Samurai**: new Check ability (reveals a disguised ninja within 3.5 tiles for 10 s).
 - **World**: smaller village (20x6 cells), 100 civilians, house variety with back doors and gaps, props from `data/props.json` (solid and cover flags), rare dogs that bark at ninja.
 - **Events** (all tunables, 0 disables): civilian chat and shouts, a one-time civilian blockade, target stops at houses, noisemakers that also draw the target. Code: `events.js`.
