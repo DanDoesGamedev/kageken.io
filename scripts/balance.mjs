@@ -6,7 +6,7 @@ import { cpus } from 'node:os';
 import { T, data, runRound } from './sim.mjs';
 // --set key=value,key=value overrides tunables for this run only (read at runtime by the sim; unit rows resolved at import keep their values).
 const setArg = process.argv.indexOf('--set'); if (setArg > 0) for (const kv of process.argv[setArg + 1].split(process.argv[setArg + 1].includes(';') ? ';' : ',')) { const [k, v] = kv.split('='); T[k] = JSON.parse(v); }
-// --tier-set hard.bot_fight_min=1,normal.bot_dodge_chance=0.3 overrides a bot level's own settings for this run (#23).
+// --tier-set hard.bot_fight_min=1,normal.bot_evade_chance=0.3 overrides a bot level's own settings for this run (#23).
 const tierArg = process.argv.indexOf('--tier-set'); if (tierArg > 0) for (const kv of process.argv[tierArg + 1].split(',')) { const [k, v] = kv.split('='), [id, key] = k.split('.'); data.bots[id].set[key] = JSON.parse(v); }
 if (!isMainThread) { // worker: run one chunk of rounds
   parentPort.postMessage(workerData.jobs.map(j => ({ n: j.n, ...runRound(j.seed, j.n, 600, workerData.tiers, workerData.round) })));
