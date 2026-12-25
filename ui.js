@@ -23,8 +23,8 @@ export function drawUnitCards(root) {
   }
 }
 // The basic controls for the device in use, for the title screen. Everything else is in Settings and on the buttons themselves.
-const basics = () => (isTouch() ? [['Drag', 'walk. Past the ring: run'], ['Double-tap', 'attack'], ['Buttons', 'one tap. Hold to read about it'], ['Pinch', 'zoom']]
-  : [['W A S D', 'walk. With Shift: run'], ['Space, click', 'attack'], ['Q, 1 \u2013 4', 'other buttons. Hover to read'], ['Wheel', 'zoom']]).map(([k, d]) => `<tr><td><b>${k}</b></td><td>${d}</td></tr>`).join('');
+const basics = () => (isTouch() ? [['Left thumb', 'walk. Past the ring: run'], ['Right thumb', 'look and aim'], ['Swipe right side', 'strike that way'], ['Buttons', 'one tap. Hold to read about it'], ['Pinch', 'zoom']]
+  : [['W A S D', 'walk. With Shift: run'], ['Mouse', 'look and aim. Click: strike'], ['1 \u2013 4', 'other buttons. Hover to read'], ['Wheel', 'zoom']]).map(([k, d]) => `<tr><td><b>${k}</b></td><td>${d}</td></tr>`).join('');
 
 // The item picker on the result card. choice = { title, picks, onPick }. `ready(n)` hears how many are still to pick; onPick gets every complete pick.
 function kitPicker(root, choice, ready) {
@@ -42,14 +42,14 @@ export function showMenu(T, onStart, defaults = {}, adv = null, online = null) {
   const o = $('overlay');
   o.hidden = false;
   o.innerHTML = `<div class="card"><h1>Kageken</h1><p>Hide in the crowd, or tell who is who.</p>
-    ${unitCards()}<table class="keys">${basics()}</table>
+    <div class="cols"><div>${unitCards()}<table class="keys">${basics()}</table><p class="mini turn">Turn your phone sideways to see more.</p></div><div>
     <button id="m-go">Play</button>
     <label>Role <select id="m-role"><option value="random">Random</option><option value="ninja">Ninja</option><option value="samurai">Samurai</option><option value="watch">Watch (bots only)</option></select></label>
     <label>Match <select id="m-wins">${[1, 2, 3].map(n => `<option value="${n}" ${n === (defaults.toWin ?? T.rounds_to_win) ? 'selected' : ''}>Best of ${2 * n - 1}</option>`).join('')}</select></label>
-    <label>Players <select id="m-players">${[4, 5, 6, 7, 8].map(n => `<option ${n === (defaults.players ?? 6) ? 'selected' : ''}>${n}</option>`).join('')}</select></label>
+    <label>Players <select id="m-players">${[2, 3, 4, 5, 6, 7, 8].map(n => `<option ${n === (defaults.players ?? 6) ? 'selected' : ''}>${n}</option>`).join('')}</select></label>
     <label>Bots <select id="m-bots">${Object.values(unitData.bots).map(b => `<option value="${b.id}" title="${b.desc}" ${b.id === (defaults.bots ?? 'easy') ? 'selected' : ''}>${b.label}</option>`).join('')}</select></label>
     <label>Seed <input id="m-seed" value="${defaults.seed ?? Math.random().toString(36).slice(2, 7)}" maxlength="16"></label>
-    ${online ? '<button id="m-online" class="alt">Play online</button>' : ''}${adv ? `<button id="m-adv" class="alt">Advanced options${adv.active() ? ' (custom)' : ''}</button>` : ''}<a class="cardquit" href="/">Quit game</a></div>`;
+    ${online ? '<button id="m-online" class="alt">Play online</button>' : ''}${adv ? `<button id="m-adv" class="alt">Advanced options${adv.active() ? ' (custom)' : ''}</button>` : ''}<a class="cardquit" href="/">Quit game</a></div></div></div>`;
   drawUnitCards(o);
   $('m-role').value = defaults.role ?? 'random';
   const picked = () => ({ role: $('m-role').value, players: +$('m-players').value, seed: $('m-seed').value, toWin: +$('m-wins').value, bots: $('m-bots').value });
@@ -75,9 +75,9 @@ export function showResult(world, cfg, onAgain, onMenu, match = null, online = n
 
 // #212: show only the controls for the device in use (coarse pointer = touch). Rows are [keys, what, device] with device 'k' (keyboard) or 't' (touch).
 export const isTouch = () => typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
-export const CONTROLS = [['W A S D / arrows', 'Move (walk)', 'k'], ['Shift', 'Run. Samurai: keep straight to sprint', 'k'], ['Mouse wheel, PgUp / PgDn', 'Zoom', 'k'], ['Space, F or click', 'Attack', 'k'], ['1 – 9', 'Use that button. Direct target: then click where', 'k'],
+export const CONTROLS = [['W A S D / arrows', 'Move (walk)', 'k'], ['Shift', 'Run. Samurai sprint for as long as they run; a ninja has a short, fast burst', 'k'], ['Mouse wheel, PgUp / PgDn', 'Zoom', 'k'], ['Mouse', 'Look and aim. A ninja\'s body keeps facing the way it walks', 'k'], ['Click, Space or F', 'Attack: the sword goes back, then swings', 'k'], ['1 – 9', 'Use that button. Direct target: then click where', 'k'],
   ['E', 'Interact (context action): climb a ladder, jump down from a roof (landing is noisy)', 'k'], ['Tab', 'Spectate: next player', 'k'], ['Enter', 'Online: type a message to people in earshot', 'k'], ['V or mic button', 'Online: mic on or off', 'k'], ['Mic button', 'Online: mic on or off. People nearby hear you', 't'], ['Esc', 'Cancel selection', 'k'],
-  ['Drag', 'Move. Past the ring: run. Samurai: keep straight to sprint', 't'], ['Pinch', 'Zoom', 't'], ['Double-tap', 'Attack', 't'], ['Buttons', 'One tap each. Direct target: then tap where', 't'], ['Hold a button', 'Read what it does', 't'], ['Climb / Jump down button', 'Interact (shown when available)', 't']];
+  ['Left half', 'Move. Past the ring: run', 't'], ['Right half', 'Look and aim', 't'], ['Pinch', 'Zoom', 't'], ['Quick swipe, right half', 'Attack that way', 't'], ['Buttons', 'One tap each. Direct target: then tap where', 't'], ['Hold a button', 'Read what it does', 't'], ['Climb / Jump down button', 'Interact (shown when available)', 't']];
 export const HOTKEYS = (touch = isTouch()) => CONTROLS.filter(r => r[2] === (touch ? 't' : 'k'));
 
 export function showSettings(settings, onChange) {
@@ -114,17 +114,17 @@ export function updateRouteBar(world) {
 // #98 team banner at round start (team_banner_s), and a small team panel: names and alive / dead only, never positions.
 export function showTeamBanner(world) {
   const el = $('banner'), r = world.player.role, n = world.mates ?? world.entities.filter(e => e.role === r).length - 1; // a joiner is told how many (#18)
-  if (world.watch) { el.innerHTML = '<span class="kick">Bots only</span><span class="big">Watching</span><span class="line">Tab or double-tap: next unit</span>'; el.classList.remove('gone'); clearTimeout(el._t); el._t = setTimeout(() => el.classList.add('gone'), world.T.team_banner_s * 1000); return; }
+  if (world.watch) { el.innerHTML = '<span class="kick">Bots only</span><span class="big">Watching</span><span class="line">Tab or tap: next unit</span>'; el.classList.remove('gone'); clearTimeout(el._t); el._t = setTimeout(() => el.classList.add('gone'), world.T.team_banner_s * 1000); return; }
   el.innerHTML = `<span class="kick">You are</span><span class="big">${r === 'ninja' ? 'Ninja' : 'Samurai'}</span>
     <span class="line">${r === 'ninja' ? 'Kill the target.' : 'Escort the target to B.'}</span><span class="line">${r === 'ninja' ? 'Blend in.' : 'Spot the ninja.'}</span>
-    <span class="chip">${n} teammate${n === 1 ? '' : 's'}</span>`;
+    <span class="chip">${n} teammate${n === 1 ? '' : 's'}</span><span class="line turn">Turn your phone sideways to see more</span>`;
   el.classList.remove('gone'); clearTimeout(el._t); el._t = setTimeout(() => el.classList.add('gone'), world.T.team_banner_s * 1000);
 }
 // #205 death moment: a banner says who killed you and how to keep watching (Tab = next player). Shown once per death.
 export function showDeathBanner(world) {
   const p = world.player, last = world.feed.filter(f => f.victim === p.id).pop(), el = $('banner'), touch = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
   el.innerHTML = `<span class="kick">${last ? esc(last.text) : 'Defeated'}</span><span class="big">You died</span>
-    <span class="line">Now spectating</span><span class="chip">${touch ? 'Double-tap: next player' : 'Tab: next player'}</span>`;
+    <span class="line">Now spectating</span><span class="chip">${touch ? 'Tap: next player' : 'Tab: next player'}</span>`;
   el.classList.remove('gone'); clearTimeout(el._t); el._t = setTimeout(() => el.classList.add('gone'), world.T.death_banner_s * 1000);
 }
 export const teamRows = world => world.roster ?? world.entities.filter(e => e.role === world.player.role).map(e => ({ name: e.name, alive: e.alive }));

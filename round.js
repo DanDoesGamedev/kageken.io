@@ -8,7 +8,7 @@ import { setupEvents } from './events.js';
 
 // Seats per side for n players (#221).
 export function splitSeats(T, n) {
-  const ninjas = Math.max(T.min_per_team, Math.min(n - T.min_per_team, Math.round(n * T.ninja_per_samurai / (1 + T.ninja_per_samurai))));
+  const least = Math.min(T.min_per_team, Math.floor(n / 2)), ninjas = Math.max(least, Math.min(n - least, Math.round(n * T.ninja_per_samurai / (1 + T.ninja_per_samurai))));
   return { ninjas, samurai: n - ninjas };
 }
 // #20 deal sides to the humans of an online round: spread over both sides like the seats are, at least one each side from two humans up; bots take the rest.
@@ -31,7 +31,7 @@ export function setupRound(data, cfg) {
   const T = data.tunables, n = Math.max(T.min_players, Math.min(T.lobby_cap, cfg.players ?? 6));
   // #221: seats split by `ninja_per_samurai` (default 2 = two ninja per samurai), each side at least `min_per_team`; target HP scales with the ninja count (spawnTarget).
   const { ninjas, samurai } = splitSeats(T, n);
-  const village = generateVillage(cfg.seed, data), world = makeWorld(data, village, cfg.seed);
+  const village = generateVillage(cfg.seed, data, n), world = makeWorld(data, village, cfg.seed);
   world.tiers = { ninja: cfg.bots ?? 'easy', samurai: cfg.bots ?? 'easy', ...cfg.tiers }; // #23 bot level per side (rows in data/bots.json); the menu sets both
   const roles = [...Array(ninjas).fill('ninja'), ...Array(samurai).fill('samurai')];
   if (cfg.humans) { for (const h of cfg.humans) roles.splice(roles.indexOf(h.role), 1); roles.unshift(...cfg.humans.map(h => h.role)); } // online: sides are already dealt (dealSides); bots get what is left

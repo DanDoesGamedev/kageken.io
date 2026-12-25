@@ -2,7 +2,7 @@
 // input: { x, y } direction in -1..1, run: bool, interact: bool (edge-triggered by caller; runs the best available context action)
 
 export function makePlayer(unit, village) {
-  return { unit, x: village.A.x + 2, y: village.A.y, dir: { x: 1, y: 0 }, straightT: 0, sprinting: false,
+  return { unit, x: village.A.x + 2, y: village.A.y, dir: { x: 1, y: 0 }, runT: 0, sprinting: false,
            onRoof: false, speed: 0, events: [] };
 }
 
@@ -20,31 +20,28 @@ export function solidAt(x, y, village, T) {
   return false;
 }
 
-// #171 dodge roll position: ease in-out (slow, fast, slow) over roll.dur; stops at walls. Input is ignored while rolling.
-export const rollEase = u => (1 - Math.cos(Math.PI * Math.min(1, Math.max(0, u)))) / 2;
-function stepRoll(p, dt, village, T) {
-  p.vx = 0; p.vy = 0;
-  const r = p.roll, prev = rollEase(r.t / r.dur); r.t += dt; const k = rollEase(r.t / r.dur), d = (k - prev) * r.dist;
-  const nx = p.x + r.dx * d, ny = p.y + r.dy * d;
-  if (p.onRoof || !solidAt(nx, ny, village, T)) { p.x = Math.max(0, Math.min(village.width, nx)); p.y = Math.max(0, Math.min(village.height, ny)); } else r.t = r.dur; // hit a wall: roll ends
-  p.speed = dt > 0 ? Math.abs(d) / dt : 0; p.sprinting = false; p.straightT = 0;
-  if (r.t >= r.dur) { p.roll = null; p.speed = 0; }
+// Sprint: a unit with `sprint_s` has that many seconds of it (p.wind). Run dry and it only walks until a quarter is back; it refills over `sprint_refill_s` while not running.
+export const windLeft = p => p.unit.sprint_s ? Math.max(0, Math.min(1, (p.wind ?? p.unit.sprint_s) / p.unit.sprint_s)) : 1;
+function breathe(p, wants, dt) {
+  const u = p.unit; if (!u.sprint_s) return wants;
+  p.wind ??= u.sprint_s; const run = wants && !p.winded;
+  if (run) { p.wind -= dt; if (p.wind <= 0) { p.wind = 0; p.winded = true; } }
+  else { p.wind = Math.min(u.sprint_s, p.wind + dt * u.sprint_s / u.sprint_refill_s); if (p.wind >= u.sprint_s / 4) p.winded = false; }
+  return run;
 }
 
+// input.look = where the player points (kept as p.pointing; p.look is the colour of the clothes) (unit vector) or null. Units with `faces_look` turn to it at once. A ninja does not: a body that walks one way and faces another would give it away in the crowd, so its look only aims.
 export function step(p, input, dt, village, T) {
-  if (p.roll) { stepRoll(p, dt, village, T); return; }
   const len = Math.hypot(input.x, input.y);
   const moving = len > 0;
-  const u = p.unit;
+  const u = p.unit; p.pointing = input.look ?? null;
+  const run = breathe(p, moving && !!input.run, dt);
   if (moving) {
     const dx = input.x / len, dy = input.y / len;
-    // Samurai sprint: straight lines only. The heading is compared with where the straight run started (#175), so a slow curve ends it too.
-    const h = p.straightDir ?? p.dir, turned = Math.acos(Math.max(-1, Math.min(1, dx * h.x + dy * h.y))) * 180 / Math.PI > T.samurai_sprint_turn_deg;
-    if (turned || !p.straightDir) p.straightDir = { x: dx, y: dy };
-    p.straightT = turned ? 0 : p.straightT + dt;
     p.dir = { x: dx, y: dy };
-    p.sprinting = !!(input.run && u.sprint_speed && p.straightT >= T.samurai_sprint_delay_s);
-    p.speed = (p.sprinting ? u.sprint_speed : input.run ? u.run_speed : u.walk_speed) * (p.speedMult ?? u.speed_mult ?? 1) * (p.slowMult ?? 1); // speedMult: debug command (#118)
+    p.runT = run ? (p.runT ?? 0) + dt : 0;
+    p.sprinting = !!(run && (u.sprint_speed ? p.runT >= T.samurai_sprint_delay_s : u.sprint_s)); // samurai: after a short run-up, for as long as they keep running
+    p.speed = (run && u.sprint_speed && p.sprinting ? u.sprint_speed : run ? u.run_speed : u.walk_speed) * (p.speedMult ?? u.speed_mult ?? 1) * (p.slowMult ?? 1); // speedMult: debug command (#118)
     const nx = p.x + dx * p.speed * dt, ny = p.y + dy * p.speed * dt;
     const free = (x, y) => p.onRoof || !solidAt(x, y, village, T);
     if (free(nx, ny)) { p.x = nx; p.y = ny; }
@@ -52,7 +49,7 @@ export function step(p, input, dt, village, T) {
     else if (free(p.x, ny)) p.y = ny;
     p.vx = dx * p.speed; p.vy = dy * p.speed; // last real velocity, for the slide below
   } else {
-    p.straightT = 0; p.straightDir = null; p.sprinting = false; p.speed = 0;
+    p.runT = 0; p.sprinting = false; p.speed = 0;
     // #197: stopping (no input, rooted for a swing, channelling) is a sharp slide, not a freeze: the last velocity bleeds off at `slide_decel` tiles/s². Speed stays 0 so a slide makes no footstep noise.
     const s = Math.hypot(p.vx ?? 0, p.vy ?? 0);
     if (s > 0) {
@@ -61,6 +58,7 @@ export function step(p, input, dt, village, T) {
       if (free(nx, ny)) { p.x = nx; p.y = ny; } else if (free(nx, p.y)) p.x = nx; else if (free(p.x, ny)) p.y = ny; else { p.vx = 0; p.vy = 0; }
     }
   }
+  if (p.pointing && u.faces_look) p.dir = { ...p.pointing };
   p.x = Math.max(0, Math.min(village.width, p.x)); p.y = Math.max(0, Math.min(village.height, p.y));
 
   if (input.interact) {

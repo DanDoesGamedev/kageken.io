@@ -1,7 +1,7 @@
 // Level events and world effects that are not one unit's AI: traps (#254), civilian blockade (#271), target house stops (#272), dogs (#260).
 // All chances and sizes are tunables; setting a chance or count to 0 disables the event, so a level config can toggle each. Pure (no DOM).
 import { spawn, living } from './world.js';
-import { emitNoise } from './noise.js';
+import { damage } from './combat.js';
 import { pointAt } from './target.js';
 
 const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
@@ -38,20 +38,14 @@ const disperse = world => {
   for (const m of b.members) if (m.alive && m.ai.state === 'block') { m.ai.delay = world.rand() * 0.6; m.ai.from = { x: b.x, y: b.y }; m.ai.state = 'scared'; }
 };
 export const blockadeHolds = world => world.blockade && (world.blockade.state === 'forming' || world.blockade.state === 'holding');
-// A samurai yell near the blockade (human yells call this; bots use it from updateEvents).
-export function yellAtBlockade(world, user) {
-  const b = world.blockade; if (!b || b.state !== 'holding' || dist(user, b) > world.T.blockade_yell_range) return false;
-  disperse(world); return true;
-}
-
 export function updateEvents(world, dt) {
   const T = world.T, now = world.time;
   world.calls = (world.calls ?? []).filter(k => now - k.t < 3);
   world.traps = (world.traps ?? []).filter(k => k.until > now && !k.used);
   // traps: only samurai trigger them
   for (const tr of world.traps) for (const e of living(world, x => x.role === 'samurai' && !x.onRoof)) if (dist(e, tr) <= tr.r) {
-    if (tr.kind === 'slow') e.slowUntil = now + T.caltrop_slow_s;
-    else if (tr.kind === 'root') { e.swingUntil = Math.max(e.swingUntil ?? 0, now + T.rope_root_s); e.roll = null; tr.used = true; }
+    if (tr.kind === 'slow') { e.slowUntil = now + T.caltrop_slow_s; if (!(tr.cut ??= new Set()).has(e.id)) { tr.cut.add(e.id); damage(world, e, T.caltrop_dmg, null); } } // the spikes hurt once per patch
+    else if (tr.kind === 'root' && !tr.used) { e.stunUntil = now + T.rope_root_s; e.swingUntil = Math.max(e.swingUntil ?? 0, e.stunUntil); e.windup = null; tr.used = true; damage(world, e, T.rope_dmg, null); } // down on the ground: no moving, no sword
   }
   for (const e of world.entities) if (e.alive && e.slowUntil !== undefined) e.slowMult = e.slowUntil > now ? T.caltrop_slow : 1;
   const b = world.blockade; if (!b || b.state === 'done') return;
@@ -67,13 +61,6 @@ export function updateEvents(world, dt) {
     if (b.members.length < 2) { disperse(world); return; } // scared away
     if (b.state === 'forming' && now - b.formAt >= T.blockade_form_s) b.state = 'holding'; // full size
     if (now - b.formAt > T.blockade_max_s) { disperse(world); return; } // failsafe so a round never hangs on it
-    if (b.state === 'holding') {
-      const sam = living(world, e => e.role === 'samurai' && e.bot && dist(e, b) <= T.blockade_yell_range).sort((p, q) => dist(p, b) - dist(q, b))[0];
-      if (!sam) b.yellAt = 0;
-      else {
-        const [d0, d1] = T.blockade_yell_delay_s; if (!b.yellAt) b.yellAt = now + d0 + world.rand() * (d1 - d0);
-        if (now >= b.yellAt) { sam.yellAt = now; sam.yellDir = Math.atan2(b.y - sam.y, b.x - sam.x); emitNoise(world, sam, 'samurai_voice'); disperse(world); }
-      }
-    }
+    if (living(world, e => e.role === 'samurai' && dist(e, b) <= T.blockade_part_dist).length) disperse(world); // villagers make way for any samurai
   }
 }

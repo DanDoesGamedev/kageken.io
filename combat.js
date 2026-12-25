@@ -14,11 +14,23 @@ export const isBackstab = (T, attacker, victim) => angleBetween(victim.dir.x, vi
 export const isBlocking = (T, victim, fromX, fromY) =>
   victim.alive && victim.unit.can_block && victim.speed === 0 && angleBetween(victim.dir.x, victim.dir.y, fromX - victim.x, fromY - victim.y) <= T.block_deg;
 
+// An attack starts with a wind-up (`sword_windup_s`): the sword goes back, the feet are planted and the direction is fixed, so the other side can see it coming. updateSwings lands it.
 export function attack(world, a, aim = null) {
+  const T = world.T, now = world.time;
+  if (!a.alive || !a.unit.sword_dmg || a.windup || now < (a.cd.attack ?? 0) || now < (a.stunUntil ?? 0)) return false;
+  const to = aim ? { x: aim.x - a.x, y: aim.y - a.y } : a.pointing, d = to ? Math.hypot(to.x, to.y) : 0; if (d > 0.01) a.dir = { x: to.x / d, y: to.y / d };
+  a.windup = { at: now, hit: now + T.sword_windup_s }; a.cd.attack = a.windup.hit + T.attack_cooldown_s; a.swingUntil = a.windup.hit + T.attack_root_s; // rooted from the wind-up to the end of the swing (#54)
+  a.vx = a.vy = 0; // planted at once: sliding on from a sprint would carry the swing past whoever it is for
+  a.armedAt = now; a.smokedAt = undefined; // the sword is out: no longer hidden by smoke
+  return true;
+}
+// Lands every swing whose wind-up is over. `judge(attacker, f)` lets the online host test hits against what the attacker saw.
+export function updateSwings(world, judge = (a, f) => f()) {
+  for (const a of world.entities) if (a.windup && (!a.alive || world.time >= a.windup.hit)) { if (a.alive) judge(a, () => strike(world, a)); a.windup = null; }
+}
+function strike(world, a) {
   const T = world.T, u = a.unit;
-  if (!a.alive || !u.sword_dmg || a.roll || world.time < (a.cd.attack ?? 0)) return false; // no attacks mid dodge roll (#171)
-  if (aim) { const d = Math.hypot(aim.x - a.x, aim.y - a.y); if (d > 0.01) a.dir = { x: (aim.x - a.x) / d, y: (aim.y - a.y) / d }; }
-  a.cd.attack = world.time + T.attack_cooldown_s; a.attackUntil = world.time + T.attack_flash_s; a.swingUntil = world.time + T.attack_root_s; a.swipeAt = world.time; a.armedAt = world.time; // rooted while swinging (#54); swipeAt drives the arc (#62)
+  a.attackUntil = world.time + T.attack_flash_s; a.swipeAt = world.time; a.armedAt = world.time; // swipeAt drives the arc (#62)
   emitNoise(world, a, 'combat');
   for (const v of world.entities) {
     if (v === a || !v.alive || v.role === 'dog' || v.onRoof !== a.onRoof) continue;
@@ -31,7 +43,6 @@ export function attack(world, a, aim = null) {
     if (isBlocking(T, v, a.x, a.y)) { blocked(world, v, a.x, a.y); continue; }
     damage(world, v, dmg, a);
   }
-  return true;
 }
 
 // #60: a blocked hit flashes a shield toward the attacker and queues a sound hook for #28 (world.sfx).
@@ -42,6 +53,7 @@ export function blocked(world, v, fromX, fromY) {
 
 export function damage(world, v, dmg, by) {
   if (!v.alive) return;
+  if (by?.role === 'ninja' && v.role === 'target') dmg *= world.T.ninja_target_mult; // sword and kunai alike
   v.hp -= dmg; v.hitAt = world.time; v.hitDir = by ? Math.atan2(v.y - by.y, v.x - by.x) : 0; // which way the blow went: the spray flies that way
   if (by?.role === 'samurai' && v.role === 'ninja') { v.cut = true; v.bleedUntil = world.time + world.T.bleed_s; }
   if (v.role === 'target') v.hurtAt = world.time;
@@ -50,7 +62,6 @@ export function damage(world, v, dmg, by) {
 }
 
 // #83: a revealed ninja stays revealed while any living samurai can see it.
-// #111: a ninja within proximity_reveal_radius of any samurai is shown to all samurai, fading noise_mark_fade_s after.
 // #178 reveals are per samurai (`revealTo` / `nearTo`: samurai id -> until). A samurai knows only what it could sense.
 export const revealedTo = (world, viewer, e) => viewer.role === 'samurai' && ((e.revealTo?.[viewer.id] ?? 0) > world.time || (e.nearTo?.[viewer.id] ?? 0) > world.time);
 export const isRevealed = (world, e) => [...Object.values(e.revealTo ?? {}), ...Object.values(e.nearTo ?? {})].some(u => u > world.time);
@@ -65,9 +76,7 @@ export function updateReveals(world) {
   for (const n of world.entities) {
     if (!n.alive || n.role !== 'ninja') continue;
     for (const s of sam) {
-      if (n.roll && canSee(world, s, n)) n.nearTo[s.id] = Math.max(n.nearTo[s.id] ?? 0, n.roll.at + n.roll.reveal_s); // #171 a samurai that sees the roll knows it is a ninja for reveal_s (not refreshed by watching, unlike a hit)
       if ((n.revealTo[s.id] ?? 0) > world.time && canSee(world, s, n)) n.revealTo[s.id] = world.time + T.hit_reveal_s; // each samurai refreshes its own while it watches
-      if (s.onRoof === n.onRoof && Math.hypot(s.x - n.x, s.y - n.y) <= T.proximity_reveal_radius) n.nearTo[s.id] = Math.max(n.nearTo[s.id] ?? 0, world.time + T.noise_mark_fade_s); // only the samurai that is that close
     }
   }
 }

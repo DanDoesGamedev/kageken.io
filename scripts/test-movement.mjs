@@ -1,4 +1,4 @@
-// Usage: node scripts/test-movement.mjs  — samurai win straights, ninja win corners.
+// Usage: node scripts/test-movement.mjs — samurai win the long run, ninja the short burst.
 import { readFileSync } from 'node:fs';
 import { resolve } from '../data.js';
 import { generateVillage } from '../village.js';
@@ -16,10 +16,9 @@ function run(unit, pathFn, secs) {
   return Math.hypot(p.x - 5, p.y - 5);
 }
 const straight = () => ({ x: 1, y: 0, run: true });
-const zig = t => ({ x: Math.floor(t * 2) % 2 ? 1 : 0, y: Math.floor(t * 2) % 2 ? 0 : 1, run: true }); // turn every 0.5 s
 const ok = [
-  ['straight: samurai > ninja', run('samurai', straight, 5) > run('ninja', straight, 5)],
-  ['corners: ninja > samurai', run('ninja', zig, 5) > run('samurai', zig, 5)],
+  ['straight: samurai > ninja', run('samurai', straight, 7) > run('ninja', straight, 7)],
+  ['a short burst: ninja > samurai', run('ninja', straight, 2) > run('samurai', straight, 2)],
   ['walk is slower than run', (() => { const p = makePlayer(units.ninja, v); step(p, { x: 1, y: 0 }, 1 / 60, v, T); return p.speed < units.ninja.run_speed; })()],
 ];
 { const vv = generateVillage('t', data), b = vv.buildings.find(x => x.ladders.length), l = b.ladders[0], p = makePlayer(units.ninja, vv);
@@ -28,13 +27,11 @@ const ok = [
   const q = makePlayer(units.ninja, vv); q.x = 1; q.y = 1;
   ok.push(['E at a ladder offers climb and climbs', near === 'climb' && up], ['E on a roof offers drop and drops', onRoofAct === 'drop' && !p.onRoof],
     ['no action away from ladders', availableInteract(q, vv, T) === null], ['priority order comes from tunables', availableInteract({ onRoof: true }, vv, { ...T, interact_priority: ['climb', 'drop'] }) === 'drop']); }
-{ // #175 sprint is straight lines only: a slow curve (small turn each frame) ends it once the heading drifts past samurai_sprint_turn_deg
-  const p = makePlayer(units.samurai, v); p.x = 5; p.y = 5; let sprintedStraight = false, stillSprinting = false;
-  for (let t = 0; t < 1.5; t += 1 / 60) { step(p, { x: 1, y: 0, run: true }, 1 / 60, v, T); sprintedStraight ||= p.sprinting; }
-  const deg = T.samurai_sprint_turn_deg + 10, steps = 120;
-  let broke = false; for (let i = 1; i <= steps; i++) { const a = deg * i / steps * Math.PI / 180; step(p, { x: Math.cos(a), y: Math.sin(a), run: true }, 1 / 60, v, T); broke ||= !p.sprinting; }
-  stillSprinting = !broke;
-  ok.push(['sprint starts on a straight', sprintedStraight], ['slow curve past the turn limit ends the sprint', !stillSprinting]); }
+{ // samurai sprint: after a short run-up, for as long as they keep running, round corners too; and their body turns to where they look
+  const p = makePlayer(units.samurai, v); p.x = 40; p.y = 40; const go = (s, f) => { let all = true; for (let t = 0; t < s; t += 1 / 60) { step(p, { ...f(t), run: true }, 1 / 60, v, T); all &&= p.sprinting; } return all; };
+  go(T.samurai_sprint_delay_s, straight); ok.push(['samurai sprint after a run-up', p.sprinting && p.speed === units.samurai.sprint_speed], ['...without end, whichever way they turn', go(20, t => ({ x: Math.cos(t * 3), y: Math.sin(t * 3) }))]);
+  step(p, { x: 1, y: 0, look: { x: 0, y: -1 } }, 1 / 60, v, T); ok.push(['a samurai faces where it looks, not where it walks', p.dir.y === -1 && p.vx > 0]);
+  const n = makePlayer(units.ninja, v); step(n, { x: 1, y: 0, look: { x: 0, y: -1 } }, 1 / 60, v, T); ok.push(['a ninja keeps facing the way it walks, like villagers', n.dir.x === 1 && n.pointing.y === -1 && n.look === undefined]); }
 { // #197 a stop is a sharp slide, not a freeze: the body keeps moving a little, silently, then rests; walls still stop it
   const v = generateVillage('slide', { tunables: T, chunks: Object.fromEntries(read('chunks').map(c => [c.id, resolve(c, T)])) }); v.buildings = [];
   const p = makePlayer(units.ninja, v); p.x = 60; p.y = 40; for (let i = 0; i < 10; i++) step(p, { x: 1, y: 0, run: true }, 0.05, v, T);

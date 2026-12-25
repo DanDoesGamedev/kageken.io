@@ -71,7 +71,7 @@ export function createLobby({ T, data, version, onBack, game }) {
     const c = state.cfg, h = net.host, botN = Math.max(0, c.players - state.players.length), matches = [1, 2, 3].map(n => [n, `${2 * n - 1} round${n > 1 ? 's' : ''}`]), levels = Object.values(data.bots).map(b => [b.id, b.label]);
     const seats = state.players.map(p => `<li><b>${esc(p.name)}</b><span>${[p.id === me && 'you', p.id === 'host' && 'host'].filter(Boolean).join(' · ')}</span></li>`).join('') + (botN ? `<li class="bot"><b>${botN} bot${botN === 1 ? '' : 's'}</b><span>${esc(data.bots[c.bots]?.label ?? '')}</span></li>` : '');
     card(`<h1>Room</h1><p class="roomcode" aria-label="Room code ${net.code.split('').join(' ')}">${net.code}</p><button id="o-copy" class="alt">Copy invite link</button><ul class="seats">${seats}</ul>
-      ${h ? `<label>Players <select id="o-players">${options([4, 5, 6, 7, 8].filter(n => n >= state.players.length).map(n => [n, n]), c.players)}</select></label>
+      ${h ? `<label>Players <select id="o-players">${options([2, 3, 4, 5, 6, 7, 8].filter(n => n >= state.players.length).map(n => [n, n]), c.players)}</select></label>
       <label>Bots <select id="o-bots">${options(levels, c.bots)}</select></label><label>Match <select id="o-wins">${options(matches, c.toWin)}</select></label><button id="o-start">Start</button>`
       : `<p class="mini">${c.players} players · ${esc(data.bots[c.bots]?.label ?? '')} bots · ${2 * c.toWin - 1} round${c.toWin > 1 ? 's' : ''}. ${state.phase === 'play' ? 'A round is being played: you join the next one.' : 'Waiting for the host to start.'}</p>`}
       <button id="o-leave" class="alt">Leave room</button>`);

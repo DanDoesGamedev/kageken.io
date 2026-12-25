@@ -2,17 +2,16 @@
   {
     "id": "yell",
     "enabled": true,
-    "desc": "Marks the nearest person you can see, the one in brackets. A ninja shows to all samurai for 30 s; a villager is unaffected.",
-    "use": "One tap. With nobody in view it is not used up.",
+    "desc": "Villagers within 10 tiles walk away, and every ninja within 10 tiles is marked for all samurai for 4 s.",
+    "use": "One tap.",
     "name": "Yell",
-    "cooldown_s": 90,
-    "cooldown_on_miss": true,
-    "effect": "mark",
+    "cooldown_s": 45,
+    "effect": "yell",
     "duration": "mark_duration_s",
-    "targets": "ninja",
     "anim": {
       "kind": "shout"
-    }
+    },
+    "max_delay_s": 1
   },
   {
     "id": "direct_target",
@@ -29,52 +28,6 @@
     ],
     "anim": {
       "kind": "order"
-    }
-  },
-  {
-    "id": "dodge",
-    "enabled": true,
-    "desc": "Quick 4-tile roll along your facing: slow, fast, slow. No invulnerability. Samurai who see it know you're a ninja for 5 s.",
-    "use": "Press Q or tap the slot. Can't attack mid-roll.",
-    "name": "Dodge roll",
-    "cooldown_s": 5,
-    "effect": "dodge",
-    "distance": "dodge_distance",
-    "duration_s": "dodge_s",
-    "reveal_s": "dodge_reveal_s",
-    "slot": "first",
-    "key": "Q",
-    "anim": {
-      "kind": "puff",
-      "s": 0.35
-    }
-  },
-  {
-    "id": "clear_area",
-    "enabled": true,
-    "desc": "Nearby civilians flee. Ninja who stay are exposed.",
-    "use": "Tap the slot. Fires at once.",
-    "name": "Clear area",
-    "cooldown_s": 75,
-    "effect": "flee",
-    "radius": 12,
-    "max_delay_s": 2,
-    "anim": {
-      "kind": "ring",
-      "s": 0.9
-    }
-  },
-  {
-    "id": "inspect",
-    "enabled": true,
-    "name": "Check",
-    "desc": "Look closely at the nearest person, within 3 tiles. A ninja is revealed to you for 10 s; a villager is just a villager.",
-    "use": "One tap, standing close.",
-    "cooldown_s": 8,
-    "effect": "inspect",
-    "anim": {
-      "kind": "ring",
-      "s": 0.5
     }
   }
 ]

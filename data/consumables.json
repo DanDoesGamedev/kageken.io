@@ -2,7 +2,7 @@
   {
     "id": "smoke",
     "enabled": true,
-    "desc": "Cloud for 5 s. Inside it everyone is an outline; marks, arrows and target sense don't work.",
+    "desc": "A wall of smoke for 5 s. Samurai cannot see in, out or through. You stay invisible for 1 s after leaving it, then fade back in.",
     "use": "One tap. Drops at your feet.",
     "name": "Smoke bomb",
     "effect": "cloud",
@@ -30,7 +30,7 @@
     "id": "noisemaker",
     "enabled": true,
     "desc": "Villagers and the target gather around it for 15 s. Everyone can see it.",
-    "use": "One tap. Lands 9 tiles ahead of you.",
+    "use": "One tap. Lands 9 tiles away, the way you point.",
     "name": "Noisemaker",
     "effect": "lure",
     "duration": "noisemaker_duration_s",
@@ -43,8 +43,8 @@
   {
     "id": "kunai",
     "enabled": true,
-    "desc": "Thrown knife, 1 damage. Samurai can block or swipe it. Wasted from a roof.",
-    "use": "One tap. Flies the way you face, and bends to a samurai or the target if one is nearly ahead.",
+    "desc": "Thrown knife, 1 damage, 2 to the target. Samurai can block or swipe it. Wasted from a roof.",
+    "use": "One tap. Flies the way you point, and bends to a samurai or the target if one is nearly ahead.",
     "name": "Kunai",
     "effect": "projectile",
     "damage": 1,
@@ -77,28 +77,14 @@
     }
   },
   {
-    "id": "whistle",
-    "enabled": true,
-    "name": "Whistle",
-    "effect": "whistle",
-    "radius": 24,
-    "desc": "Samurai who hear it go to look. Draws them away from you.",
-    "use": "One tap. Sounds 9 tiles ahead of you.",
-    "charges": 1,
-    "anim": {
-      "kind": "ring",
-      "s": 0.7
-    }
-  },
-  {
     "id": "caltrops",
     "enabled": true,
     "name": "Caltrops",
     "effect": "trap",
     "trap": "slow",
-    "radius": 1.6,
-    "duration": 20,
-    "desc": "Spikes at your feet for 20 s. A samurai who steps on them is slowed for 3 s. Only ninja can see them.",
+    "radius": 2.5,
+    "duration": 30,
+    "desc": "Spikes at your feet for 30 s. A samurai who steps on them is hurt (1) and slowed to a crawl for 4 s. Only ninja see them.",
     "use": "One tap. Drops at your feet.",
     "charges": 2,
     "anim": {
@@ -112,9 +98,9 @@
     "name": "Rope trap",
     "effect": "trap",
     "trap": "root",
-    "radius": 1.2,
-    "duration": 25,
-    "desc": "A trip rope at your feet for 25 s. The first samurai through is rooted for a moment. One use. Only ninja can see it.",
+    "radius": 1.8,
+    "duration": 40,
+    "desc": "A trip rope at your feet for 40 s. The first samurai through falls: hurt (1), and no moving or striking for 2.5 s. Only ninja see it.",
     "use": "One tap. Drops at your feet.",
     "charges": 1,
     "anim": {

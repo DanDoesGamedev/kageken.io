@@ -17,8 +17,8 @@
     "ambush": false,
     "set": {
       "bot_lead_on_ping": true,
-      "bot_dodge_chance": 0.5,
-      "bot_smoke_strike": 0.15
+      "bot_smoke_strike": 0.15,
+      "bot_evade_chance": 0.5
     }
   },
   {
@@ -31,9 +31,9 @@
     "set": {
       "bot_lead_on_ping": true,
       "bot_yell_on_ping": true,
-      "bot_dodge_chance": 0.8,
       "bot_ambush_lead": 30,
-      "bot_smoke_strike": 0.33
+      "bot_smoke_strike": 0.33,
+      "bot_evade_chance": 0.8
     }
   }
 ]

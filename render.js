@@ -1,7 +1,6 @@
-import { canSee, insideBuilding, rayReach } from './vision.js';
+import { inCloud, smokeAlpha, smokeHides, smokeReach, canSee, insideBuilding, rayReach } from './vision.js';
 import { noiseMarked } from './noise.js';
-import { inCloud } from './consumables.js';
-import { focusOf } from './abilities.js';
+import { windLeft } from './player.js';
 import { bodyR } from './world.js';
 import { revealedTo } from './combat.js';
 // Drawing. Reads world state; never changes it.
@@ -17,7 +16,9 @@ export function draw(ctx, canvas, world, cam, input) {
   const { shown, dying } = shownTo(world, p);
   for (const e of dying) drawDeath(ctx, world, e);
   for (const e of shown) if (!e.onRoof) drawFacingCone(ctx, world, e);
-  for (const e of shown) if (!e.onRoof) drawEntity(ctx, world, e, inCloud(world, e));
+  if (p.role === 'ninja') drawTraps(ctx, world);
+  for (const e of shown) drawWindup(ctx, world, e);
+  for (const e of shown) if (!e.onRoof) drawBody(ctx, world, e, p);
   for (const k of world.projectiles) { ctx.strokeStyle = T.ink; ctx.lineWidth = 0.2; ctx.beginPath(); ctx.moveTo(k.x, k.y); ctx.lineTo(k.x - k.dx, k.y - k.dy); ctx.stroke(); }
   for (const b of v.buildings) { // roofs hide interiors unless the viewer is inside or a door is open
     if (b === inside || b.doors.some(dr => dr.open)) continue;
@@ -26,11 +27,10 @@ export function draw(ctx, canvas, world, cam, input) {
     drawWindows(ctx, T, b);
   }
   for (const e of shown) if (e.onRoof) drawFacingCone(ctx, world, e);
-  for (const e of shown) if (e.onRoof) drawEntity(ctx, world, e, inCloud(world, e));
+  for (const e of shown) if (e.onRoof) drawBody(ctx, world, e, p);
   if (p.role === 'samurai') for (const e of shown) if ((e.sus?.[p.id] ?? 0) > 0.08) drawSuspicion(ctx, world, e, e.sus[p.id]);
   for (const e of shown) if (e.chatUntil > world.time) drawChat(ctx, world, e);
   for (const e of world.entities) if (e.alive && e.role === 'dog' && e.barkAt !== undefined) drawBark(ctx, world, e, p);
-  if (p.role === 'ninja') for (const tr of world.traps ?? []) { ctx.save(); ctx.globalAlpha = T.trap_hint_alpha; ctx.strokeStyle = T.ink; ctx.lineWidth = 0.12; ctx.setLineDash([0.25, 0.25]); ctx.beginPath(); ctx.arc(tr.x, tr.y, tr.r, 0, 7); ctx.stroke(); ctx.restore(); } // only ninja see traps
   for (const e of shown) if (e.role === 'civilian' && (e.ai?.state === 'scared' || e.ai?.state === 'flee')) drawPanic(ctx, world, e);
   if (world.debug?.ai && !world.online) for (const e of shown) if (e.bot && e.role === 'samurai' && e.aiState) drawAiState(ctx, world, e); // #91 debug overlay
   for (const c of world.clouds) { ctx.fillStyle = 'rgba(120,120,120,0.55)'; ctx.beginPath(); ctx.arc(c.x, c.y, c.r, 0, 7); ctx.fill(); }
@@ -44,8 +44,8 @@ export function draw(ctx, canvas, world, cam, input) {
   for (const f of world.fx) if (world.time - f.at < f.s && (canSee(world, p, f) || Math.hypot(f.x - p.x, f.y - p.y) < 1)) drawFx(ctx, world, f);
   if (p === world.player && p.alive) drawCooldowns(ctx, world, p);
   for (const e of shown) if (isTeammate(p, e)) drawNameplate(ctx, world, e);
-  const focus = focusOf(world, p); if (focus) drawReticle(ctx, world, focus);
-  drawMarkFail(ctx, world, p);
+  for (const e of probesFor(p, shown)) drawProbe(ctx, world, e);
+  if (p === world.player) drawAim(ctx, world, p);
   for (const [e, k] of marks) drawRing(ctx, world, e, k);
   for (const [e, k] of marks) if (k === 'mark') drawMarkTimer(ctx, world, e);
   if (p.markedUntil > world.time && p.role === 'ninja') drawMarkTimer(ctx, world, p); // #59: a ninja sees its own mark
@@ -56,27 +56,32 @@ export function draw(ctx, canvas, world, cam, input) {
 // The touch stick and the status line (screen space).
 export function drawStick(ctx, canvas, world, input, halo = 0) { // halo: paper outline in px, for text over the 3D scene
   const T = world.T, p = world.view, v = world.village, d = devicePixelRatio;
-  if (input.joy) {
-    const j = input.joy; ctx.strokeStyle = T.ink; ctx.lineWidth = 2 * d; ctx.globalAlpha = 0.5;
-    // Inside the ring walks, past it runs. The ring says so, turns red while you run, and for units that sprint it fills up as you hold a straight line.
-    const R = T.touch_run_px * d, x = j.ox * d, y = j.oy * d, live = p === world.player && p.alive, run = live && Math.hypot(j.px - j.ox, j.py - j.oy) > T.touch_run_px, can = run && p.unit.sprint_speed, build = can ? Math.min(1, (p.straightT ?? 0) / T.samurai_sprint_delay_s) : 0;
-    if (run) { ctx.globalAlpha = 0.12; ctx.fillStyle = T.accent; ctx.beginPath(); ctx.arc(x, y, R, 0, 7); ctx.fill(); ctx.globalAlpha = 0.9; ctx.strokeStyle = T.accent; }
-    ctx.beginPath(); ctx.arc(x, y, R, 0, 7); ctx.stroke();
-    if (build) { ctx.lineWidth = 6 * d; ctx.beginPath(); ctx.arc(x, y, R, -Math.PI / 2, -Math.PI / 2 + build * Math.PI * 2); ctx.stroke(); }
-    ctx.globalAlpha = 0.85; ctx.fillStyle = T.accent; ctx.beginPath(); ctx.arc(j.px * d, j.py * d, 16 * d, 0, 7); ctx.fill(); ctx.globalAlpha = 1;
-    if (live) { ctx.font = `bold ${12 * d}px system-ui`; ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic'; const t = p.sprinting ? 'SPRINT' : can ? 'KEEP STRAIGHT TO SPRINT' : run ? 'RUN' : 'DRAG PAST RING TO RUN', w = ctx.measureText(t).width / 2 + 6 * d;
-      const tx = Math.max(w, Math.min(canvas.width - w, x)), ty = y - R - 12 * d; ctx.strokeStyle = T.background; ctx.lineWidth = 3 * d; ctx.lineJoin = 'round'; ctx.strokeText(t, tx, ty); ctx.fillStyle = run ? T.accent : T.ink; ctx.fillText(t, tx, ty); }
+  if (input.touch && p === world.player && p.alive) {
+    const R = T.touch_run_px, at = input.rests(), run = input.joy && Math.hypot(input.joy.px - input.joy.ox, input.joy.py - input.joy.oy) > R, wind = windLeft(p);
+    stick(ctx, T, input.joy, at.move, run, p.winded ? 'OUT OF BREATH' : p.sprinting ? 'SPRINT' : run ? 'RUN' : 'MOVE', run ? wind : 0);
+    stick(ctx, T, input.eye, at.look, false, input.eye ? (p.unit.faces_look ? 'LOOK' : 'AIM') : `${p.unit.faces_look ? 'LOOK' : 'AIM'} · SWIPE: STRIKE`, 0);
   }
   // #167 status line sits bottom-left just above the route bar (and so above the ability bar); the interact button owns the bottom-right.
   ctx.fillStyle = T.ink; ctx.font = `${12 * d}px system-ui`; ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
   const st = p.sprinting ? 'sprint' : p.speed ? (p.speed > p.unit.walk_speed ? 'run' : 'walk') : 'idle';
-  const top = Math.min(...['route', 'bar'].map(id => globalThis.document?.getElementById(id)?.getBoundingClientRect().top ?? Infinity));
+  const top = Math.min(...['route', 'bar'].map(id => globalThis.document?.getElementById(id)?.getBoundingClientRect()).filter(r => r?.height && r.top > canvas.height / d / 2 && r.left < canvas.width / d / 2).map(r => r.top), Infinity);
   const y = (Number.isFinite(top) ? top - T.status_gap_px : canvas.height / d - 12) * d;
   ctx.font = `bold ${12 * d}px system-ui`; const say = (t, x, y) => { if (halo) { ctx.strokeStyle = T.background; ctx.lineWidth = halo * d; ctx.lineJoin = 'round'; ctx.strokeText(t, x, y); } ctx.fillText(t, x, y); };
-  say(`${world.player.alive ? '' : 'SPECTATING · '}${p.role.toUpperCase()} · ${st.toUpperCase()}`, 12 * d, y - 14 * d);
+  if (!input.touch || !world.player.alive) say(`${world.player.alive ? '' : 'SPECTATING · '}${p.role.toUpperCase()} · ${st.toUpperCase()}`, 12 * d, y - 14 * d);
   ctx.globalAlpha = halo ? 0.8 : 0.55; ctx.font = `${11 * d}px system-ui`; say(`seed ${v.seed}`, 12 * d, y); ctx.globalAlpha = 1;
   const za = (performance.now() - (input.zoomAt ?? -Infinity)) / 1000; // the zoom level, for a moment after it changes
   if (za < T.zoom_show_s) { ctx.globalAlpha = Math.min(1, (T.zoom_show_s - za) * 4); ctx.font = `bold ${14 * d}px system-ui`; ctx.textAlign = 'center'; halo ||= 3; const z = input.zoom; say(`Zoom ${Math.round(z * 100)}%${z <= T.zoom_min ? ' (furthest)' : z >= T.zoom_max ? ' (closest)' : ''}`, canvas.width / 2, canvas.height * 0.2); ctx.textAlign = 'left'; ctx.globalAlpha = 1; }
+}
+
+// One touch stick. Held: a ring where the finger landed. At rest: a faint one where the thumb would go. `fill` = how much of the ring is drawn bold (breath left while running).
+function stick(ctx, T, j, rest, hot, label, fill) {
+  const d = devicePixelRatio, R = T.touch_run_px * d, x = (j?.ox ?? rest.x) * d, y = (j?.oy ?? rest.y) * d, ink = hot ? T.accent : T.ink; ctx.save(); ctx.lineJoin = 'round';
+  ctx.globalAlpha = hot ? 0.16 : 0.12; ctx.fillStyle = hot ? T.accent : T.background; ctx.beginPath(); ctx.arc(x, y, R, 0, 7); ctx.fill();
+  ctx.globalAlpha = j ? 0.8 : 0.45; for (const [c, w] of [[T.background, 5], [ink, 2]]) { ctx.strokeStyle = c; ctx.lineWidth = w * d; ctx.beginPath(); ctx.arc(x, y, R, 0, 7); ctx.stroke(); }
+  if (fill) { ctx.lineWidth = 6 * d; ctx.beginPath(); ctx.arc(x, y, R, -Math.PI / 2, -Math.PI / 2 + fill * Math.PI * 2); ctx.stroke(); }
+  ctx.globalAlpha = j ? 0.9 : 0.5; ctx.fillStyle = j ? T.accent : T.ink; ctx.beginPath(); ctx.arc((j?.px ?? rest.x) * d, (j?.py ?? rest.y) * d, (j ? 18 : 14) * d, 0, 7); ctx.fill();
+  ctx.globalAlpha = j ? 1 : 0.75; ctx.font = `bold ${11 * d}px system-ui`; ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic'; const w = ctx.measureText(label).width / 2 + 6 * d, tx = Math.max(w, Math.min(ctx.canvas.width - w, x)), ty = y - R - 9 * d;
+  ctx.strokeStyle = T.background; ctx.lineWidth = 3 * d; ctx.strokeText(label, tx, ty); ctx.fillStyle = ink; ctx.fillText(label, tx, ty); ctx.restore();
 }
 
 function drawMap(ctx, world) {
@@ -145,6 +150,14 @@ export function drawRoute(ctx, world, viewer) {
 // Sword swipe (#62, #197). The blade IS the held sword (never longer than it): it whips across a wide arc from the body, a slash trail follows the blade, then it pivots back to the held pose.
 // Timing: the swing is `swipe_swing_frac` of swipe_vis_s, the rest is the return. In the swing, the first `swipe_fast_time` of the time covers `swipe_fast_arc` (85 %) of the arc, the rest is slower but still fast.
 const lerp = (a, b, k) => a + (b - a) * k, ease = k => 1 - (1 - k) * (1 - k);
+// Wind-up progress 0..1, or null: the sword goes back before the swing (combat.attack).
+export const windupOf = (world, e) => e.windup && world.time < e.windup.hit ? Math.max(0, Math.min(1, (world.time - e.windup.at) / (e.windup.hit - e.windup.at))) : null;
+// The ground a coming blow will cover: a wedge that fills up while the sword goes back. Everyone who can see the fighter sees it.
+export function drawWindup(ctx, world, e) {
+  const k = windupOf(world, e), T = world.T; if (k === null) return;
+  const a = Math.atan2(e.dir.y, e.dir.x), h = e.unit.sword_arc_deg * Math.PI / 360, R = e.unit.sword_range + bodyR(world, e), fan = r => { ctx.beginPath(); ctx.moveTo(e.x, e.y); ctx.arc(e.x, e.y, r, a - h, a + h); ctx.closePath(); };
+  ctx.save(); ctx.fillStyle = ctx.strokeStyle = T.accent; ctx.globalAlpha = 0.18; fan(R); ctx.fill(); ctx.globalAlpha = 0.4; fan(R * k); ctx.fill(); ctx.globalAlpha = 0.9; ctx.lineWidth = 0.1; fan(R); ctx.stroke(); ctx.restore();
+}
 const heldPose = (world, e) => { const a = Math.atan2(e.dir.y, e.dir.x), r = bodyR(world, e) * 0.9; return { ha: a + 0.9, hr: 0.45, ta: a - 0.5, tr: 0.45 + world.T.sword_len, r }; }; // hand and tip as polar points round the body
 function drawBlade(ctx, world, e, p, alpha = 1, wt = 1) { // #267 a sword: a slim curved steel blade with a dark back, small guard and wrapped grip
   const T = world.T, hx = e.x + Math.cos(p.ha) * p.hr, hy = e.y + Math.sin(p.ha) * p.hr, tx = e.x + Math.cos(p.ta) * p.tr, ty = e.y + Math.sin(p.ta) * p.tr;
@@ -219,12 +232,6 @@ export function bodyPath(ctx, shape, x, y, r, a = 0) {
 
 export const swordShown = (world, e) => !!e.unit.sword_always || (e.unit.sword_show_s > 0 && world.time - (e.armedAt ?? -99) < e.unit.sword_show_s);
 
-// #171 dodge roll squish: squash on take-off, stretch along the roll mid-way (with a small hop), squash on landing. Area is kept (across = 1 / along).
-export function rollSquish(T, u) {
-  const sq = T.dodge_squash, land = u < 0.15 ? 1 - u / 0.15 : u > 0.85 ? (u - 0.85) / 0.15 : 0;
-  const along = 1 + sq * Math.sin(Math.PI * u) - sq * 0.6 * land;
-  return { along, across: 1 / along, hop: 0.3 * Math.sin(Math.PI * u) };
-}
 // #222: sprinting units trail three speed streaks behind them (visible to anyone who can see the unit).
 function drawSprintStreaks(ctx, world, e) {
   const T = world.T, a = Math.atan2(e.dir.y, e.dir.x), r = bodyR(world, e), wob = (world.time * 14) % 1;
@@ -242,18 +249,17 @@ export function drawFacingCone(ctx, world, e) {
   for (let i = 0, n = T.facing_cone_rays; i <= n; i++) { const b = a - half + 2 * half * i / n, d = rayReach(world.village, T, e.x, e.y, b, len); ctx.lineTo(e.x + Math.cos(b) * d, e.y + Math.sin(b) * d); } // stops at walls
   ctx.closePath(); ctx.fill(); ctx.globalAlpha = 1;
 }
+// How solid `e` is drawn for `viewer`. Smoke: samurai see people fade back in; ninja see through it, and see themselves and each other half there while samurai cannot see them.
+export function bodyAlpha(world, viewer, e) { const a = smokeAlpha(world, e); return viewer.role === 'samurai' ? a : 0.4 + 0.6 * a; }
+function drawBody(ctx, world, e, viewer) { ctx.save(); ctx.globalAlpha = bodyAlpha(world, viewer, e); drawEntity(ctx, world, e, viewer.role === 'samurai' && inCloud(world, e)); ctx.restore(); }
 export function drawEntity(ctx, world, e, outline = false) {
   if (e.sprinting && !outline) drawSprintStreaks(ctx, world, e);
-  if (!e.roll) { // #266 bob and wobble while moving, scaled by speed; the same for every unit
-    const T = world.T, k = Math.min(1, (e.speed ?? 0) / T.bob_ref_speed), chatting = e.chatUntil > world.time;
-    if (chatting) { ctx.save(); ctx.translate(Math.sin(world.time * 45 + e.id) * T.chat_jiggle, Math.cos(world.time * 38 + e.id) * T.chat_jiggle); drawEntityBody(ctx, world, e, outline); ctx.restore(); return; } // #264 vibrate while chatting
-    if (!(k > 0.02)) return drawEntityBody(ctx, world, e, outline);
-    const ph = world.time * T.bob_hz * 6.283 * (0.6 + 0.4 * k) + e.id * 1.7;
-    ctx.save(); ctx.translate(e.x, e.y - Math.abs(Math.sin(ph)) * T.bob_amp * k); ctx.rotate(Math.sin(ph) * T.wobble_deg * k * Math.PI / 180); ctx.translate(-e.x, -e.y);
-    drawEntityBody(ctx, world, e, outline); ctx.restore(); return;
-  }
-  const s = rollSquish(world.T, e.roll.t / e.roll.dur), a = Math.atan2(e.roll.dy, e.roll.dx);
-  ctx.save(); ctx.translate(e.x, e.y - s.hop); ctx.rotate(a); ctx.scale(s.along, s.across); ctx.rotate(-a); ctx.translate(-e.x, -e.y);
+  // #266 bob and wobble while moving, scaled by speed; the same for every unit
+  const T = world.T, k = Math.min(1, (e.speed ?? 0) / T.bob_ref_speed), chatting = e.chatUntil > world.time;
+  if (chatting) { ctx.save(); ctx.translate(Math.sin(world.time * 45 + e.id) * T.chat_jiggle, Math.cos(world.time * 38 + e.id) * T.chat_jiggle); drawEntityBody(ctx, world, e, outline); ctx.restore(); return; } // #264 vibrate while chatting
+  if (!(k > 0.02)) return drawEntityBody(ctx, world, e, outline);
+  const ph = world.time * T.bob_hz * 6.283 * (0.6 + 0.4 * k) + e.id * 1.7;
+  ctx.save(); ctx.translate(e.x, e.y - Math.abs(Math.sin(ph)) * T.bob_amp * k); ctx.rotate(Math.sin(ph) * T.wobble_deg * k * Math.PI / 180); ctx.translate(-e.x, -e.y);
   drawEntityBody(ctx, world, e, outline); ctx.restore();
 }
 function drawEntityBody(ctx, world, e, outline = false) {
@@ -277,7 +283,7 @@ function drawEntityBody(ctx, world, e, outline = false) {
 export function drawGear(ctx, world, e, r = bodyR(world, e), blade = true) { // blade: false when the sprite already holds a sword
   const T = world.T, sa = swordAlpha(world, e), swinging = world.time - (e.swipeAt ?? -99) < T.swipe_vis_s && world.time >= (e.swipeAt ?? -99);
   if (blade && sa > 0 && !swinging) { // held sword (#84): samurai always, ninja for sword_show_s after a swipe or kunai, then a short sheathe
-    const p = heldPose(world, e); if (sa < 1) { p.tr = lerp(0.45, p.tr, sa); p.ta = lerp(p.ha, p.ta, sa); } drawBlade(ctx, world, e, p, sa);
+    const p = heldPose(world, e), k = windupOf(world, e); if (k !== null) { const b = ease(k); p.ha += 0.5 * b; p.ta += (0.5 + e.unit.sword_arc_deg * Math.PI / 360 * T.swipe_arc_scale + 0.5) * b; p.tr += 0.15 * b; } if (sa < 1) { p.tr = lerp(0.45, p.tr, sa); p.ta = lerp(p.ha, p.ta, sa); } drawBlade(ctx, world, e, p, sa);
   }
   drawSwipe(ctx, world, e, blade);
   const bf = (world.time - (e.blockedAt ?? -99)) / T.block_flash_s;
@@ -334,16 +340,16 @@ export function drawBars(ctx, world, e) {
 
 // Dim everything outside the viewer's cone (map stays readable).
 function drawFog(ctx, world, p) {
-  const u = p.unit, v = world.village, a = Math.atan2(p.dir.y, p.dir.x), half = (u.view_deg / 2) * Math.PI / 180;
+  const u = p.unit, v = world.village, a = Math.atan2(p.dir.y, p.dir.x), half = (u.view_deg / 2) * Math.PI / 180, n = 48;
   ctx.fillStyle = `rgba(43,43,43,${world.T.fog_alpha})`;
-  ctx.beginPath(); ctx.rect(0, 0, v.width, v.height);
-  ctx.moveTo(p.x, p.y); ctx.arc(p.x, p.y, u.view_range, a - half, a + half); ctx.closePath();
-  ctx.fill('evenodd');
+  ctx.beginPath(); ctx.rect(0, 0, v.width, v.height); ctx.moveTo(p.x, p.y);
+  for (let i = 0; i <= n; i++) { const b = a - half + 2 * half * i / n, r = smokeReach(world, p, b, u.view_range); ctx.lineTo(p.x + Math.cos(b) * r, p.y + Math.sin(b) * r); }
+  ctx.closePath(); ctx.fill('evenodd');
 }
 
 // What marks (if any) does `viewer` see on `e`? ping: visible to all; mark: yell, visible to samurai; noise: heard.
 export function markKind(world, viewer, e) {
-  if (inCloud(world, e)) return null; // smoke hides indicators
+  if (inCloud(world, e) || smokeHides(world, viewer, e)) return null; // smoke hides indicators
   if (e.pingUntil > world.time) return 'ping';
   if (e.markedUntil > world.time && viewer.role === 'samurai') return 'mark';
   if (revealedTo(world, viewer, e)) return 'reveal'; // #83 hit, #111 too close; distinct from a Yell mark
@@ -409,13 +415,32 @@ export function drawFx(ctx, world, f) {
   ctx.restore();
 }
 
-// #220: a failed Yell shows a floating cross and the reason where it landed (own shout only).
-export function drawMarkFail(ctx, world, p) {
-  const f = p.markFail, T = world.T; if (!f || world.time - f.at > T.mark_fail_s) return;
-  const g = (world.time - f.at) / T.mark_fail_s; ctx.save(); ctx.globalAlpha = 1 - g * g; ctx.fillStyle = T.accent; ctx.strokeStyle = T.accent; ctx.lineWidth = 0.2; ctx.lineCap = 'round';
-  const x = f.x, y = f.y - 1.4 - g * 0.8; ctx.beginPath(); ctx.moveTo(x - 0.4, y - 0.4); ctx.lineTo(x + 0.4, y + 0.4); ctx.moveTo(x + 0.4, y - 0.4); ctx.lineTo(x - 0.4, y + 0.4); ctx.stroke();
-  ctx.font = '0.9px system-ui'; ctx.textAlign = 'center'; ctx.textBaseline = 'bottom'; ctx.fillText(f.why, x, y - 0.6); ctx.restore();
+// Close-up check (suspicion.updateProbes): "inspecting" with counting dots over the person a samurai stands beside. No gauge: nobody knows how long is left. A ninja being checked sees it over itself.
+export function probesFor(viewer, shown) {
+  return viewer.role === 'samurai' ? shown.filter(e => e.probe?.[viewer.id]?.on) : Object.values(viewer.probe ?? {}).some(p => p.on) ? [viewer] : [];
 }
+export function drawProbe(ctx, world, e) {
+  const T = world.T, word = 'inspecting ', y = e.y - bodyR(world, e) - 1.1; ctx.save(); ctx.font = 'bold 0.72px system-ui'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round';
+  const x = e.x - ctx.measureText(word + '...').width / 2, text = word + '.'.repeat(1 + Math.floor(world.time * T.probe_dots_hz) % 3); // placed by its full width, so the word stays put
+  ctx.strokeStyle = T.background; ctx.lineWidth = 0.24; ctx.strokeText(text, x, y); ctx.fillStyle = T.ink; ctx.fillText(text, x, y); ctx.restore();
+}
+// Where your next strike or throw goes, when your body does not already show it (a ninja keeps facing the way it walks). Only you see it.
+export function drawAim(ctx, world, p) {
+  if (!p.alive || !p.pointing || p.unit.faces_look) return; const T = world.T, a = Math.atan2(p.pointing.y, p.pointing.x), at = (r, b) => [p.x + Math.cos(a + b) * r, p.y + Math.sin(a + b) * r];
+  ctx.save(); ctx.fillStyle = T.background; ctx.strokeStyle = T.ink; ctx.lineWidth = 0.08; ctx.lineJoin = 'round'; ctx.beginPath(); ctx.moveTo(...at(2.2, 0)); ctx.lineTo(...at(1.5, 0.27)); ctx.lineTo(...at(1.7, 0)); ctx.lineTo(...at(1.5, -0.27)); ctx.closePath(); ctx.fill(); ctx.stroke(); ctx.restore();
+}
+// Traps on the ground, for ninja only: a red area, with spikes or a rope across it (`art` false: the isometric view stands its own on top).
+export function drawTraps(ctx, world, art = true) {
+  const T = world.T;
+  for (const tr of world.traps ?? []) { ctx.save(); ctx.fillStyle = ctx.strokeStyle = T.accent; ctx.globalAlpha = T.trap_hint_alpha * 0.4; ctx.beginPath(); ctx.arc(tr.x, tr.y, tr.r, 0, 7); ctx.fill();
+    ctx.globalAlpha = T.trap_hint_alpha; ctx.lineWidth = 0.14; ctx.setLineDash([0.5, 0.3]); ctx.stroke(); ctx.setLineDash([]);
+    if (art) { ctx.globalAlpha = 1; ctx.strokeStyle = T.ink; ctx.fillStyle = T.ink; ctx.lineWidth = 0.16;
+      if (tr.kind === 'slow') for (const [x, y] of trapSpots(tr)) { ctx.beginPath(); for (let i = 0; i < 6; i++) { const a = i * Math.PI / 3 + x, r = i % 2 ? 0.1 : 0.34; ctx.lineTo(x + Math.cos(a) * r, y + Math.sin(a) * r); } ctx.fill(); }
+      else { ctx.beginPath(); ctx.moveTo(tr.x - tr.r, tr.y); ctx.lineTo(tr.x + tr.r, tr.y); ctx.stroke(); for (const k of [-1, 1]) { ctx.beginPath(); ctx.arc(tr.x + k * tr.r, tr.y, 0.22, 0, 7); ctx.fill(); } } }
+    ctx.restore(); }
+}
+// Where a patch's spikes lie: spread over the whole patch, always the same for the same trap.
+export const trapSpots = tr => Array.from({ length: 16 }, (_, i) => { const a = i * 2.39996 + tr.x, r = tr.r * 0.92 * Math.sqrt((i + 0.5) / 16); return [tr.x + Math.cos(a) * r, tr.y + Math.sin(a) * r]; });
 
 // #203: a samurai's suspicion of someone: a "?" with a filling arc above them. Same for civilians and ninja (behaviour only), so it is never a tell by itself.
 export function drawSuspicion(ctx, world, e, v) {
@@ -455,26 +480,20 @@ export function drawAiState(ctx, world, e) {
   ctx.fillStyle = T.background; ctx.font = 'bold 0.8px system-ui'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(aware ? '!' : '?', x, y + 0.04); ctx.restore();
 }
 
-// Brackets around the person a samurai's Yell or Check would pick.
-export function drawReticle(ctx, world, e) {
-  const T = world.T, r = T.reticle_r, k = r * 0.45; ctx.save(); ctx.strokeStyle = T.ink; ctx.lineWidth = 0.14;
-  for (const [sx, sy] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { ctx.beginPath(); ctx.moveTo(e.x + sx * r, e.y + sy * (r - k)); ctx.lineTo(e.x + sx * r, e.y + sy * r); ctx.lineTo(e.x + sx * (r - k), e.y + sy * r); ctx.stroke(); }
-  ctx.restore();
-}
-
 // #56 cooldown reticle on the player: inner arc = attack, outer arc = the ability that is ready soonest. Each hides when ready.
 export function cooldownArcs(world, p) {
   const T = world.T, out = [], atk = (p.cd.attack ?? 0) - world.time;
   if (atk > 0) out.push({ ring: 0, frac: atk / T.attack_cooldown_s });
   const ab = (p.unit.abilities ?? []).map(id => ({ id, left: (p.cd[id] ?? 0) - world.time, total: world.data.abilities[id].cooldown_s })).filter(a => a.left > 0 && a.total > 0).sort((a, b) => a.left - b.left)[0];
   if (ab) out.push({ ring: 1, frac: ab.left / ab.total, secs: Math.ceil(ab.left) });
+  const w = windLeft(p); if (w < 1) out.push({ ring: 2, frac: w, color: p.winded ? T.accent : T.wind_color }); // sprint left: shrinks while you sprint, red once you are out of breath
   return out;
 }
 export function drawCooldowns(ctx, world, p) {
   const T = world.T, r0 = (p.unit.body_r ?? T.body_r) + T.cd_ring_gap;
   for (const a of cooldownArcs(world, p)) { const r = r0 + a.ring * T.cd_ring_step;
     ctx.globalAlpha = 0.25; ctx.strokeStyle = T.ink; ctx.lineWidth = T.cd_ring_w; ctx.beginPath(); ctx.arc(p.x, p.y, r, 0, 7); ctx.stroke();
-    ctx.globalAlpha = 0.85; ctx.strokeStyle = T.accent; ctx.beginPath(); ctx.arc(p.x, p.y, r, -Math.PI / 2, -Math.PI / 2 + 2 * Math.PI * a.frac); ctx.stroke(); ctx.globalAlpha = 1;
+    ctx.globalAlpha = 0.85; ctx.strokeStyle = a.color ?? T.accent; ctx.beginPath(); ctx.arc(p.x, p.y, r, -Math.PI / 2, -Math.PI / 2 + 2 * Math.PI * a.frac); ctx.stroke(); ctx.globalAlpha = 1;
     if (a.secs) { ctx.fillStyle = T.accent; ctx.font = 'bold 0.6px system-ui'; ctx.textAlign = 'center'; ctx.fillText(a.secs, p.x, p.y + r + 0.75); } }
 }
 
@@ -525,7 +544,7 @@ export function drawEdgeIndicators(ctx, canvas, world, cam, marks) {
 
 // Who `p` may be shown, and whose fall they may watch. The only place this is decided: the flat and the isometric view both ask here, so neither can leak a hidden player.
 export function shownTo(world, p) {
-  const T = world.T, shown = world.entities.filter(e => e.alive && !e.unseen && (world.debug?.revealAll || targetKnown(world, p, e) || canSee(world, p, e) || (p.role === 'samurai' && (e.markedUntil > world.time || revealedTo(world, p, e)))));
+  const T = world.T, shown = world.entities.filter(e => e.alive && !e.unseen && (world.debug?.revealAll || !smokeHides(world, p, e)) && (world.debug?.revealAll || targetKnown(world, p, e) || canSee(world, p, e) || (p.role === 'samurai' && (e.markedUntil > world.time || revealedTo(world, p, e)))));
   const dying = world.entities.filter(e => !e.alive && world.time - (e.diedAt ?? -99) < deathDur(T, e) && (targetKnown(world, p, e) || canSee(world, p, e)));
   return { shown, dying };
 }

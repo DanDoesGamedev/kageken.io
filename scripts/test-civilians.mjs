@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from '../data.js';
 import { generateVillage } from '../village.js';
 import { makeWorld, spawn } from '../world.js';
+import { updateProbes } from '../suspicion.js';
 import { spawnCivilians, updateCivilian, scare } from '../civilians.js';
 const read = n => JSON.parse(readFileSync(new URL(`../data/${n}.json`, import.meta.url)));
 const T = read('tunables'), by = rows => Object.fromEntries(rows.map(r => [r.id, resolve(r, T)]));
@@ -24,6 +25,13 @@ const ok = [['30 civilians', w.entities.length === T.civilian_count], ['most mov
   ok.push(['civilian steers away from a nearby samurai (#216)', c.x < 50.5 || Math.hypot(c.x - sam.x, c.y - sam.y) > 2.2]);
   const c2 = spawn(w2, 'civilian', 50, 70, { ai: { wps: [{ x: 50, y: 70 }], i: 0, wait: 99, state: 'routine', until: 0, from: null, delay: 0, stuckT: 0, lx: 50, ly: 70 } });
   spawn(w2, 'samurai', 51, 70, {}); w2.lures.push({ x: 56, y: 70, radius: 12, until: w2.time + 20 }); for (let i = 0; i < 60; i++) { w2.time += 1 / 30; updateCivilian(w2, c2, 1 / 30); }
-  ok.push(['a noisemaker still pulls civilians past a samurai (#216)', c2.x > 51]); }
+  ok.push(['even at a noisemaker they keep out of a samurai\'s way', Math.hypot(c2.x - 51, c2.y - 70) > 2.5]);
+  const run = w2.entities.filter(e => e.role === 'civilian'); let top = 0; scare(w2, 50, 50, 99, 0); for (let i = 0; i < 90; i++) { w2.time += 1 / 30; for (const e of run) { updateCivilian(w2, e, 1 / 30); top = Math.max(top, e.speed); } } ok.push(['villagers never run, not even scared', top === data.units.civilian.walk_speed && data.units.civilian.walk_speed === data.units.ninja.walk_speed]); }
+{ // close-up check: 1.5 to 2.5 s beside a samurai. A ninja is marked for 4 s; a villager walks off, unmarked, and is left alone for a while
+  const w3 = makeWorld(data, generateVillage('c', data), 'c'); w3.village.buildings = []; w3.village.propGrid = {}; const s = spawn(w3, 'samurai', 50, 50, {}), n = spawn(w3, 'ninja', 52, 50, {}), v = spawn(w3, 'civilian', 48, 50, { ai: { wps: [], state: 'routine' } }), off = spawn(w3, 'ninja', 50 + T.probe_radius + 0.5, 50, {}), tick = s2 => { for (let i = 0; i < Math.round(s2 * 30); i++) { w3.time += 1 / 30; updateProbes(w3, 1 / 30); } };
+  tick(1.4); ok.push(['a ninja and a villager are checked alike, nobody known before 1.5 s', n.probe[s.id].on && v.probe[s.id].on && !n.markedUntil && v.ai.state === 'routine' && !off.probe[s.id]]); n.x = 60; tick(1); ok.push(['stepping away undoes it', !n.probe[s.id].on && n.probe[s.id].t < 0.5 && !n.markedUntil]); tick(0.5); n.x = 52; tick(2.55);
+  ok.push(['by 2.5 s the ninja is marked for 4 s', n.markedUntil > w3.time && Math.abs(n.markedUntil - n.markedAt - T.mark_duration_s) < 1e-6], ['...and the villager walks away without a mark', v.ai.state === 'scared' && !v.markedUntil && v.probeRest > 0]);
+  const times = { ninja: [], civilian: [] }; for (let k = 0; k < 60; k++) for (const e of [n, v]) { Object.assign(e, { probe: {}, markedUntil: 0, probeRest: 0 }); const o = e === n ? v : n; o.x = 90; e.x = 51; const t0 = w3.time; while (!e.markedUntil && !e.probeRest) tick(1 / 30); times[e.role].push(w3.time - t0); }
+  ok.push(['the time varies between 1.5 and 2.5 s, for both alike', Object.values(times).every(l => Math.min(...l) >= 1.49 && Math.min(...l) < 1.7 && Math.max(...l) <= 2.54 && Math.max(...l) > 2.3)]); }
 for (const [n, r] of ok) console.log(r ? 'PASS' : 'FAIL', n, n.includes('moved') ? moved : '');
 process.exit(ok.every(o => o[1]) ? 0 : 1);

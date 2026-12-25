@@ -52,7 +52,7 @@ const toWorld = (px, py) => iso ? iso.toWorld(px, py) : ({ x: cam.x + (px * devi
 const input = createInput(canvas, T, toWorld);
 input.setZoom(settings.zoom ?? 1); { let t; input.onZoom = z => { clearTimeout(t); t = setTimeout(() => { settings.zoom = +z.toFixed(3); saveSettings(settings); }, 400); }; } // your zoom level is kept for next time
 const ATTACK_SLOT = { id: 'attack', label: 'Attack', icon: '⚔', key: 'Spc', needsTarget: false }; // #53: attack on the bar, both teams
-const ATTACK_ROW = { name: 'Attack', desc: 'Sword swipe in front of you. Samurai block hits from the front.', use: 'Space, F, click, or tap the slot.', cooldown_s: T.attack_cooldown_s };
+const ATTACK_ROW = { name: 'Attack', desc: `The sword goes back for ${T.sword_windup_s} s, then swings the way you point. Samurai who stand still block hits from the front.`, use: 'Space, F or click. Touch: swipe on the right, or tap the slot.', cooldown_s: T.attack_cooldown_s };
 const pressed = []; input.onSlot(s => pressed.push(s.id)); // used on the next frame, like every other control
 addEventListener('keydown', e => { if (e.key === 'Tab') { e.preventDefault(); cycle = true; } });
 
@@ -65,9 +65,9 @@ function startRound(c, joined = null) {
   if (!joined) world.entities.forEach(e => e.bot && initBot(world, e));
   const p = world.player; world.match = match; if (match) { match.role = p.role; match.counted = false; }
   input.selected = null;
-  // Bar: abilities marked slot "first" (ninja Dodge roll, #171), Attack, other abilities, then consumables. All from data.
-  const ab = world.watch ? [] : p.unit.abilities.map(id => data.abilities[id]).filter(a => a.enabled !== false).map(a => ({ id: a.id, label: a.name, key: a.key, first: a.slot === 'first', aim: a.aim, needsTarget: a.effect === 'order_target', tip: () => tipLines(a, T) }));
-  input.setSlots(world.watch ? [] : [...ab.filter(s => s.first), { ...ATTACK_SLOT, tip: () => tipLines(ATTACK_ROW, T, { attack: true }) }, ...ab.filter(s => !s.first),
+  // Bar: Attack, abilities, then consumables. All from data.
+  const ab = world.watch ? [] : p.unit.abilities.map(id => data.abilities[id]).filter(a => a.enabled !== false).map(a => ({ id: a.id, label: a.name, key: a.key, aim: a.aim, needsTarget: a.effect === 'order_target', tip: () => tipLines(a, T) }));
+  input.setSlots(world.watch ? [] : [{ ...ATTACK_SLOT, tip: () => tipLines(ATTACK_ROW, T, { attack: true }) }, ...ab,
     ...(world.watch ? [] : p.loadout ?? []).map(l => ({ id: l.id, label: data.consumables[l.id].name, needsTarget: false, tip: () => tipLines(data.consumables[l.id], T, { charges: l.charges }) }))]);
   if (world.watch) world.debug = { ...(world.debug ?? {}) };
   showTeamBanner(world);
@@ -105,7 +105,7 @@ function hostRound() {
   world.online = true; chat.show(true); world.match = matchOf('host'); play = new HostPlay(lobby.net, world, gameNo);
   for (const { peer, e } of play.seats.values()) sendStart(peer, e);
 }
-const sendStart = (peer, e) => lobby.net.send(peer, { t: 'start', g: gameNo, seed: om.seed, options, role: e.role, name: e.name, kit: e.loadout?.map(l => l.id), mates: world.entities.filter(o => o.role === e.role).length - 1, match: matchOf(peer) });
+const sendStart = (peer, e) => lobby.net.send(peer, { t: 'start', g: gameNo, seed: om.seed, size: world.village.players, options, role: e.role, name: e.name, kit: e.loadout?.map(l => l.id), mates: world.entities.filter(o => o.role === e.role).length - 1, match: matchOf(peer) });
 // #20 someone came in during a round: they take over a bot. No bot left: they watch the room screen and get a seat next round.
 function hostSeat({ id, name }) { om.from[id] ??= om.played; const e = play instanceof HostPlay ? play.join(id, name) : null; if (e) sendStart(id, e); }
 function hostEnd() {
@@ -121,7 +121,7 @@ function joinerMsg(id, m) {
   if (m.t === 'start') {
     const o = m.options ?? {}; if (validateOverrides(o, data).length || applyOverrides(data, o).length) return lobby.leave('The host uses settings this version cannot read.');
     if (!['ninja', 'samurai'].includes(m.role)) return;
-    lobby.joined(); play = new JoinPlay(lobby.net, data, { g: m.g, seed: String(m.seed), role: m.role, name: String(m.name), kit: m.kit }, performance.now() / 1000);
+    lobby.joined(); play = new JoinPlay(lobby.net, data, { g: m.g, seed: String(m.seed), size: Number.isInteger(m.size) ? m.size : null, role: m.role, name: String(m.name), kit: m.kit }, performance.now() / 1000);
     play.world.mates = m.mates; match = null; startRound({ seed: m.seed }, play.world); chat.show(true); world.match = m.match;
   } else if (!(play instanceof JoinPlay) || m.g !== play.game) return;
   else if (m.t === 'feed') world.feed.push({ t: world.time, text: String(m.text), victim: m.me ? world.player.id : -1 });
@@ -135,12 +135,21 @@ function joinerMsg(id, m) {
 function resize() { canvas.width = innerWidth * devicePixelRatio; canvas.height = innerHeight * devicePixelRatio; }
 addEventListener('resize', resize); resize();
 
+// A direction on screen as a direction on the map (unit vector).
+function onMap(d) { const cx = innerWidth / 2, cy = innerHeight / 2, a = toWorld(cx, cy), b = toWorld(cx + d.x * 50, cy + d.y * 50), x = b.x - a.x, y = b.y - a.y, m = Math.hypot(x, y) || 1; return { x: x / m, y: y / m }; }
+// Which way the player points: the right stick, or the mouse. null = nothing says, so the body faces the way it walks.
+let pointed = null;
+function pointing(p, i) {
+  if (i.look) return onMap(i.look); if (!i.mouse) return pointed = null;
+  const w = toWorld(i.mouse.x, i.mouse.y), x = w.x - p.x, y = w.y - p.y, m = Math.hypot(x, y); return m < T.look_dead_tiles ? pointed : pointed = { x: x / m, y: y / m }; // right on top of you: keep the last direction
+}
 function update(dt) {
   const p = world.player, i = input.poll(), active = p.alive && !world.watch;
   const [mx, my] = iso ? iso.kit.turn(i.x, i.y) : [i.x, i.y]; // up on screen is not up on the map in the isometric view
-  const inp = { x: mx, y: my, run: i.run, interact: input.consumeInteract(), atk: input.consumeAttack(), tap: input.consumeTap(), slots: pressed.splice(0) };
+  const inp = { x: mx, y: my, run: i.run, look: active ? pointing(p, i) : null, interact: input.consumeInteract(), atk: input.consumeAttack(), tap: input.consumeTap(), slots: pressed.splice(0) };
   if (inp.slots.includes('attack')) { inp.atk ??= { aim: null }; inp.slots = inp.slots.filter(s => s !== 'attack'); }
-  inp.next = cycle || (!active && !!inp.atk); cycle = false; // Tab, or an attack tap while dead or watching: next person to watch
+  if (inp.atk?.way) { const w = onMap(inp.atk.way); inp.atk = { aim: { x: p.x + w.x * 5, y: p.y + w.y * 5 } }; } // a swipe strikes the way it went
+  const poke = input.consumePoke(); inp.next = cycle || (!active && (!!inp.atk || poke)); cycle = false; // Tab, or a tap or click while dead or watching: next person to watch
   if (play instanceof JoinPlay) play.frame(dt, performance.now() / 1000, inp);
   else {
     world.time += dt; world.debug ??= {}; world.debug.ai = !!settings.debugAI; // #91

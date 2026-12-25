@@ -1,9 +1,9 @@
 // Input: keyboard + mouse (desktop) and touch (mobile). No game logic; game.js reads the state.
-// Touch: drag on the left 60% to move (short drag walks, long drag runs); double-tap the right side to attack;
-// one tap on a bottom-bar button (Direct target: then tap where); pinch zooms. Mouse wheel or PgUp / PgDn zoom on desktop. Desktop: WASD/arrows, Shift run, Space, F or click attack, 1-5 slots, E interact (climb or drop; touch button).
+// Touch: the left half of the screen is a stick for moving (past the ring: run), the right half one for looking and aiming; a quick swipe on the right strikes that way.
+// One tap on a button (Direct target: then tap where); pinch zooms. Desktop: WASD/arrows, Shift run, the mouse points, click, Space or F attack, 1-9 slots, E interact (climb or drop; touch button), wheel or PgUp / PgDn zoom.
 export function createInput(canvas, T, toWorld) {
   const keys = new Set();
-  const inp = { x: 0, y: 0, run: false, joy: null, selected: null, slots: [], _attack: null, _tap: null, _interact: false, _slotCb: null, _lastTap: null, zoom: 1, zoomAt: -Infinity };
+  const inp = { x: 0, y: 0, run: false, joy: null, eye: null, mouse: null, touch: false, selected: null, slots: [], _attack: null, _tap: null, _poke: false, _interact: false, _slotCb: null, zoom: 1, zoomAt: -Infinity };
   // Zoom: 1 is the default view, bigger is closer. Only the camera changes; who may be seen is decided elsewhere.
   inp.setZoom = z => { inp.zoom = Math.max(T.zoom_min, Math.min(T.zoom_max, Number.isFinite(z) ? z : 1)); };
   const zoomBy = f => { inp.setZoom(inp.zoom * f); inp.zoomAt = performance.now(); inp.onZoom?.(inp.zoom); };
@@ -50,15 +50,17 @@ export function createInput(canvas, T, toWorld) {
  b.classList.toggle('off', !ready); b.style.setProperty('--f', frac); } };
   // #196: a selected slot lifts, pulses and gets a tick, and a hint above the bar says what to do next.
   const hint = document.getElementById('selhint');
+  const routeTop = () => { const y = document.getElementById('route')?.getBoundingClientRect().top; return y > innerHeight / 2 ? y : Infinity; }; // held sideways, a phone has the route bar at the top
   function refresh() {
     for (const b of bar.children) b.classList.toggle('sel', b.dataset.id === inp.selected);
     const s = inp.slots.find(x => x.id === inp.selected);
     if (hint) { hint.hidden = !s; if (s) { const touch = matchMedia('(pointer: coarse)').matches;
       hint.innerHTML = `<span class="chip">${esc(s.label)} ✓</span><span class="do">${touch ? 'Tap' : 'Click'} ${esc(s.aim ?? 'a target')}</span><span class="undo">${touch ? 'Tap the icon again' : 'Esc'} to cancel</span>`;
-      hint.style.bottom = (innerHeight - Math.min(bar.getBoundingClientRect().top, document.getElementById('route')?.getBoundingClientRect().top ?? Infinity) + 42) + 'px'; } }
+      hint.style.bottom = (innerHeight - Math.min(bar.getBoundingClientRect().top, routeTop()) + 42) + 'px'; } }
   }
 
   inp.consumeAttack = () => { const a = inp._attack; inp._attack = null; return a; };
+  inp.consumePoke = () => { const a = inp._poke; inp._poke = false; return a; }; // a plain tap: next person to watch, once you are out
   inp.consumeTap = () => { const a = inp._tap; inp._tap = null; return a; };
   inp.consumeInteract = () => { const a = inp._interact; inp._interact = false; return a; };
   // Touch interact button: shown only while an action is available (game.js passes the action id or null).
@@ -80,7 +82,7 @@ export function createInput(canvas, T, toWorld) {
     if (k === 'e') inp._interact = true;
     if (k === ' ') { inp._attack = { aim: null }; e.preventDefault(); } // Space attacks; preventDefault stops page scroll / focused-button click
     if (k === 'f') inp._attack = { aim: null };
-    const keyed = inp.slots.find(s => s.key && s.id !== 'attack' && s.key.toLowerCase() === k); if (keyed) inp.pick(keyed.id); // e.g. Q = Dodge roll (#171)
+    const keyed = inp.slots.find(s => s.key && s.id !== 'attack' && s.key.toLowerCase() === k); if (keyed) inp.pick(keyed.id); // slots may name their own key
     const numbered = inp.slots.filter(s => !s.key); // slots with their own key (Attack: Space) are not on the digits
     if (/^[1-9]$/.test(k) && numbered[+k - 1]) inp.pick(numbered[+k - 1].id);
     if (k === 'escape') { inp.selected = null; refresh(); }
@@ -89,6 +91,8 @@ export function createInput(canvas, T, toWorld) {
   addEventListener('blur', () => keys.clear());
 
   // ---- mouse ----
+  // Where the mouse points, in screen px; null until it has moved, so a keyboard-only player faces the way they walk.
+  addEventListener('pointermove', e => { if (e.pointerType === 'mouse') { inp.mouse = { x: e.clientX, y: e.clientY }; inp.touch = false; } });
   canvas.addEventListener('mousedown', e => {
     if (e.button !== 0) return;
     const w = toWorld(e.clientX, e.clientY);
@@ -99,26 +103,31 @@ export function createInput(canvas, T, toWorld) {
   canvas.addEventListener('contextmenu', e => e.preventDefault());
 
   // ---- touch ----
-  let joyId = null, down = new Map(), pinch = null; // pinch = { a, b: touch ids, d: last distance in px }
-  const apart = p => { const [a, b] = [down.get(p.a), down.get(p.b)]; return Math.hypot(a.cx - b.cx, a.cy - b.cy); };
-  // Two fingers landing together, or a second one while the first has not moved, is a pinch. A finger already steering keeps steering, so a tap on the right still works while running.
+  let joyId = null, eyeId = null, down = new Map(), pinch = null; // pinch = { a, b: touch ids, d: last distance in px }
+  const apart = p => { const [a, b] = [down.get(p.a), down.get(p.b)]; return Math.hypot(a.cx - b.cx, a.cy - b.cy); }, left = x => x < innerWidth / 2;
+  const when = e => e.timeStamp ?? performance.now(); // when the finger moved, not when a busy page got round to it: a swipe stays a swipe at a low frame rate
+  inp.touch = matchMedia('(pointer: coarse)').matches;
+  // Where the two sticks wait, in screen px: low in each half, clear of the buttons.
+  inp.rests = () => { const r = T.touch_run_px, top = Math.min(bar.getBoundingClientRect().top || innerHeight, innerHeight), wide = innerWidth > innerHeight, y = Math.min(innerHeight - r - 40, wide ? Infinity : top - r - 44), x = Math.max(r + 22, innerWidth * (wide ? 0.13 : 0.2)); return { move: { x, y }, look: { x: innerWidth - x, y: wide ? Math.min(y, top - r - 14) : y } }; };
+  // Two fingers close together, the second landing before the first has moved, are a pinch. One thumb on each side is two sticks.
   const maybePinch = id => {
     const o = [...down].find(([k]) => k !== id); if (pinch || inp.selected || down.size !== 2 || !o) return;
-    const d = o[1]; if (Math.hypot(d.cx - d.x, d.cy - d.y) > T.touch_deadzone_px) return;
-    pinch = { a: o[0], b: id }; pinch.d = apart(pinch); joyId = null; inp.joy = null; inp._lastTap = null; for (const t of down.values()) t.used = true;
+    const d = o[1], n = down.get(id); if (Math.hypot(d.cx - d.x, d.cy - d.y) > T.touch_deadzone_px || (left(d.x) !== left(n.x) && Math.hypot(n.x - d.x, n.y - d.y) > T.touch_pinch_px)) return;
+    pinch = { a: o[0], b: id }; pinch.d = apart(pinch); joyId = eyeId = null; inp.joy = inp.eye = null; for (const t of down.values()) t.used = true;
   };
   canvas.addEventListener('touchstart', e => {
-    e.preventDefault();
+    e.preventDefault(); inp.touch = true; inp.mouse = null;
     for (const t of e.changedTouches) {
-      down.set(t.identifier, { x: t.clientX, y: t.clientY, cx: t.clientX, cy: t.clientY, t: performance.now() }); maybePinch(t.identifier); if (pinch) continue;
-      if (joyId === null && t.clientX < innerWidth * 0.6 && !inp.selected) { joyId = t.identifier; inp.joy = { ox: t.clientX, oy: t.clientY, px: t.clientX, py: t.clientY }; }
+      down.set(t.identifier, { x: t.clientX, y: t.clientY, cx: t.clientX, cy: t.clientY, t: when(e) }); maybePinch(t.identifier); if (pinch) continue;
+      if (inp.selected) continue; const s = { ox: t.clientX, oy: t.clientY, px: t.clientX, py: t.clientY };
+      if (left(t.clientX)) { if (joyId === null) { joyId = t.identifier; inp.joy = s; } } else if (eyeId === null) { eyeId = t.identifier; inp.eye = s; }
     }
   }, { passive: false });
   canvas.addEventListener('touchmove', e => {
     e.preventDefault();
     for (const t of e.changedTouches) {
       const d = down.get(t.identifier); if (d) { d.cx = t.clientX; d.cy = t.clientY; }
-      if (t.identifier === joyId && inp.joy) { inp.joy.px = t.clientX; inp.joy.py = t.clientY; }
+      for (const [id, s] of [[joyId, inp.joy], [eyeId, inp.eye]]) if (t.identifier === id && s) { s.px = t.clientX; s.py = t.clientY; }
     }
     if (pinch) { const n = apart(pinch); if (n > 0 && pinch.d > 0 && n !== pinch.d) zoomBy(n / pinch.d); pinch.d = n; }
   }, { passive: false });
@@ -126,15 +135,12 @@ export function createInput(canvas, T, toWorld) {
     e.preventDefault();
     for (const t of e.changedTouches) {
       const d = down.get(t.identifier); down.delete(t.identifier); if (pinch && (t.identifier === pinch.a || t.identifier === pinch.b)) pinch = null;
-      if (t.identifier === joyId) { joyId = null; inp.joy = null; }
+      if (t.identifier === joyId) { joyId = null; inp.joy = null; } const right = t.identifier === eyeId; if (right) { eyeId = null; inp.eye = null; }
       if (!d || d.used) continue; // a finger that pinched never taps
-      const now = performance.now(), moved = Math.hypot(t.clientX - d.x, t.clientY - d.y), isTap = moved < 14 && now - d.t < 250;
-      if (!isTap) continue;
-      const w = toWorld(t.clientX, t.clientY);
-      if (inp.selected) { inp._tap = { ...w, slot: inp.selected }; inp.selected = null; refresh(); inp._lastTap = null; continue; }
-      const l = inp._lastTap;
-      if (l && now - l.t < T.double_tap_ms && Math.hypot(t.clientX - l.x, t.clientY - l.y) < T.double_tap_px) { inp._attack = { aim: w }; inp._lastTap = null; }
-      else inp._lastTap = { x: t.clientX, y: t.clientY, t: now };
+      const ms = when(e) - d.t, dx = t.clientX - d.x, dy = t.clientY - d.y, moved = Math.hypot(dx, dy);
+      if (right && e.type !== 'touchcancel' && ms < T.touch_flick_ms && moved >= T.touch_flick_px) { inp._attack = { aim: null, way: { x: dx / moved, y: dy / moved } }; continue; } // a quick swipe on the right: strike that way
+      if (moved >= 14 || ms >= 250) continue;
+      if (inp.selected) { inp._tap = { ...toWorld(t.clientX, t.clientY), slot: inp.selected }; inp.selected = null; refresh(); } else inp._poke = true;
     }
   };
   canvas.addEventListener('touchend', end, { passive: false });
@@ -149,6 +155,7 @@ export function createInput(canvas, T, toWorld) {
       const dx = inp.joy.px - inp.joy.ox, dy = inp.joy.py - inp.joy.oy, m = Math.hypot(dx, dy);
       if (m > T.touch_deadzone_px) { inp.x = dx / m; inp.y = dy / m; inp.run = m > T.touch_run_px; }
     }
+    const s = inp.eye, ex = s ? s.px - s.ox : 0, ey = s ? s.py - s.oy : 0, em = Math.hypot(ex, ey); inp.look = em > T.touch_deadzone_px ? { x: ex / em, y: ey / em } : null; // the right stick, as a direction on screen
     return inp;
   };
   return inp;

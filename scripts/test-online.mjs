@@ -12,12 +12,12 @@ const res = [], t = (n, r) => res.push([n, !!r]);
   r.frame({ x: 1, y: 0 }); t('own movement shows on the very next frame', me.x > x0);
   step({ x: 1, y: 0 }, 1.5); step({ x: 0, y: 1 }, 0.4); step({ x: -1, y: 0, run: true }, 1); t('no jumps at 200 ms round trip, 5 % loss', worst < T.ninja_run_speed * 1.15); t('the clock never runs backwards', !back);
   step({}, 1); t('host and joiner end on the same spot', Math.hypot(me.x - r.e.x, me.y - r.e.y) < 0.02);
-  r.frame({ x: 1, y: 0, slots: ['dodge'] }); r.frame({}); t('dodge starts at once', !!me.roll); step({}, 1); t('dodge ends on the same spot', Math.hypot(me.x - r.e.x, me.y - r.e.y) < 0.05);
-  t('dodge cooldown comes from the host', me.cd.dodge > r.join.world.time && Math.abs(me.cd.dodge - r.e.cd.dodge) < 0.05);
+  r.frame({ x: 1, y: 0, run: true }); step({ x: 1, y: 0, run: true }, 0.8); t('a sprint and its breath agree on both sides', me.sprinting && Math.abs(me.wind - r.e.wind) < 0.35 && me.wind < 1.4); step({}, 1); t('the sprint ends on the same spot', Math.hypot(me.x - r.e.x, me.y - r.e.y) < 0.05);
+  r.frame({ atk: { aim: null }, look: { x: 0, y: 1 } }); r.frame({ look: { x: 0, y: 1 } }); t('the wind-up starts at once, the way you point', !!me.windup && me.dir.y > 0.99 && r.w.time < 99); step({}, 1); t('the host saw the same swing', r.e.swipeAt > 0 && r.e.dir.y > 0.99);
   r.frame({ slots: ['smoke'] }); step({}, 0.6); t('an item is spent on the host and the joiner sees it', r.e.loadout.find(l => l.id === 'smoke').charges === 0 && me.loadout.find(l => l.id === 'smoke').charges === 0 && r.join.world.clouds.length === 1); }
-{ // a runner crossing in front: the joiner strikes when its own screen shows a hit
+{ // a runner crossing in front: the joiner strikes so that its own screen shows a hit once the wind-up is over
   const strike = rewind => { const r = rig({ seed: 'hit' }); r.run(1); r.quiet(); const keep = T.net_rewind_max_s; if (!rewind) T.net_rewind_max_s = 0; const v = r.w.entities.find(x => x.role === 'civilian'), y = r.w.village.route[1].y; r.e.x = 30; r.e.y = y; r.e.onRoof = false; v.x = 22; v.y = y - 1; r.run(0.5);
-    let hit = false; for (let i = 0; i < 180; i++) { v.x += 7 / 60; const s = r.join.world.entities.find(x => x.id === r.host.seats.get('j1').ids.get(v.id)), go = !hit && s && s.x > 29.6; if (go) hit = true; r.frame(go ? { atk: { aim: { x: s.x, y: s.y } } } : {}); }
+    let hit = false; for (let i = 0; i < 180; i++) { v.x += 7 / 60; const s = r.join.world.entities.find(x => x.id === r.host.seats.get('j1').ids.get(v.id)), go = !hit && s && s.x > 29.1; if (go) hit = true; r.frame(go ? { atk: { aim: { x: s.x + 7 * T.sword_windup_s, y: s.y } } } : {}); }
     T.net_rewind_max_s = keep; return v.hp < 9999; };
   t('a strike on what the screen shows hits a runner (rewind)', strike(true)); t('...and would miss without the rewind', !strike(false)); }
 { const r = rig({ seed: 'fast', loss: 0 }); r.run(1); r.quiet(); r.e.x = 40; r.e.y = r.w.village.route[1].y; const x0 = r.e.x; let n = 1000;
@@ -33,6 +33,6 @@ t('malformed commands are dropped', [null, 1, {}, { n: 1 }, { n: 1, d: 1e9, x: 0
   r.w.winner = { team: 'ninja', why: '' }; t('nobody is seated after the round is decided', r.host.join('j3', 'Aki') === null); }
 { const w = setupRound(data, { seed: 'rw', role: 'ninja', players: 4 }), e = w.entities[1]; e.x = 10; remember(w); w.time += 0.2; e.x = 12; remember(w); w.time += 0.05; e.x = 13; let seen; rewound(w, w.time - 0.25, null, () => { seen = e.x; }); t('rewind shows the past and puts everyone back', seen === 10 && e.x === 13); }
 { const r = rig({ seed: 'size', players: 8 }); r.run(4); console.log(`traffic per joiner: ${(r.bytes.down / 4 / 1024).toFixed(0)} KB/s down, ${(r.bytes.up / 4 / 1024).toFixed(0)} KB/s up`); }
-{ const net = { quick() {} }, kit = ['rope', 'chat', 'whistle'], w = new JoinPlay(net, data, { g: 1, seed: 'on', role: 'ninja', name: 'Ken', kit }, 0).world; t('a joiner gets the items the host names, in that order', w.player.loadout.map(l => l.id).join() === kit.join()); }
+{ const net = { quick() {} }, kit = ['rope', 'chat', 'caltrops'], w = new JoinPlay(net, data, { g: 1, seed: 'on', role: 'ninja', name: 'Ken', kit }, 0).world; t('a joiner gets the items the host names, in that order', w.player.loadout.map(l => l.id).join() === kit.join()); }
 for (const [n, r] of res) console.log(r ? 'PASS' : 'FAIL', n);
 process.exit(res.every(x => x[1]) ? 0 : 1);

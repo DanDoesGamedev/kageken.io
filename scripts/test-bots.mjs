@@ -3,6 +3,7 @@ import { assignLoadout } from '../consumables.js';
 import { T, data, make, tick, runRound } from './sim.mjs';
 import { scoutSpot, fightScore } from '../bots.js';
 import { spawn } from '../world.js';
+import { attack } from '../combat.js';
 import { pointAt } from '../target.js';
 const res = [], t = (n, r) => res.push([n, r]);
 { const w = make('b'); w.village.buildings = []; w.village.propGrid = {}; const n = w.entities.find(e => e.bot && e.role === 'ninja'); const tg = w.target;
@@ -34,17 +35,18 @@ const res = [], t = (n, r) => res.push([n, r]);
   nj.ai = null; nj.bot = false; tg.order = { type: 'stop' }; tg.x = 60; tg.y = 60; sm.x = 60; sm.y = 64; sm.dir = { x: 1, y: 0 }; nj.x = 64; nj.y = 64; nj.markedUntil = 1e9;
   w.clouds.push({ x: 64, y: 64, r: 3, until: w.time + 30 }); for (let i = 0; i < 60; i++) tick(w);
   t('samurai bot does not attack a marked ninja inside smoke (#209)', nj.hp === nj.unit.hp && Math.hypot(sm.x - 64, sm.y - 64) > 2);
-  w.clouds.length = 0; sm.x = 60; sm.y = 64; sm.dir = { x: 1, y: 0 }; for (let i = 0; i < 100; i++) tick(w); t('...and does once the smoke is gone', !nj.alive); }
+  w.clouds.length = 0; for (let i = 0; i < 45; i++) tick(w); sm.x = 60; sm.y = 64; sm.dir = { x: 1, y: 0 }; for (let i = 0; i < 100; i++) tick(w); t('...and does once the smoke is gone', !nj.alive); }
 { // #225 with a samurai already on the target, the other samurai bots patrol away from the escort ring but stay within the hunt radius; the lowest-id bot stays on the target
   const w = make('a'), sam = w.entities.filter(e => e.role === 'samurai' && e.bot).sort((a, b) => a.id - b.id), tg = w.target; tg.order = { type: 'stop' };
+  const keep = [T.bot_patrol_share, T.bot_hunt_radius]; T.bot_patrol_share = 0.5; T.bot_hunt_radius = 10; // patrols are off by default: on the small maps every samurai bot guards
   const far = sam.map(() => 0); let n = 0; for (let i = 0; i < 20 * 60; i++) { tick(w); if (i > 20 * 10) { n++; sam.forEach((s, k) => { if (Math.hypot(s.x - tg.x, s.y - tg.y) > T.bot_escort_leash) far[k]++; }); } }
   t('lowest-id samurai bot stays on the target (#225)', far[0] / n < 0.1);
-  t('other samurai bots patrol away from the target (#225)', far.slice(1).every(f => f / n > 0.3)); }
+  t('other samurai bots patrol away from the target (#225)', far.slice(1).every(f => f / n > 0.3)); [T.bot_patrol_share, T.bot_hunt_radius] = keep; }
 { // #224 a ninja bot stalks: it approaches a walking target from behind (backstab angle) instead of running straight at it
   const w = make('b'); w.village.buildings = []; w.village.propGrid = {}; const n = w.entities.find(e => e.bot && e.role === 'ninja'), tg = w.target;
   w.entities.filter(e => e !== n && e !== tg).forEach(e => { e.alive = false; });
   tg.x = 60; tg.y = 60; tg.dir = { x: 1, y: 0 }; tg.order = { type: 'stop' }; tg.cowerUntil = 1e9; n.x = 44; n.y = 60; n.dir = { x: 1, y: 0 }; let ranEarly = false;
-  for (let i = 0; i < 400 && tg.hp === tg.maxHp; i++) { tick(w); tg.dir = { x: 1, y: 0 }; if (n.sprinting || n.speed > T.ninja_walk_speed + 0.01 && Math.hypot(n.x - tg.x, n.y - tg.y) > T.bot_commit_dist) ranEarly = true; }
+  for (let i = 0; i < 400 && tg.hp === tg.maxHp; i++) { tick(w); tg.dir = { x: 1, y: 0 }; if (n.speed > T.ninja_walk_speed + 0.01 && Math.hypot(n.x - tg.x, n.y - tg.y) > T.bot_commit_dist) ranEarly = true; }
   t('ninja bot does not run at the target from afar (#224)', !ranEarly);
   t('ninja bot reaches the target and hits it from behind (#224)', tg.hp < tg.maxHp && n.x < tg.x); }
 { // #203 suspicion: a running person near a samurai becomes suspicious, a walking one does not; a ninja at full suspicion is revealed to that samurai only
@@ -67,14 +69,14 @@ const charges = (e, id) => e.loadout.find(s => s.id === id).charges;
   for (let i = 0; i < 20; i++) tick(w); t('exposed ninja bot with a samurai near uses smoke (#70)', charges(n, 'smoke') === 0 && w.clouds.length > 0);
   const w2 = make('a'), ninjas = w2.entities.filter(e => e.bot && e.role === 'ninja'); ninjas.forEach(e => assignLoadout(w2, e, ['kunai', 'disguise', 'noisemaker'])); w2.target.order = { type: 'stop' }; for (let i = 0; i < 20 * 70; i++) tick(w2);
   t('each ninja bot with a noisemaker uses at least one item in a round (#70)', ninjas.every(e => e.loadout.some(s => s.charges < data.units.ninja.loadout.find(l => l.id === s.id).charges))); }
-{ // #71 samurai bot Yell on a pinged unit, Clear area on a crowd round the target, Direct target stops the target near a threat
+{ // #71 samurai bot Yell on a pinged unit, and on a crowd round the target, Direct target stops the target near a threat
   const w = make('b'); w.village.buildings = []; w.village.propGrid = {}; const sm = w.entities.find(e => e.bot && e.role === 'samurai'), nj = w.entities.find(e => e.role === 'ninja' && e.bot), tg = w.target;
   clear(w, [sm, nj, tg]); nj.ai = null; nj.bot = false; tg.x = 60; tg.y = 60; sm.x = 60; sm.y = 64; sm.dir = { x: 1, y: 0 }; nj.x = 66; nj.y = 64; nj.pingUntil = 1e9; T.bot_yell_on_ping = true;
   for (let i = 0; i < 20; i++) tick(w); T.bot_yell_on_ping = false;
   t('samurai bot yells at a pinged ninja (#71)', nj.markedUntil > 0);
   const w2 = make('b'); w2.village.buildings = []; w2.village.propGrid = {}; const s2 = w2.entities.find(e => e.bot && e.role === 'samurai'), t2 = w2.target; clear(w2, [s2, t2]); t2.x = 60; t2.y = 60; s2.x = 60; s2.y = 64;
   for (let i = 0; i < 5; i++) spawn(w2, 'civilian', 61 + i * 0.5, 61, { look: 0, ai: { wps: [{ x: 61, y: 61 }], i: 0, wait: 99 } });
-  for (let i = 0; i < 20; i++) tick(w2); t('samurai bot uses Clear area on a crowd round the target (#71)', (s2.cd.clear_area ?? 0) > 0);
+  for (let i = 0; i < 20; i++) tick(w2); t('samurai bot yells at a crowd round the target (#71)', (s2.cd.yell ?? 0) > 0);
   const w3 = make('b'); w3.village.buildings = []; const s3 = w3.entities.find(e => e.bot && e.role === 'samurai'), t3 = w3.target, n3 = w3.entities.find(e => e.role === 'ninja' && e.bot); clear(w3, [s3, t3, n3]); n3.ai = null; n3.bot = false;
   t3.x = 60; t3.y = 60; s3.x = 60; s3.y = 64; s3.dir = { x: 1, y: 0 }; n3.x = 66; n3.y = 64; n3.markedUntil = 1e9; for (let i = 0; i < 10; i++) tick(w3);
   t('samurai bot stops the target while a threat is near it (#71)', t3.order?.type === 'stop' || t3.cowerUntil > 0 || s3.cd.direct_target > 0); }
@@ -83,14 +85,14 @@ const charges = (e, id) => e.loadout.find(s => s.id === id).charges;
     clear(w, [n, sm, tg]); n.ai.wait = 0; tg.order = { type: 'stop' }; tg.cowerUntil = 1e9; tg.x = 60; tg.y = 60; tg.dir = { x: 1, y: 0 }; sm.bot = false; sm.x = 61; sm.y = 63; sm.dir = { x: 0, y: -1 }; n.x = 50; n.y = 60; n.dir = { x: 1, y: 0 }; return { w, n, tg, sm }; };
   T.bot_w_samurai = 2; { const { w, n, tg } = mk(); for (let i = 0; i < 20 * 4; i++) tick(w); t('ninja bot holds back when a samurai guards the target (#72, #170)', tg.hp >= tg.maxHp - 2 && Math.hypot(n.x - tg.x, n.y - tg.y) > 5);
     t('...fight score is negative (#170)', fightScore(w, n, tg) < 0); }
-  { const { w, n, tg, sm } = mk(); const ally = spawn(w, 'ninja', 56, 58, { look: 0 }); ally.bot = false; sm.x = 61; sm.y = 63; T.bot_w_samurai = 0.5; T.bot_ally_radius = 16;
-    t('an ally near the target lifts the score (#170)', fightScore(w, n, tg) >= 0); }
+  { const { w, n, tg, sm } = mk(); const ally = spawn(w, 'ninja', 56, 58, { look: 0 }); ally.bot = false; sm.x = 61; sm.y = 63; T.bot_w_samurai = 0.5; T.bot_ally_radius = 16; const keep = T.bot_w_ally; T.bot_w_ally = 1;
+    t('an ally near the target lifts the score (#170)', fightScore(w, n, tg) >= 0); T.bot_w_ally = keep; }
   T.bot_w_samurai = 0; T.bot_ally_radius = 16;
   { const { w, n, tg } = mk(); w.entities.find(e => e.role === 'samurai').alive = false; for (let i = 0; i < 20 * 25 && tg.hp === tg.maxHp; i++) tick(w); t('with no samurai guarding, the ninja bot goes in (#72)', tg.hp < tg.maxHp); } }
-{ // #189 a ninja bot rolls away from a swinging samurai
+{ // #189 a ninja bot backs off when a samurai winds up a swing at it
   const w = make('b'); w.village.buildings = []; w.village.propGrid = {}; const n = w.entities.find(e => e.bot && e.role === 'ninja'), sm = w.entities.find(e => e.role === 'samurai'), tg = w.target;
-  clear(w, [n, sm, tg]); tg.order = { type: 'stop' }; tg.x = 90; tg.y = 90; n.x = 50; n.y = 50; sm.bot = false; sm.x = 52; sm.y = 50; sm.dir = { x: -1, y: 0 }; sm.swingUntil = w.time + 1; T.bot_dodge_chance = 1;
-  tick(w); T.bot_dodge_chance = 0.3; t('ninja bot dodge-rolls away from a swinging samurai (#189)', !!n.roll && n.dir.x < 0); }
+  clear(w, [n, sm, tg]); tg.order = { type: 'stop' }; tg.x = 90; tg.y = 90; n.x = 50; n.y = 50; sm.bot = false; sm.x = 52; sm.y = 50; sm.dir = { x: -1, y: 0 }; const keep = T.bot_evade_chance; T.bot_evade_chance = 1;
+  attack(w, sm); for (let i = 0; i < 8; i++) tick(w); T.bot_evade_chance = keep; t('ninja bot runs from a samurai who winds up a swing (#189)', n.x < 48.5 && n.hp === n.maxHp); }
 { // #92 a samurai loses sight of a ninja, goes to where it was last seen, then returns to the target
   const w = make('b'); w.village.buildings = []; w.village.propGrid = {}; const sm = w.entities.find(e => e.bot && e.role === 'samurai'), tg = w.target;
   clear(w, [sm, tg]); tg.order = { type: 'stop' }; tg.x = 60; tg.y = 60; const a = (sm.id * 2.4) % (Math.PI * 2); sm.x = 60 + Math.cos(a) * T.bot_escort_ring; sm.y = 60 + Math.sin(a) * T.bot_escort_ring;

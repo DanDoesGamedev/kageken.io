@@ -2,7 +2,7 @@
   {
     "id": "ninja",
     "label": "Ninja",
-    "explainer": "You look like a villager. Walk like one, get close to the target and kill it. Only your sword gives you away.",
+    "explainer": "You look like a villager. Walk like one, get close to the target and kill it. Your sword gives you away, and so does a samurai standing beside you for a moment.",
     "shape": "circle",
     "team": "ninja",
     "hp": 4,
@@ -18,9 +18,7 @@
     "run_noise": "run_soft",
     "view_deg": "ninja_view_deg",
     "view_range": "ninja_view_range",
-    "abilities": [
-      "dodge"
-    ],
+    "abilities": [],
     "loadout": [
       {
         "id": "kunai",
@@ -40,10 +38,6 @@
       },
       {
         "id": "noisemaker",
-        "charges": 1
-      },
-      {
-        "id": "whistle",
         "charges": 1
       },
       {
@@ -73,12 +67,14 @@
       "caltrops",
       "rope"
     ],
-    "can_block": false
+    "can_block": false,
+    "sprint_s": "ninja_sprint_s",
+    "sprint_refill_s": "ninja_sprint_refill_s"
   },
   {
     "id": "samurai",
     "label": "Samurai",
-    "explainer": "Guard the target until it reaches B. One of those villagers is a ninja: watch who follows, then strike. Three innocent kills and you are out.",
+    "explainer": "Guard the target until it reaches B. Some of those villagers are ninja: stand beside one to find out, or yell to clear the crowd. Three innocent kills and you are out.",
     "shape": "square",
     "team": "samurai",
     "hp": 8,
@@ -98,11 +94,10 @@
     "view_range": "samurai_view_range",
     "abilities": [
       "yell",
-      "direct_target",
-      "clear_area",
-      "inspect"
+      "direct_target"
     ],
-    "can_block": true
+    "can_block": true,
+    "faces_look": true
   },
   {
     "id": "target",
@@ -117,7 +112,7 @@
     "regen_per_s": "target_regen_per_s",
     "sword_dmg": 0,
     "walk_speed": "ninja_walk_speed",
-    "run_speed": "ninja_run_speed",
+    "run_speed": "target_run_speed",
     "speed_mult": "target_speed_mult",
     "walk_noise": null,
     "run_noise": "run_soft",
@@ -137,7 +132,7 @@
     "regen_per_s": 0,
     "sword_dmg": 0,
     "walk_speed": "ninja_walk_speed",
-    "run_speed": "ninja_run_speed",
+    "run_speed": "ninja_walk_speed",
     "walk_noise": null,
     "run_noise": "run_soft",
     "view_deg": 0,
@@ -154,7 +149,7 @@
     "regen_per_s": 0,
     "sword_dmg": 0,
     "walk_speed": "ninja_walk_speed",
-    "run_speed": "ninja_run_speed",
+    "run_speed": "target_run_speed",
     "walk_noise": null,
     "run_noise": null,
     "view_deg": 0,

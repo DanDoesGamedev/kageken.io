@@ -104,6 +104,18 @@
     .roomcode { font-size: 40px; font-weight: 900; letter-spacing: .22em; text-indent: .22em; text-align: center; line-height: 1.1; background: #f4efe2; border: 2px dashed #2b2b2b; border-radius: 6px; padding: 6px 0; user-select: all; -webkit-user-select: all; }
     .seats { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; } .seats li { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 5px 10px; background: #f4efe2; border-left: 4px solid #2b2b2b; } .seats li.bot { border-left-color: #2b2b2b55; } .seats li.bot b { font-weight: 500; } .seats span { font-size: 12px; opacity: .7; }
     .card .warn { color: #b3262b; opacity: 1; } .card .warn:empty { display: none; } #o-name { min-width: 0; width: 10em; } #o-code { text-transform: uppercase; letter-spacing: .15em; width: 8em; }
+    .turn { display: none; }
+    .cols, .cols > div { display: grid; gap: 10px; align-content: start; }
+    @media (orientation: landscape) and (max-height: 560px) { .card:has(.cols) { max-width: min(760px, 94vw); } .cols { grid-template-columns: 1.1fr 1fr; gap: 24px; } } /* a phone held sideways */
+    @media (pointer: coarse) and (orientation: portrait) { .turn { display: block; } .card p.turn { text-align: center; font-weight: 700; } }
+    /* Touch: the left thumb moves, the right one looks, and the buttons sit under the right one */
+    @media (pointer: coarse) { #bar .key { display: none; } }
+    @media (pointer: coarse) and (orientation: landscape) {
+      :root { --s: clamp(var(--slot-min, 40px), calc((44vw - (var(--n) - 1) * var(--bar-gap, 6px)) / var(--n)), 60px); }
+      #bar { left: auto; right: max(12px, env(safe-area-inset-right)); transform: none; max-width: 46vw; }
+      #route { bottom: auto; top: 14px; width: 28vw; } #feed { max-width: 30vw; } #banner { top: 38%; }
+      #interact { right: auto; left: calc(50% - 36px); bottom: max(12px, env(safe-area-inset-bottom)); }
+    }
     #gear { display: none; } /* opened from the pause menu */
   </style>
   <script src="/ddgd-menu.js"></script>
