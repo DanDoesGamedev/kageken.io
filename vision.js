@@ -2,6 +2,8 @@
 // Fog rule: outside your cone you see the map only, never units. Outsiders can't see into a building unless a door is open.
 // Windows (#93) are one way: a viewer inside a house sees out through that house's windows; nobody outside sees in.
 
+import { propsAt } from './village.js';
+
 const inRect = (x, y, r) => x >= r[0] && y >= r[1] && x < r[0] + r[2] && y < r[1] + r[3];
 
 // Doors open while anyone stands near them (auto doors); call once per frame.
@@ -67,6 +69,9 @@ export function smokeReach(world, viewer, a, len) {
   return len;
 }
 
+// #31 a bush hides whoever stands in it (anyone at all, so it never tells who is a ninja) from people further off than bush_see_dist. Showing a sword gives you away.
+export const bushHides = (world, viewer, e) => !e.onRoof && Math.hypot(e.x - viewer.x, e.y - viewer.y) > world.T.bush_see_dist && !(e.role === 'ninja' && world.time - (e.armedAt ?? -99) < world.T.ninja_sword_show_s) && propsAt(world.village, e.x, e.y).some(p => p.hides);
+
 // Can `viewer` see entity `e`? Viewers on a roof look over walls.
 export function canSee(world, viewer, e) {
   if (viewer === e) return true;
@@ -74,6 +79,7 @@ export function canSee(world, viewer, e) {
   if (e.onRoof && !viewer.onRoof && Math.hypot(e.x - viewer.x, e.y - viewer.y) > world.T.roof_see_dist) return false; // #257 street level cannot see up onto a roof from afar
   if (viewer.role === 'samurai' && world.clouds.length) { const dx = e.x - viewer.x, dy = e.y - viewer.y, d = Math.hypot(dx, dy); if (smokeHides(world, viewer, e) || smokeReach(world, viewer, Math.atan2(dy, dx), d) < d) return false; }
   else if (smokeHides(world, viewer, e)) return false;
+  if (bushHides(world, viewer, e)) return false;
   if (viewer.onRoof) return true;
   return lineClear(world.village, world.T, viewer.x, viewer.y, e.x, e.y);
 }

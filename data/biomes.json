@@ -19,7 +19,13 @@
   "roof": "#5d5a5c",
   "house_chance": 1,
   "inner_houses": 0.8,
-  "iso": {"earth": "#b8af9e", "moss": "#aaa18f", "road": "#d0c5b0", "roof": "#4c5058", "ridge": "#33363c"},
+  "iso": {
+   "earth": "#b8af9e",
+   "moss": "#aaa18f",
+   "road": "#d0c5b0",
+   "roof": "#4c5058",
+   "ridge": "#33363c"
+  },
   "props": {
    "tree": {
     "scatter": 0
@@ -42,5 +48,66 @@
    "alley_chance": 0.08,
    "prop_per_cell": 2
   }
+ },
+ {
+  "id": "wilderness",
+  "name": "Wilderness",
+  "weight": 1,
+  "desc": "Woods that block sight, bushes to hide in, and a loud river.",
+  "ground": "#bfc19a",
+  "road": "#cbb98f",
+  "roof": "#7d6f5a",
+  "house_chance": 0.4,
+  "river_width": 4.5,
+  "keep_paths": true,
+  "iso": {
+   "earth": "#a3a878",
+   "moss": "#7f9060",
+   "road": "#c2ab7e",
+   "roof": "#6b5a46",
+   "ridge": "#46392c"
+  },
+  "props": {
+   "tree": {
+    "scatter": 0
+   },
+   "crate": {
+    "scatter": 0,
+    "street": 1
+   },
+   "barrel": {
+    "scatter": 0,
+    "street": 0
+   },
+   "stall": {
+    "scatter": 0,
+    "street": 0
+   },
+   "laundry": {
+    "scatter": 0,
+    "street": 0
+   },
+   "lantern": {
+    "street": 1
+   },
+   "pine": {
+    "scatter": 4,
+    "street": 1
+   },
+   "bush": {
+    "scatter": 2,
+    "street": 2
+   },
+   "brush": {
+    "scatter": 0.5,
+    "street": 0
+   }
+  },
+  "set": {
+   "civilian_count": 70,
+   "prop_per_cell": 4,
+   "street_props_per_cell": 3
+  },
+  "target_hp_mult": 0.75
  }
 ]

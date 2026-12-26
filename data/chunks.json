@@ -83,6 +83,10 @@
     "x": 11,
     "y": 11
    }
+  ],
+  "biomes": [
+   "village",
+   "wilderness"
   ]
  },
  {
@@ -169,6 +173,10 @@
     "x": 11,
     "y": 12
    }
+  ],
+  "biomes": [
+   "village",
+   "wilderness"
   ]
  },
  {
@@ -338,6 +346,10 @@
     "x": 5,
     "y": 9
    }
+  ],
+  "biomes": [
+   "village",
+   "wilderness"
   ]
  },
  {
@@ -585,6 +597,10 @@
     "x": 3,
     "y": 10
    }
+  ],
+  "biomes": [
+   "village",
+   "wilderness"
   ]
  },
  {
@@ -854,6 +870,10 @@
     "x": 10,
     "y": 9
    }
+  ],
+  "biomes": [
+   "village",
+   "wilderness"
   ]
  },
  {
@@ -1105,6 +1125,10 @@
     "x": 11,
     "y": 9
    }
+  ],
+  "biomes": [
+   "village",
+   "wilderness"
   ]
  },
  {
@@ -2378,6 +2402,167 @@
    {
     "x": 10,
     "y": 10
+   }
+  ]
+ },
+ {
+  "id": "wild_woods",
+  "kind": "filler",
+  "biomes": [
+   "wilderness"
+  ],
+  "weight": 4,
+  "size": [
+   16,
+   16
+  ],
+  "props": [
+   {
+    "type": "pine",
+    "x": 3,
+    "y": 3
+   },
+   {
+    "type": "pine",
+    "x": 8,
+    "y": 5
+   },
+   {
+    "type": "pine",
+    "x": 13,
+    "y": 3
+   },
+   {
+    "type": "pine",
+    "x": 5,
+    "y": 10
+   },
+   {
+    "type": "pine",
+    "x": 12,
+    "y": 11
+   },
+   {
+    "type": "bush",
+    "x": 9,
+    "y": 13
+   },
+   {
+    "type": "brush",
+    "x": 7,
+    "y": 8
+   }
+  ],
+  "waypoints": [
+   {
+    "x": 5,
+    "y": 6
+   },
+   {
+    "x": 10,
+    "y": 8
+   }
+  ]
+ },
+ {
+  "id": "wild_thicket",
+  "kind": "filler",
+  "biomes": [
+   "wilderness"
+  ],
+  "weight": 3,
+  "size": [
+   16,
+   16
+  ],
+  "props": [
+   {
+    "type": "bush",
+    "x": 4,
+    "y": 4
+   },
+   {
+    "type": "bush",
+    "x": 11,
+    "y": 6
+   },
+   {
+    "type": "bush",
+    "x": 6,
+    "y": 12
+   },
+   {
+    "type": "brush",
+    "x": 8,
+    "y": 8
+   },
+   {
+    "type": "brush",
+    "x": 12,
+    "y": 11
+   },
+   {
+    "type": "pine",
+    "x": 14,
+    "y": 14
+   }
+  ],
+  "waypoints": [
+   {
+    "x": 8,
+    "y": 5
+   },
+   {
+    "x": 9,
+    "y": 12
+   }
+  ]
+ },
+ {
+  "id": "wild_clearing",
+  "kind": "filler",
+  "biomes": [
+   "wilderness"
+  ],
+  "weight": 2,
+  "size": [
+   16,
+   16
+  ],
+  "props": [
+   {
+    "type": "pine",
+    "x": 2,
+    "y": 2
+   },
+   {
+    "type": "pine",
+    "x": 14,
+    "y": 3
+   },
+   {
+    "type": "bush",
+    "x": 3,
+    "y": 13
+   },
+   {
+    "type": "lantern",
+    "x": 8,
+    "y": 8
+   }
+  ],
+  "waypoints": [
+   {
+    "x": 8,
+    "y": 5
+   },
+   {
+    "x": 5,
+    "y": 8
+   },
+   {
+    "x": 11,
+    "y": 9
    }
   ]
  }

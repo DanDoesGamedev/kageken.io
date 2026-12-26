@@ -5,7 +5,7 @@ import { smokeReach, canSee, insideBuilding, rayReach } from './vision.js';
 import { addSword, trapMesh } from './iso-gear.js';
 import { bodyR } from './world.js';
 import * as R from './render.js';
-import { rng } from './village.js';
+import { rng, riverX } from './village.js';
 
 const near = (r, x, y, pad = 0) => x >= r[0] - pad && y >= r[1] - pad && x <= r[0] + r[2] + pad && y <= r[1] + r[3] + pad;
 const CELL = 16; // props are grouped in squares this big, so far ones are skipped
@@ -39,6 +39,8 @@ export async function createIsoView(canvas, data) {
   function buildProp(B, p, style, n) {
     const { x, y, r } = p, box = (a, b, c, d, z0, z1, col, m = MAT.wood) => B.box(x + a, y + b, z0, x + c, y + d, z1, col, m);
     if (style === 'tree') { const c = K.leaf[n % K.leaf.length], k = r / 1.1; B.lathe(x, y, [[.2, 0], [.13, .5], [.12, 1.3]], K.timber, MAT.wood, 7); for (const [z, s, ox, oy] of [[1, 1, 0, 0], [1.55, .72, .22, -.18], [1.95, .45, -.1, .1]]) B.lathe(x + ox * k, y + oy * k, [[.05, z], [.75 * s * k, z + .08], [.95 * s * k, z + .3], [.7 * s * k, z + .58], [.02, z + .72]], c, MAT.plain, 9, .55 + z * .2); }
+    else if (style === 'bush') { for (const [a, b, k, h] of [[-.45, .05, .6, .95], [.45, -.1, .6, 1.1], [0, .45, .55, .85], [.05, -.45, .55, 1]]) B.lathe(x + a * r, y + b * r, [[k * r * .75, 0], [k * r, h * .35], [k * r * .8, h * .75], [.02, h]], K.leaf[n % 2], MAT.plain, 8, .7); }
+    else if (style === 'brush') for (let i = 0; i < 16; i++) { const a = i * 2.4, d = r * Math.sqrt((i + .5) / 16); B.lathe(x + Math.cos(a) * d, y + Math.sin(a) * d, [[.1, 0], [.16, .25], [.01, .55 + (i % 3) * .1]], i % 2 ? '#8d8f52' : '#76804a', MAT.plain, 5, .8); }
     else if (style === 'well') { B.lathe(x, y, [[r, 0], [r, .75], [r - .2, .75], [r - .2, .3], [.01, .3]], '#a29a88', MAT.stone, 14); for (const s of [-1, 1]) box(s * .75 - .07, -.07, s * .75 + .07, .07, .7, 2, K.timber); box(-1, -.5, 1, .5, 2, 2.12, K.roof, MAT.tiles); }
     else if (style === 'crate') { box(-r, -r, r, r, 0, 1.05, '#a07c4c'); box(-r - .03, -r - .03, r + .03, r + .03, .88, 1.08, '#7d5d38'); }
     else if (style === 'barrel') B.lathe(x, y, [[r * .85, 0], [r * 1.05, .35], [r * 1.05, .7], [r * .85, 1.05], [.01, 1.05]], '#8a6440', MAT.wood, 12);
@@ -54,8 +56,13 @@ export async function createIsoView(canvas, data) {
     const q = 8, cv = document.createElement('canvas'), c = cv.getContext('2d'), S = v.chunkSize, rw = data.tunables.road_width; cv.width = v.width * q; cv.height = v.height * q; c.scale(q, q); c.fillStyle = K.earth; c.fillRect(0, 0, v.width, v.height); // the ground is painted on a canvas; the shader roughens the edges
     c.fillStyle = K.moss; for (const f of v.cells) if (f.kind !== 'road') { c.globalAlpha = .5; c.beginPath(); c.arc((f.c + .5) * S + Math.sin(f.c * 7 + f.r) * 3, (f.r + .5) * S + Math.cos(f.r * 5 + f.c) * 3, 7, 0, 7); c.fill(); } c.globalAlpha = 1;
     c.fillStyle = K.road; const road = new Set(v.cells.filter(f => f.kind === 'road').map(f => f.c + ',' + f.r)); for (const f of v.cells) if (f.kind === 'road') { c.fillRect(f.c * S, f.r * S + S / 2 - rw / 2, S, rw); if (road.has(f.c + ',' + (f.r + 1))) c.fillRect(f.c * S + S / 2 - rw / 2, f.r * S + S / 2, rw, S); }
+    if (v.river) R.drawRiver(c, v, K.water ?? '#4f7480', null);
     c.fillStyle = 'rgba(60,48,30,.35)'; for (const b of v.buildings) c.fillRect(b.walls[0] - .5, b.walls[1] - .5, b.walls[2] + 1, b.walls[3] + 1); kit.setPaint(cv, v.width, v.height);
     const cells = new Map(); (v.props ?? []).forEach((p, i) => { const k = Math.floor(p.x / CELL) + ',' + Math.floor(p.y / CELL); if (!cells.has(k)) cells.set(k, new Builder()); buildProp(cells.get(k), p, data.props?.[p.type]?.style, i); });
+    if (v.river) for (const b of v.river.bridges) { // planks across the water with a rail on each side
+      const x = riverX(v.river, b.y), w = v.river.w / 2 + .9, k = Math.floor(x / CELL) + ',' + Math.floor(b.y / CELL); if (!cells.has(k)) cells.set(k, new Builder()); const B = cells.get(k), y0 = b.y - b.h / 2, y1 = b.y + b.h / 2;
+      B.quad([x - w, y0, .04], [x + w, y0, .04], [x + w, y1, .04], [x - w, y1, .04], [0, 0, 1], '#8f7048', MAT.wood);
+      for (const y of [y0, y1 - .12]) { B.box(x - w, y, .55, x + w, y + .12, .67, K.timber, MAT.wood); for (let i = 0; i <= 4; i++) { const px = x - w + i * (w * 2 - .14) / 4; B.box(px, y, 0, px + .14, y + .12, .75, K.timber, MAT.wood); } } }
     built = { village: v, ground: kit.mesh(g), houses: v.buildings.map(buildHouse), groups: [...cells].map(([k, b]) => { const [x, y] = k.split(','); return { x: (+x + .5) * CELL, y: (+y + .5) * CELL, mesh: kit.mesh(b) }; }),
       lanterns: (v.props ?? []).filter(p => data.props?.[p.type]?.style === 'lantern') };
   }

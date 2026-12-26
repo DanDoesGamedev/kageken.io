@@ -66,5 +66,35 @@
   "scatter": 1,
   "street": 1,
   "desc": "Decor"
+ },
+ {
+  "id": "pine",
+  "style": "tree",
+  "r": 0.9,
+  "solid": true,
+  "cover": true,
+  "grapple": true,
+  "scatter": 0,
+  "desc": "Tall tree: blocks movement and sight, takes a grapple"
+ },
+ {
+  "id": "bush",
+  "style": "bush",
+  "r": 1.5,
+  "solid": false,
+  "cover": false,
+  "hides": true,
+  "scatter": 0,
+  "desc": "Bush: hides whoever stands in it"
+ },
+ {
+  "id": "brush",
+  "style": "brush",
+  "r": 1.8,
+  "solid": false,
+  "cover": false,
+  "noise": "underbrush",
+  "scatter": 0,
+  "desc": "Underbrush: noisy to walk through"
  }
 ]
