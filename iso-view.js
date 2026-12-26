@@ -1,8 +1,8 @@
 // The isometric view, the default (?flat=1 for the flat one). Same job as draw() in render.js: reads world state, never changes it, and shows only what draw() would show.
 // The village becomes 3D here; people are sprites from assets/iso; every ring, bubble and slash is still drawn by render.js, through kit.flat (on the ground) or kit.upright (facing you).
 import { createIso, Builder, MAT } from './isokit.js';
-import { canSee, insideBuilding, rayReach } from './vision.js';
-import { inCloud } from './consumables.js';
+import { smokeReach, canSee, insideBuilding, rayReach } from './vision.js';
+import { addSword, trapMesh } from './iso-gear.js';
 import { bodyR } from './world.js';
 import * as R from './render.js';
 import { rng } from './village.js';
@@ -49,7 +49,7 @@ export async function createIsoView(canvas, data) {
   function build(v) {
     sun = forced ?? (rng(v.seed + ':light')() < C.duskChance ? C.times.dusk : C.times.day); // each map has its own light: same seed, same light, for everyone in the round
     if (built) { for (const h of built.houses) { kit.free(h.mesh); h.doors.forEach(d => kit.free(d.mesh)); } for (const g of built.groups) kit.free(g.mesh); kit.free(built.ground); }
-    const g = new Builder(), pad = 80; /* past what a tall phone can see from the edge */ g.quad([-pad, -pad, 0], [v.width + pad, -pad, 0], [v.width + pad, v.height + pad, 0], [-pad, v.height + pad, 0], [0, 0, 1], K.earth, MAT.ground);
+    const g = new Builder(), pad = 90; /* past what a tall phone can see from the edge */ g.quad([-pad, -pad, 0], [v.width + pad, -pad, 0], [v.width + pad, v.height + pad, 0], [-pad, v.height + pad, 0], [0, 0, 1], K.earth, MAT.ground);
     const q = 8, cv = document.createElement('canvas'), c = cv.getContext('2d'), S = v.chunkSize, rw = data.tunables.road_width; cv.width = v.width * q; cv.height = v.height * q; c.scale(q, q); c.fillStyle = K.earth; c.fillRect(0, 0, v.width, v.height); // the ground is painted on a canvas; the shader roughens the edges
     c.fillStyle = K.moss; for (const f of v.cells) if (f.kind !== 'road') { c.globalAlpha = .5; c.beginPath(); c.arc((f.c + .5) * S + Math.sin(f.c * 7 + f.r) * 3, (f.r + .5) * S + Math.cos(f.r * 5 + f.c) * 3, 7, 0, 7); c.fill(); } c.globalAlpha = 1;
     c.fillStyle = K.road; const road = new Set(v.cells.filter(f => f.kind === 'road').map(f => f.c + ',' + f.r)); for (const f of v.cells) if (f.kind === 'road') { c.fillRect(f.c * S, f.r * S + S / 2 - rw / 2, S, rw); if (road.has(f.c + ',' + (f.r + 1))) c.fillRect(f.c * S + S / 2 - rw / 2, f.r * S + S / 2, rw, S); }
@@ -65,19 +65,26 @@ export async function createIsoView(canvas, data) {
   const headZ = (world, e) => e.onRoof ? roofZ(world.village.buildings.find(b => near(b.walls, e.x, e.y)) ?? { walls: [e.x, e.y, 0, 0] }, e.x, e.y) : 0;
   const sheetOf = e => e.role === 'civilian' || e.role === 'ninja' ? 'villager' : e.role;
 
-  function spriteOf(world, e, viewer) {
-    const T = world.T, sheet = sheetOf(e), age = world.time - (e.swipeAt ?? -99), dead = !e.alive, roll = e.roll, k = roll ? roll.t / roll.dur : 0;
-    const anim = dead ? 'fall' : age >= 0 && age < T.swipe_vis_s && sheet !== 'dog' ? 'attack' : (e.speed ?? 0) > .2 || roll ? 'walk' : 'idle', a = kit.sheets[sheet].anims[anim] ?? {}, f = dead ? (world.time - e.diedAt) / R.deathDur(T, e) : 0;
-    const t = dead ? world.time - e.diedAt : anim === 'attack' ? age / T.swipe_vis_s * a.frames / a.fps : anim === 'walk' ? world.time * (e.speed ?? 5) / C.strideTiles * a.frames / a.fps + e.id * .37 : world.time + e.id * .7;
-    const hit = 1 - (world.time - (e.hitAt ?? -99)) / T.hit_flash_s;
-    return { sheet, anim, t, x: e.x, y: e.y, z: headZ(world, e) + (roll ? Math.sin(Math.PI * k) * .5 : 0), face: Math.atan2(e.dir.y, e.dir.x), scale: C.unitScale[sheet], sy: roll ? 1 - .35 * Math.sin(Math.PI * k) : 1,
-      tint: sheet === 'villager' ? T.look_colors[e.look % T.look_colors.length] : null, flash: hit > 0 && hit <= 1 ? T.accent : null, flashA: hit * .6, alpha: inCloud(world, e) ? .35 : dead ? 1 - Math.max(0, f - .6) / .4 : 1, ghost: dead ? null : e === viewer ? T.ink : C.ghost };
+  // Legs and turning as they look, kept per person and the same for everyone, so it never gives a ninja away: steps add up over distance walked, and a body swings round instead of snapping.
+  const gait = new Map();
+  function gaitOf(e, dt, now) {
+    const to = Math.atan2(e.dir.y, e.dir.x); let g = gait.get(e.id); if (!g || now - g.at > .5 || now < g.at) gait.set(e.id, g = { steps: e.id * .37, face: to });
+    g.at = now; g.steps += (e.speed ?? 0) * dt / C.strideTiles; g.face += Math.atan2(Math.sin(to - g.face), Math.cos(to - g.face)) * Math.min(1, dt * C.turnRate); return g;
+  }
+  function spriteOf(world, e, viewer, dt) {
+    const T = world.T, sheet = sheetOf(e), age = world.time - (e.swipeAt ?? -99), dead = !e.alive, g = gaitOf(e, dt, world.time), wind = R.windupOf(world, e);
+    const anim = dead ? 'fall' : wind !== null || age >= 0 && age < T.swipe_vis_s && sheet !== 'dog' ? 'attack' : (e.speed ?? 0) > .2 && !e.skid ? 'walk' : 'idle', a = kit.sheets[sheet].anims[anim] ?? {}, f = dead ? (world.time - e.diedAt) / R.deathDur(T, e) : 0;
+    const t = dead ? world.time - e.diedAt : anim === 'attack' ? (wind !== null ? 0 : 1 + age / T.swipe_vis_s * (a.frames - 1)) / a.fps : anim === 'walk' ? g.steps * a.frames / a.fps : world.time + e.id * .7;
+    const solid = R.bodyAlpha(world, viewer, e), hit = 1 - (world.time - (e.hitAt ?? -99)) / T.hit_flash_s;
+    return { sheet, anim, t, x: e.x, y: e.y, z: headZ(world, e), face: anim === 'attack' ? Math.atan2(e.dir.y, e.dir.x) : g.face, scale: C.unitScale[sheet], sy: wind === null ? 1 : 1 - .06 * wind,
+      tint: sheet === 'villager' ? T.look_colors[e.look % T.look_colors.length] : null, flash: hit > 0 && hit <= 1 ? T.accent : null, flashA: hit * .6, alpha: dead ? 1 - Math.max(0, f - .6) / .4 : solid, ghost: dead || solid < 1 ? null : e === viewer ? T.ink : C.ghost };
   }
 
+  const traps = new Map(), trapKey = t => [t.x.toFixed(2), t.y.toFixed(2), t.kind].join(); // meshes kept while the trap lies there
   function draw(ctx, cv, world, cam, input) {
     const T = world.T, v = world.village, p = world.view, dpr = devicePixelRatio, dt = Math.max(0, Math.min(.1, world.time - last)); last = world.time; V = world;
-    if (built?.village !== v) build(v);
-    const s = cam.s = Math.min(Math.sqrt(cv.width * cv.height) / C.viewTiles, cv.width / 2 / C.minSideTiles), /* narrow screens zoom out until a ninja's sight fits */ reachX = Math.hypot(cv.width, cv.height / Math.sin(C.elev * Math.PI / 180)) / s / 2 + 4; kit.look(cam.x, cam.y, s, .6);
+    if (built?.village !== v) { build(v); gait.clear(); }
+    const s = cam.s = Math.min(Math.sqrt(cv.width * cv.height) / C.viewTiles, cv.width / 2 / C.minSideTiles) * (cam.zoom ?? 1), /* the player's own zoom goes on top */ reachX = Math.hypot(cv.width, cv.height / Math.sin(C.elev * Math.PI / 180)) / s / 2 + 4; kit.look(cam.x, cam.y, s, .6);
     const { shown, dying } = R.shownTo(world, p); // the flat view's own rule
     // Houses open up when you are inside, when someone you can see is inside, or when they would hide you or someone you can see
     const eyes = [[p.x, p.y, .3], ...[[2.5, 0], [-2.5, 0], [0, 2.5], [0, -2.5]].map(([a, b]) => [p.x + a, p.y + b, .1]), ...shown.filter(e => !e.onRoof).map(e => [e.x, e.y, .6])], inside = insideBuilding(v, p.x, p.y), meshes = [{ mesh: built.ground, cast: false }];
@@ -85,35 +92,47 @@ export async function createIsoView(canvas, data) {
       const onTop = p.onRoof && near(h.b.walls, p.x, p.y), open = !onTop && (h.b === inside || shown.some(e => !e.onRoof && near(h.b.walls, e.x, e.y)) || (!p.onRoof && eyes.some(q => hides(h.b, ...q)))), top = 5.6, goal = open ? C.cutTo : top; h.cut = Math.min(top, h.cut); h.cut += (goal - h.cut) * Math.min(1, dt * C.cutSpeed); const cut = h.cut > top - .05 ? 99 : h.cut;
       meshes.push({ mesh: h.mesh, cut }); for (const q of h.doors) if (!q.d.open) meshes.push({ mesh: q.mesh, cut }); }
     for (const g of built.groups) if (Math.hypot(g.x - cam.x, g.y - cam.y) < reachX + CELL) meshes.push({ mesh: g.mesh });
+    const smoke = (a, r) => smokeReach(world, p, a, r), loose = [], B = new Builder(); for (const e of shown) if (e.role === 'ninja') addSword(B, world, e, gait.get(e.id)?.face ?? Math.atan2(e.dir.y, e.dir.x), headZ(world, e), C);
+    if (B.v.length) { loose.push(kit.mesh(B)); meshes.push({ mesh: loose[0] }); }
+    const laid = p.role === 'ninja' ? world.traps ?? [] : []; for (const [k, m] of traps) if (!laid.some(t => trapKey(t) === k)) { kit.free(m); traps.delete(k); }
+    for (const t of laid) { const k = trapKey(t); if (!traps.has(k)) traps.set(k, kit.mesh(trapMesh(t, C))); meshes.push({ mesh: traps.get(k) }); } // only ninja see traps
     const u = p.unit, sight = { ...v, buildings: v.buildings.filter(b => near(b.walls, p.x, p.y, u.view_range)) };
-    kit.draw({ meshes, sprites: [...dying, ...shown].map(e => spriteOf(world, e, p)), time: world.time, sun, radius: Math.min(34, reachX), cutColor: K.section, glow: 1 + sun.lanterns * .5,
+    kit.draw({ meshes, sprites: [...dying, ...shown].map(e => spriteOf(world, e, p, dt)), time: world.time, sun, radius: Math.min(34, reachX), cutColor: K.section, glow: 1 + sun.lanterns * .5,
       lights: built.lanterns.map(l => ({ x: l.x, y: l.y, z: 1.4, r: 7, color: '#ffb85c', power: sun.lanterns })),
       marks: [{ kind: 5, x: p.x, y: p.y, z: headZ(world, p), r: .75, color: C.you, a: .75 }, ...world.lures.filter(l => l.until > world.time).map(l => ({ kind: 5, x: l.x, y: l.y, r: 1, color: T.accent }))],
-      eye: { x: p.x, y: p.y, face: Math.atan2(p.dir.y, p.dir.x), half: u.view_deg * Math.PI / 360, range: u.view_range, dark: C.outsideSight, reach: a => p.onRoof ? 99 : rayReach(sight, T, p.x, p.y, a, u.view_range) } });
+      eye: { x: p.x, y: p.y, face: Math.atan2(p.dir.y, p.dir.x), half: u.view_deg * Math.PI / 360, range: u.view_range, dark: u.view_deg < 360 ? C.outsideCone : C.outsideSight, reach: a => smoke(a, p.onRoof ? 99 : rayReach(sight, T, p.x, p.y, a, u.view_range)) } });
+    for (const m of loose) kit.free(m);
 
     // ---- everything else: the flat view's own drawing, laid on the ground or stood up ----
     ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, cv.width, cv.height); ctx.save();
     const flat = (e, f, z = 0) => { ctx.save(); kit.flat(ctx, (e ? headZ(world, e) : 0) + z); f(); ctx.restore(); }, up = (e, f, z = 1.35, k = .8) => { ctx.save(); kit.upright(ctx, e.x, e.y, headZ(world, e) + z, 1, k); f(); ctx.restore(); }, tall = e => e.role === 'dog' ? .4 : 1.35;
-    flat(null, () => { R.drawRoute(ctx, world, p); if (p.role === 'ninja') for (const tr of world.traps ?? []) { ctx.globalAlpha = T.trap_hint_alpha; ctx.strokeStyle = T.ink; ctx.lineWidth = .12; ctx.beginPath(); ctx.arc(tr.x, tr.y, tr.r, 0, 7); ctx.stroke(); } ctx.globalAlpha = 1; }, .05);
+    flat(null, () => R.drawBlood(ctx, world, p), .04);
+    flat(null, () => { R.drawRoute(ctx, world, p); if (p.role === 'ninja') R.drawTraps(ctx, world, false); }, .05);
+    if (u.view_deg < 360 && p.alive) flat(p, () => { // a cone of sight gets a drawn edge that stops at walls, so its sides read at a glance in any light
+      const a0 = Math.atan2(p.dir.y, p.dir.x), h = u.view_deg * Math.PI / 360, reach = a => smoke(a, p.onRoof ? u.view_range : rayReach(sight, T, p.x, p.y, a, u.view_range)); ctx.strokeStyle = C.coneEdge; ctx.lineCap = 'round';
+      for (const [w, al] of [[C.coneEdgeW * 3, .22], [C.coneEdgeW, .9]]) { ctx.lineWidth = w; ctx.globalAlpha = al; for (const a of [a0 - h, a0 + h]) { const r = reach(a); ctx.beginPath(); ctx.moveTo(p.x + Math.cos(a), p.y + Math.sin(a)); ctx.lineTo(p.x + Math.cos(a) * r, p.y + Math.sin(a) * r); if (r > 1) ctx.stroke(); } } }, .06);
     for (const e of shown) flat(e, () => { R.drawFacingCone(ctx, world, e); if (e.role === 'target') { ctx.strokeStyle = T.accent; ctx.lineWidth = T.target_halo_w; ctx.beginPath(); ctx.arc(e.x, e.y, bodyR(world, e) + T.target_halo_gap, 0, 7); ctx.stroke(); } }, .05);
-    for (const e of shown) if (e.role !== 'samurai' || world.time - (e.swipeAt ?? -99) < T.swipe_vis_s || world.time - (e.blockedAt ?? -99) < T.block_flash_s) flat(e, () => R.drawGear(ctx, world, { ...e, hitAt: -99 }), .85); // the samurai sprite already holds a sword
+    for (const e of shown) flat(e, () => R.drawWindup(ctx, world, e), .06);
+    for (const e of shown) if (world.time - (e.swipeAt ?? -99) < T.swipe_vis_s || world.time - (e.blockedAt ?? -99) < T.block_flash_s) flat(e, () => R.drawGear(ctx, world, { ...e, hitAt: -99 }, undefined, false), .85); // the swords themselves are 3D (iso-gear.js) or part of the sprite
     flat(null, () => { for (const q of world.projectiles) { ctx.strokeStyle = T.ink; ctx.lineWidth = .2; ctx.beginPath(); ctx.moveTo(q.x, q.y); ctx.lineTo(q.x - q.dx, q.y - q.dy); ctx.stroke(); } }, .9);
     for (const c of world.clouds) up(c, () => { for (const [a, b, r] of [[-.45, .1, .6], [.45, .05, .6], [0, -.3, .7]]) { const g = ctx.createRadialGradient(c.x + a * c.r, c.y + b * c.r, 0, c.x + a * c.r, c.y + b * c.r, r * c.r); g.addColorStop(0, 'rgba(150,146,138,.85)'); g.addColorStop(1, 'rgba(150,146,138,0)'); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(c.x + a * c.r, c.y + b * c.r, r * c.r, 0, 7); ctx.fill(); } }, .8, 1);
+    for (const e of [...shown, ...dying]) up(e, () => { const [a, b] = kit.at(e.x + Math.cos(e.hitDir ?? 0), e.y + Math.sin(e.hitDir ?? 0)), [c, d] = kit.at(e.x, e.y); R.drawHit(ctx, world, e, Math.atan2(b - d, a - c)); }, .9, 1); // the blow's direction as it looks on screen
     for (const e of shown) { up(e, () => R.drawBars(ctx, world, e), tall(e)); if (p.role === 'samurai' && (e.sus?.[p.id] ?? 0) > .08) up(e, () => R.drawSuspicion(ctx, world, e, e.sus[p.id])); if (e.chatUntil > world.time) up(e, () => R.drawChat(ctx, world, e)); if (e.role === 'civilian' && (e.ai?.state === 'scared' || e.ai?.state === 'flee')) up(e, () => R.drawPanic(ctx, world, e)); if (world.debug?.ai && !world.online && e.bot && e.role === 'samurai' && e.aiState) up(e, () => R.drawAiState(ctx, world, e)); if (R.isTeammate(p, e)) up(e, () => R.drawNameplate(ctx, world, e), 1.6, C.nameplateScale); }
+    for (const e of shown) if (e.role === 'target') { // a flag over the target, the same size on screen at every zoom, drawn over houses and people
+      const [x, y0] = kit.at(e.x, e.y, headZ(world, e) + 2.5), z = C.targetFlagPx * dpr, y = y0 - z - Math.abs(Math.sin(world.time * 3)) * 4 * dpr; ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.lineJoin = 'round';
+      ctx.beginPath(); ctx.moveTo(x, y + z); ctx.lineTo(x - z * .72, y); ctx.lineTo(x, y - z); ctx.lineTo(x + z * .72, y); ctx.closePath(); ctx.strokeStyle = T.ink; ctx.lineWidth = 7 * dpr; ctx.stroke(); ctx.strokeStyle = T.background; ctx.lineWidth = 4 * dpr; ctx.stroke(); ctx.fillStyle = T.accent; ctx.fill(); ctx.restore(); }
     for (const e of world.entities) if (e.alive && e.role === 'dog' && e.barkAt !== undefined) up(e, () => R.drawBark(ctx, world, e, p), .4);
     const marks = world.entities.filter(e => e.alive && e !== p).map(e => [e, R.markKind(world, p, e)]).filter(m => m[1]);
     for (const e of world.entities) if (e.alive && world.time - (e.yellAt ?? -99) < T.yell_anim_s && (e === p || canSee(world, p, e))) flat(e, () => R.drawYell(ctx, world, e), .1);
     if (p.role === 'samurai' && world.target?.alive) flat(null, () => R.drawOrder(ctx, world, p), .1);
     for (const f of world.fx) if (world.time - f.at < f.s && (canSee(world, p, f) || Math.hypot(f.x - p.x, f.y - p.y) < 1)) flat(null, () => R.drawFx(ctx, world, f), .1);
     if (p === world.player && p.alive) flat(p, () => R.drawCooldowns(ctx, world, p), .05);
-    // The pointer helpers think in the flat view's camera, so hand them one centred on the spot under the pointer
-    const q = input?.pointer, w = q && kit.pick(q.x * dpr, q.y * dpr, .6), at = w && { x: w.x, y: w.y, s: 1 }, mid = q && { ...q, x: cv.width / 2 / dpr, y: cv.height / 2 / dpr }, pick = q && R.pickedUnit(world, p, at, cv, mid, shown);
-    if (pick) flat(pick.e, () => R.drawReticle(ctx, world, pick.e, pick.alpha), .05); flat(p, () => R.drawAimGuide(ctx, world, p, at ?? cam, cv, { ...input, selected: input?.selected, pointer: mid }), .1);
-    if (p.markFail) up(p.markFail, () => R.drawMarkFail(ctx, world, p));
+    for (const e of R.probesFor(p, shown)) up(e, () => R.drawProbe(ctx, world, e));
+    if (p === world.player) flat(p, () => R.drawAim(ctx, world, p), .06);
     for (const [e, k] of marks) { flat(e, () => R.drawRing(ctx, world, e, k), .05); if (k === 'mark') flat(e, () => R.drawMarkTimer(ctx, world, e), .05); } if (p.markedUntil > world.time && p.role === 'ninja') flat(p, () => R.drawMarkTimer(ctx, world, p), .05);
     ctx.restore(); ctx.setTransform(1, 0, 0, 1, 0, 0);
     R.drawEdgeIndicators(ctx, cv, world, { x: 0, y: 0, s: 1 }, [...marks, ...R.trackArrows(world, p)].map(([e, k]) => { const [x, y] = kit.at(e.x, e.y); return [{ ...e, x: x - cv.width / 2, y: y - cv.height / 2 }, k]; }));
     R.drawStick(ctx, cv, world, input, C.textHalo);
   }
-  return { kit, draw, toWorld: (px, py) => kit.pick(px * devicePixelRatio, py * devicePixelRatio, V?.view?.onRoof ? C.wallH : .6) };
+  return { kit, draw, sheets: art.sprites, toWorld: (px, py) => kit.pick(px * devicePixelRatio, py * devicePixelRatio, V?.view?.onRoof ? C.wallH : .6) };
 }

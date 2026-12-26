@@ -4,13 +4,13 @@ import { rng } from './village.js';
 
 export function makeWorld(data, village, seed) {
   return { data, T: data.tunables, village, rand: rng(seed + ':world'), time: 0, entities: [], player: null,
-           feed: [], lures: [], clouds: [], calls: [], traps: [], projectiles: [], events: [], sfx: [], fx: [], winner: null };
+           feed: [], lures: [], clouds: [], calls: [], traps: [], blood: [], projectiles: [], events: [], sfx: [], fx: [], winner: null };
 }
 
 export function spawn(world, unitId, x, y, extra = {}) {
   const e = makePlayer(world.data.units[unitId], world.village);
   Object.assign(e, { id: world.entities.length, role: unitId, x, y, alive: true, hp: e.unit.hp, maxHp: e.unit.hp, look: 0,
-                     markedUntil: 0, pingUntil: 0, revealTo: {}, nearTo: {}, strikes: 0, cd: {}, name: unitId + world.entities.length, ...extra });
+                     markedUntil: 0, knownUntil: 0, pingUntil: 0, revealTo: {}, nearTo: {}, strikes: 0, cd: {}, name: unitId + world.entities.length, ...extra });
   world.entities.push(e);
   return e;
 }

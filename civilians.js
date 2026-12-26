@@ -1,4 +1,4 @@
-// Civilian AI: ~civilian_count villagers looping routine waypoints; flee from kills and Clear Area; gather at noisemakers.
+// Civilian AI: civilian_count villagers (times the village's share of full size) looping routine waypoints; flee from kills and Clear Area; gather at noisemakers.
 import { spawn, living } from './world.js';
 import { step } from './player.js';
 import { emitNoise } from './noise.js';
@@ -11,7 +11,7 @@ export function routeWaypoints(world) {
 
 export function spawnCivilians(world) {
   const T = world.T, wps = routeWaypoints(world);
-  for (let i = 0; i < T.civilian_count; i++) {
+  for (let i = 0; i < Math.round(T.civilian_count * (world.village.share ?? 1)); i++) {
     const home = wps[Math.floor(world.rand() * wps.length)];
     const near = wps.filter(w => Math.hypot(w.x - home.x, w.y - home.y) < T.chunk_size * (1 + T.civ_roam_cells)).sort(() => world.rand() - 0.5).slice(0, 3 + Math.floor(world.rand() * 3));
     spawn(world, 'civilian', home.x, home.y, { look: Math.floor(world.rand() * T.civilian_looks),
@@ -26,17 +26,18 @@ export function scare(world, x, y, radius, maxDelay = 0) {
   }
 }
 
+const samuraiNear = (world, c, r) => { let best = null; for (const e of world.entities) if (e.alive && e.role === 'samurai') { const d = Math.hypot(e.x - c.x, e.y - c.y); if (d < r) { r = d; best = e; } } return best; };
 export function updateCivilian(world, c, dt) {
-  const T = world.T, ai = c.ai; let dx = 0, dy = 0, run = false;
-  // #206 civilians react to a ninja who shows a weapon (sword swipe or kunai) close by: they get scared and run from that spot. Samurai always carry swords, so they do not trigger this.
+  const T = world.T, ai = c.ai; let dx = 0, dy = 0; // villagers never run
+  // #206 civilians react to a ninja who shows a weapon (sword swipe or kunai) close by: they get scared and walk away from that spot. Samurai always carry swords, so they do not trigger this.
   if (c.role === 'civilian' && ai.state === 'routine') {
     const w = world.entities.find(e => e.alive && e.role === 'ninja' && world.time - (e.armedAt ?? -99) < T.ninja_sword_show_s && Math.hypot(e.x - c.x, e.y - c.y) <= T.civ_react_radius);
     if (w) { ai.delay = world.rand() * T.civ_react_delay_s; ai.from = { x: w.x, y: w.y }; ai.state = 'scared'; }
   }
   if (ai.state === 'scared') { ai.delay -= dt; if (ai.delay <= 0) { ai.state = 'flee'; ai.until = world.time + T.civ_flee_s; } }
   if (ai.state === 'chat') { // #264 stop and chat: face the partner, vibrate (render), then move on
-    if (world.time >= ai.until) ai.state = 'routine';
-    else { const o = ai.partner; if (o?.alive) { const d = Math.hypot(o.x - c.x, o.y - c.y) || 1; c.dir = { x: (o.x - c.x) / d, y: (o.y - c.y) / d }; } step(c, { x: 0, y: 0 }, dt, world.village, T); return; }
+    if (world.time >= ai.until || samuraiNear(world, c, T.civ_part_radius)) { ai.state = 'routine'; c.chatUntil = Math.min(c.chatUntil ?? 0, world.time); }
+    else { const o = ai.partner; if (o?.alive) { const d = Math.hypot(o.x - c.x, o.y - c.y); if (d > 0.1) c.dir = { x: (o.x - c.x) / d, y: (o.y - c.y) / d }; } step(c, { x: 0, y: 0 }, dt, world.village, T); return; }
   }
   if (ai.state === 'block') { // #271 blockade member: walk to the spot, then stand across the road
     const g = ai.goal, d = Math.hypot(g.x - c.x, g.y - c.y);
@@ -46,7 +47,7 @@ export function updateCivilian(world, c, dt) {
   const lure = c.role !== 'dog' && ai.state !== 'flee' && ai.state !== 'scared' && world.lures.find(l => l.until > world.time && Math.hypot(l.x - c.x, l.y - c.y) <= l.radius);
   if (ai.state === 'flee') {
     if (world.time > ai.until) ai.state = 'routine';
-    else { dx = c.x - ai.from.x; dy = c.y - ai.from.y; run = true; }
+    else { dx = c.x - ai.from.x; dy = c.y - ai.from.y; }
   } else if (lure) {
     if (Math.hypot(lure.x - c.x, lure.y - c.y) > 2.5) { dx = lure.x - c.x; dy = lure.y - c.y; }
   } else if (ai.state === 'routine') {
@@ -59,17 +60,20 @@ export function updateCivilian(world, c, dt) {
   }
   if (c.role === 'civilian' && ai.state === 'routine' && !lure) maybeChatOrShout(world, c, dt);
   if (c.role === 'dog') bark(world, c);
-  // #216 parting the sea: routine civilians steer away from a samurai close by, like a crowd making room. Lures (noisemakers) win: they skip this because the lure branch above takes over.
-  if (ai.state === 'routine' && !lure) {
-    const sam = world.entities.find(e => e.alive && e.role === 'samurai' && Math.hypot(e.x - c.x, e.y - c.y) < T.civ_part_radius);
-    if (sam) { const sx = c.x - sam.x, sy = c.y - sam.y, sd = Math.hypot(sx, sy) || 1, k = (1 - sd / T.civ_part_radius) * T.civ_part_strength, l = Math.hypot(dx, dy) || 1; dx = dx / l + (sx / sd) * k; dy = dy / l + (sy / sd) * k; }
-  }
+  // #216 parting the sea: villagers steer away from a samurai close by, whatever they were doing (walking, waiting, chatting, gathering at a noisemaker).
+  if (ai.state === 'routine') {
+    // Once moving aside, keep going a little past the edge, and turn smoothly: without both, someone on the edge steps and stops, or swings to and fro, many times a second.
+    const sam = samuraiNear(world, c, T.civ_part_radius + (ai.aside ? T.civ_part_margin : 0));
+    if (sam) { const sx = c.x - sam.x, sy = c.y - sam.y, sd = Math.hypot(sx, sy) || 1, k = (1 - sd / (T.civ_part_radius + T.civ_part_margin)) * T.civ_part_strength, l = Math.hypot(dx, dy) || 1; dx = dx / l + (sx / sd) * k; dy = dy / l + (sy / sd) * k;
+      const m = Math.hypot(dx, dy) || 1, f = Math.min(1, dt * T.civ_part_turn), h = ai.aside ?? { x: dx / m, y: dy / m }; ai.aside = { x: h.x + (dx / m - h.x) * f, y: h.y + (dy / m - h.y) * f }; dx = ai.aside.x; dy = ai.aside.y; }
+    else ai.aside = null;
+  } else ai.aside = null;
   // Stuck on a wall: skip to the next waypoint.
   if (dx || dy) {
     ai.stuckT += dt;
     if (ai.stuckT > T.civ_stuck_s) { if (Math.hypot(c.x - ai.lx, c.y - ai.ly) < 0.5 && ai.state === 'routine') ai.i = (ai.i + 1) % ai.wps.length; ai.stuckT = 0; ai.lx = c.x; ai.ly = c.y; }
   } else ai.stuckT = 0;
-  step(c, { x: dx, y: dy, run }, dt, world.village, T);
+  step(c, { x: dx, y: dy }, dt, world.village, T);
 }
 
 // #264 random pair chat and #270 rare shout at a samurai or the target. Both are small noises and show a symbol bubble; a chatting civilian is still a normal civilian.

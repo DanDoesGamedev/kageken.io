@@ -1,10 +1,10 @@
 {
-  "elev": 40, "yaw": 45, "viewTiles": 27, "minSideTiles": 14.5, "maxDpr": 1.5,
+  "elev": 40, "yaw": 45, "viewTiles": 27, "minSideTiles": 10, "maxDpr": 1.5,
   "wallH": 2.5, "roofSlope": 0.42, "eave": 0.9, "cutTo": 0.9, "cutSpeed": 9,
-  "outsideSight": 0.42,
+  "outsideSight": 0.42, "outsideCone": 0.27, "coneEdge": "#fff3cf", "coneEdgeW": 0.09, "targetFlagPx": 11, "swordLen": 1.35,
   "ghost": "#b3262b", "you": "#ffffff", "nameplateScale": 0.45,
   "unitScale": { "villager": 1.12, "samurai": 1.22, "target": 1.16, "dog": 0.95 },
-  "strideTiles": 2.1,
+  "strideTiles": 3, "turnRate": 14,
   "duskChance": 0.4, "textHalo": 3,
   "times": {
     "day":  { "dir": [0.55, -0.35, 0.8],  "color": [1.3, 1.13, 0.86],  "sky": [0.42, 0.47, 0.56], "earth": [0.26, 0.22, 0.17], "lanterns": 0.25 },
@@ -12,6 +12,6 @@
   },
   "colors": {
     "earth": "#cbbd98", "road": "#b3a27c", "moss": "#a9a878", "timber": "#4d3b2c", "plaster": "#ded2b6", "roof": "#59606e", "ridge": "#3f4450",
-    "floor": "#b0a06c", "paper": "#f3e6c4", "door": "#b3262b", "section": "#2b2b2b", "leaf": ["#76885a", "#8a9560", "#c78f8f"]
+    "floor": "#b0a06c", "paper": "#f3e6c4", "door": "#b3262b", "section": "#2b2b2b", "steel": "#8f9cad", "edge": "#ffffff", "spine": "#20242b", "guard": "#b08d3e", "wrap": "#26262c", "leaf": ["#76885a", "#8a9560", "#c78f8f"]
   }
 }
