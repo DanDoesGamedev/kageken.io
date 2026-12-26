@@ -10,14 +10,20 @@ function pick(rand, rows) {
   return rows[rows.length - 1];
 }
 
+// The kind of map (a row in data/biomes.json), by weight from the seed's own stream, so village maps keep their layout. A seed that starts with a biome id and a colon ("city:abc") asks for that one.
+export function pickBiome(seed, data) {
+  const s = String(seed), rows = data.biomes ?? {}, named = s.includes(':') && Object.hasOwn(rows, s.split(':')[0]) ? rows[s.split(':')[0]] : null;
+  return named ?? (Object.keys(rows).length ? pick(rng(s + ':biome'), Object.values(rows)) : null);
+}
+
 // How much of the full map (village_cols x village_rows, by floor area) a round gets: village_share_min at 2 players up to village_share_max at 8, evenly in between.
 export const villageShare = (T, players) => T.village_share_min + (T.village_share_max - T.village_share_min) * Math.max(0, Math.min(1, (players - 2) / 6));
 
 // players: null = the full map.
 export function generateVillage(seed, data, players = null) {
-  const T = data.tunables, S = T.chunk_size, want = players ? villageShare(T, players) : 1, cols = Math.round(T.village_cols * Math.sqrt(want)), rows = Math.round(T.village_rows * Math.sqrt(want));
+  const biome = pickBiome(seed, data), T = { ...data.tunables, ...biome?.set }, S = T.chunk_size, want = players ? villageShare(T, players) : 1, cols = Math.round(T.village_cols * Math.sqrt(want)), rows = Math.round(T.village_rows * Math.sqrt(want));
   const rand = rng(seed), houseRand = rng(seed + ':houses'); // houses draw from their own stream so door counts never shift the layout
-  const chunks = Object.values(data.chunks);
+  const chunks = Object.values(data.chunks).filter(k => (k.biomes ?? ['village']).includes(biome?.id ?? 'village'));
 
   // 1. Road: monotone west->east staircase of cells. Seed picks the A and B rows.
   const path = [];
@@ -38,7 +44,7 @@ export function generateVillage(seed, data, players = null) {
   const onRoad = new Set(path.map(p => `${p.c},${p.r}`));
 
   // 2. Fill every other cell: a building if it sits N/S of a road cell, else filler.
-  const cells = [], buildings = [], waypoints = [], props = [], propRows = Object.values(data.props ?? {});
+  const cells = [], buildings = [], waypoints = [], props = [], propRows = Object.values(data.props ?? {}).map(p => ({ ...p, ...biome?.props?.[p.id] })); // a biome may change how often a prop turns up
   const ring = (rows, key) => { const t = rows.reduce((a, p) => a + (p[key] ?? 0), 0); let x = rand() * t; for (const p of rows) if ((x -= p[key] ?? 0) < 0) return p; return rows[rows.length - 1]; };
   // #262 scatter: seeded props on open ground (not inside a building ring) and along the street edges (never on the road band, so the route stays clear).
   function scatterProps(row, ox, oy) {
@@ -62,9 +68,10 @@ export function generateVillage(seed, data, players = null) {
     else {
       const southOfRoad = onRoad.has(`${c},${rr - 1}`), northOfRoad = onRoad.has(`${c},${rr + 1}`);
       const side = northOfRoad ? 'n' : southOfRoad ? 's' : null;
-      const fits = chunks.filter(k => side ? k.kind === 'building' && k.side === side : k.kind === 'filler');
+      const inner = !side && biome?.inner_houses > 0 && rand() < biome.inner_houses; // dense biomes also build away from the road
+      const fits = chunks.filter(k => side ? k.kind === 'building' && k.side === side : k.kind === (inner ? 'building' : 'filler'));
       const fill = chunks.filter(k => k.kind === 'filler');
-      row = pick(rand, fits.length && rand() < 0.8 ? fits : fill);
+      row = pick(rand, fits.length && rand() < (biome?.house_chance ?? 0.8) ? fits : fill);
       // #259: an alley (filler cell) replaces a house that sits too close to the one before it, or at random.
       if (row.kind === 'building') {
         const prev = walls.get(`${c - 1},${rr}`), gap = prev ? ox + row.walls[0] - prev : Infinity;
@@ -80,7 +87,8 @@ export function generateVillage(seed, data, players = null) {
         windows: (row.windows ?? []).map(w => ({ x: w.x + ox, y: w.y + oy })),
         ladders: row.ladders.map(l => ({ x: l.x + ox, y: l.y + oy })), roof: row.roof });
     }
-    for (const w of row.waypoints ?? []) waypoints.push({ x: w.x + ox, y: w.y + oy });
+    const backStreet = row.kind === 'building' && !onRoad.has(`${c},${rr - 1}`) && !onRoad.has(`${c},${rr + 1}`); // nobody loiters at houses off the road, so the crowd gathers on the streets and markets
+    if (!backStreet) for (const w of row.waypoints ?? []) waypoints.push({ x: w.x + ox, y: w.y + oy });
     for (const p of row.props ?? []) props.push({ type: p.type, x: p.x + ox, y: p.y + oy });
     if (row.kind !== 'road') scatterProps(row, ox, oy);
     else streetProps(ox, oy, c, rr);
@@ -96,7 +104,7 @@ export function generateVillage(seed, data, players = null) {
   const propGrid = {}; // tile -> props overlapping it, so collision and sight checks stay O(1)
   for (const p of props) { const r = data.props?.[p.type]?.r ?? 0.5; p.r = r; p.solid = !!data.props?.[p.type]?.solid; p.cover = !!data.props?.[p.type]?.cover;
     for (let tx = Math.floor(p.x - r); tx <= Math.floor(p.x + r); tx++) for (let ty = Math.floor(p.y - r); ty <= Math.floor(p.y + r); ty++) (propGrid[tx + ',' + ty] ??= []).push(p); }
-  return { seed: String(seed), players, share: cols * rows / (T.village_cols * T.village_rows), cols, rows, chunkSize: S, width: cols * S, height: rows * S,
+  return { seed: String(seed), biome, civilians: T.civilian_count, players, share: cols * rows / (T.village_cols * T.village_rows), cols, rows, chunkSize: S, width: cols * S, height: rows * S,
            cells, buildings, waypoints, props, propGrid, route, A: route[0], B: route[route.length - 1], routeLength: length };
 }
 

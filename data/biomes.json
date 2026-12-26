@@ -1,0 +1,46 @@
+[
+ {
+  "id": "village",
+  "name": "Village",
+  "weight": 2,
+  "desc": "Scattered houses, many roofs to climb.",
+  "ground": "#d9cfb4",
+  "road": "#c8bb98",
+  "roof": "#7d6f5a",
+  "set": {}
+ },
+ {
+  "id": "city",
+  "name": "City",
+  "weight": 1,
+  "desc": "Dense crowds and narrow alleys, few ways onto a roof.",
+  "ground": "#cbc4b4",
+  "road": "#b3aa98",
+  "roof": "#5d5a5c",
+  "house_chance": 1,
+  "inner_houses": 0.8,
+  "iso": {"earth": "#b8af9e", "moss": "#aaa18f", "road": "#d0c5b0", "roof": "#4c5058", "ridge": "#33363c"},
+  "props": {
+   "tree": {
+    "scatter": 0
+   },
+   "stall": {
+    "scatter": 0,
+    "street": 4
+   },
+   "lantern": {
+    "scatter": 2,
+    "street": 4
+   },
+   "laundry": {
+    "scatter": 2
+   }
+  },
+  "set": {
+   "civilian_count": 110,
+   "house_gap_min": 2,
+   "alley_chance": 0.08,
+   "prop_per_cell": 2
+  }
+ }
+]

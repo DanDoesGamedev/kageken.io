@@ -1,4 +1,4 @@
-// Usage: node scripts/balance.mjs [--rounds 60] [--set key=value,key=value | key=json;key=json] [--seeds a,b,c] [--players 4,6,8] [--tier easy | --ninja-tier hard --samurai-tier easy] [--round 2 (ninja bring random kits, not the fixed one)] [--jobs N]
+// Usage: node scripts/balance.mjs [--rounds 60] [--set key=value,key=value | key=json;key=json] [--seeds a,b,c] [--players 4,6,8] [--tier easy | --ninja-tier hard --samurai-tier easy] [--round 2 (ninja bring random kits, not the fixed one)] [--biome city] [--jobs N]
 // Headless bot-only rounds; prints win % with a 95 % interval, round length, win causes and a PASS/FAIL balance gate (thresholds: tunables gate_*).
 // #174: every round has its own seed (size + round index) so one change in a round's random draws never shifts the rest; rounds run in parallel worker threads; the gate uses the interval, not one number.
 import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads';
@@ -14,13 +14,13 @@ if (!isMainThread) { // worker: run one chunk of rounds
 const arg = (k, d) => { const i = process.argv.indexOf('--' + k); return i > 0 ? process.argv[i + 1] : d; };
 const rounds = +arg('rounds', 60), players = arg('players', '4,6,8').split(',').map(Number), tier = arg('tier', 'easy');
 const tiers = { ninja: arg('ninja-tier', tier), samurai: arg('samurai-tier', tier) };
-const seeds = arg('seeds', null)?.split(','), jobsN = Math.max(1, +arg('jobs', Math.min(cpus().length, 8)));
+const biome = arg('biome', '') && arg('biome', '') + ':', seeds = arg('seeds', null)?.split(','), jobsN = Math.max(1, +arg('jobs', Math.min(cpus().length, 8)));
 for (const t of Object.values(tiers)) if (!data.bots[t]) { console.error(`Unknown bot tier "${t}" (use ${Object.keys(data.bots).join(', ')})`); process.exit(2); }
 const pct = (n, d) => (100 * n / d).toFixed(0) + '%', q = (a, p) => a[Math.min(a.length - 1, Math.floor(p * a.length))];
 // 95 % Wilson score interval for k wins in n rounds.
 const wilson = (k, n) => { if (!n) return [0, 1]; const z = 1.96, p = k / n, d = 1 + z * z / n, c = p + z * z / (2 * n), m = z * Math.sqrt(p * (1 - p) / n + z * z / (4 * n * n)); return [(c - m) / d, (c + m) / d]; };
 const t0 = Date.now(), list = [];
-for (const n of players) for (let i = 0; i < (seeds ? seeds.length : rounds); i++) list.push({ n, seed: seeds ? seeds[i] : `bal${n}-${i}` });
+for (const n of players) for (let i = 0; i < (seeds ? seeds.length : rounds); i++) list.push({ n, seed: seeds ? seeds[i] : `${biome}bal${n}-${i}` });
 const chunks = Array.from({ length: jobsN }, (_, k) => list.filter((_, i) => i % jobsN === k)).filter(c => c.length);
 const parts = await Promise.all(chunks.map(jobs => new Promise((res, rej) => { const w = new Worker(new URL(import.meta.url), { workerData: { jobs, tiers, round: +arg('round', 1) }, argv: process.argv.slice(2) }); w.on('message', res); w.on('error', rej); })));
 const all = parts.flat(), simS = all.reduce((s, r) => s + r.time, 0);

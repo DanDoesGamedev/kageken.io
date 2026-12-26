@@ -22,7 +22,7 @@ export function draw(ctx, canvas, world, cam, input) {
   for (const k of world.projectiles) { ctx.strokeStyle = T.ink; ctx.lineWidth = 0.2; ctx.beginPath(); ctx.moveTo(k.x, k.y); ctx.lineTo(k.x - k.dx, k.y - k.dy); ctx.stroke(); }
   for (const b of v.buildings) { // roofs hide interiors unless the viewer is inside or a door is open
     if (b === inside || b.doors.some(dr => dr.open)) continue;
-    ctx.fillStyle = '#7d6f5a'; ctx.fillRect(...b.walls);
+    ctx.fillStyle = v.biome?.roof ?? '#7d6f5a'; ctx.fillRect(...b.walls);
     ctx.strokeStyle = T.ink; ctx.lineWidth = 0.25; ctx.strokeRect(b.walls[0], b.walls[1], b.walls[2], b.walls[3]);
     drawWindows(ctx, T, b);
   }
@@ -68,7 +68,7 @@ export function drawStick(ctx, canvas, world, input, halo = 0) { // halo: paper 
   const y = (Number.isFinite(top) ? top - T.status_gap_px : canvas.height / d - 12) * d;
   ctx.font = `bold ${12 * d}px system-ui`; const say = (t, x, y) => { if (halo) { ctx.strokeStyle = T.background; ctx.lineWidth = halo * d; ctx.lineJoin = 'round'; ctx.strokeText(t, x, y); } ctx.fillText(t, x, y); };
   if (!input.touch || !world.player.alive) say(`${world.player.alive ? '' : 'SPECTATING · '}${p.role.toUpperCase()} · ${st.toUpperCase()}`, 12 * d, y - 14 * d);
-  ctx.globalAlpha = halo ? 0.8 : 0.55; ctx.font = `${11 * d}px system-ui`; say(`seed ${v.seed}`, 12 * d, y); ctx.globalAlpha = 1;
+  ctx.globalAlpha = halo ? 0.8 : 0.55; ctx.font = `${11 * d}px system-ui`; say(`${v.biome ? v.biome.name + ' · ' : ''}seed ${v.seed}`, 12 * d, y); ctx.globalAlpha = 1;
   const za = (performance.now() - (input.zoomAt ?? -Infinity)) / 1000; // the zoom level, for a moment after it changes
   if (za < T.zoom_show_s) { ctx.globalAlpha = Math.min(1, (T.zoom_show_s - za) * 4); ctx.font = `bold ${14 * d}px system-ui`; ctx.textAlign = 'center'; halo ||= 3; const z = input.zoom; say(`Zoom ${Math.round(z * 100)}%${z <= T.zoom_min ? ' (furthest)' : z >= T.zoom_max ? ' (closest)' : ''}`, canvas.width / 2, canvas.height * 0.2); ctx.textAlign = 'left'; ctx.globalAlpha = 1; }
 }
@@ -86,8 +86,8 @@ function stick(ctx, T, j, rest, hot, label, fill) {
 
 function drawMap(ctx, world) {
   const v = world.village, T = world.T, S = v.chunkSize, rw = T.road_width;
-  ctx.fillStyle = '#d9cfb4'; ctx.fillRect(0, 0, v.width, v.height);
-  ctx.fillStyle = '#c8bb98';
+  ctx.fillStyle = v.biome?.ground ?? '#d9cfb4'; ctx.fillRect(0, 0, v.width, v.height);
+  ctx.fillStyle = v.biome?.road ?? '#c8bb98';
   const road = new Set(v.cells.filter(c => c.kind === 'road').map(c => `${c.c},${c.r}`));
   for (const c of v.cells) if (c.kind === 'road') {
     ctx.fillRect(c.c * S, c.r * S + S / 2 - rw / 2, S, rw);
