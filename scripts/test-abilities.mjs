@@ -33,10 +33,10 @@ const YC = data.abilities.yell.cooldown_s; // read from data so a retune does no
   useAbility(w, s, 'yell'); s.cd.attack = w.time + T.attack_cooldown_s / 2;
   const a = cooldownArcs(w, s); t('attack + soonest ability arcs', a.length === 2 && Math.abs(a[0].frac - 0.5) < 1e-9 && a[1].secs === YC);
   const n = spawn(w, 'ninja', 100, 60, {}); n.wind = data.units.ninja.sprint_s / 2; const b = cooldownArcs(w, n); t('sprint breath has its own arc while it is not full', b.length === 1 && Math.abs(b[0].frac - 0.5) < 1e-9); }
-{ // a ninja's sprint: half as fast again as before, for a short burst; walking gets it back
+{ // a ninja's sprint: a short burst; walking gets it back
   const w = mk(), n = spawn(w, 'ninja', 50, 50, { dir: { x: 1, y: 0 } }), go = (run, s) => { let far = 0; for (let i = 0; i < s * 60; i++) { const x = n.x; step(n, { x: 1, y: 0, run }, 1 / 60, w.village, T); far += n.x - x; } return far; }, U = data.units.ninja;
-  t('sprint is 12 tiles/s, for 2 s', U.run_speed === 12 && U.sprint_s === 2 && Math.abs(go(true, 1) - 12) < 0.3 && n.sprinting); go(true, 1.1); t('out of breath: back to a walk', n.winded && !n.sprinting && n.speed === U.walk_speed);
-  go(true, 1); t('holding run does not cheat it back', n.speed === U.walk_speed); go(false, U.sprint_refill_s / 4); t('a quarter back: it can sprint again', !n.winded && (go(true, 0.1), n.speed === U.run_speed)); }
+  t('sprint is 8 tiles/s, for 1 s', U.run_speed === 8 && U.sprint_s === 1 && U.sprint_refill_s === 4 && Math.abs(go(true, 0.9) - 7.2) < 0.3 && n.sprinting); go(true, 0.2); t('out of breath: back to a walk', n.winded && !n.sprinting && n.speed === U.walk_speed);
+  go(true, 0.8); t('holding run does not cheat it back', n.speed === U.walk_speed); go(false, U.sprint_refill_s / 4); t('a quarter back: it can sprint again', !n.winded && (go(true, 0.1), n.speed === U.run_speed)); }
 { // #166 tooltips come from data: name, what, how, cooldown / charges / duration
   const cons = by(read('consumables')), d = tipLines(data.abilities.yell, T), g = tipLines(cons.disguise, T, { charges: 1 }), di = tipLines(data.abilities.direct_target, T);
   t('tooltip: ability shows name, desc, use and cooldown', d[0] === 'Yell' && d.includes('Cooldown 45 s'));

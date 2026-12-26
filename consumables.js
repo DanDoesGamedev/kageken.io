@@ -5,7 +5,7 @@ import { isBlocking, damage, blocked } from './combat.js';
 import { hitPad, playFx } from './world.js';
 import { emitNoise } from './noise.js';
 import { answerChat } from './civilians.js';
-const CLEARS = { mark: e => { e.markedUntil = 0; }, ping: e => { e.pingUntil = 0; }, reveal: e => { e.revealTo = {}; e.nearTo = {}; } }; // #178: reveals are per samurai
+const CLEARS = { mark: e => { e.markedUntil = 0; e.knownUntil = 0; }, ping: e => { e.pingUntil = 0; }, reveal: e => { e.revealTo = {}; e.nearTo = {}; } }; // #178: reveals are per samurai
 
 // The items a ninja may pick from. #172: rows with `enabled: false` are dropped.
 export const kitPool = data => (data.units.ninja.loadout ?? []).filter(s => data.consumables[s.id]?.enabled !== false);

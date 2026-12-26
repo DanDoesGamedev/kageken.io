@@ -2,7 +2,7 @@ import { inCloud, smokeAlpha, smokeHides, smokeReach, canSee, insideBuilding, ra
 import { noiseMarked } from './noise.js';
 import { windLeft } from './player.js';
 import { bodyR } from './world.js';
-import { revealedTo } from './combat.js';
+import { revealedTo, knows } from './combat.js';
 // Drawing. Reads world state; never changes it.
 export function draw(ctx, canvas, world, cam, input) {
   const T = world.T, v = world.village, p = world.view, d = devicePixelRatio;
@@ -353,6 +353,7 @@ export function markKind(world, viewer, e) {
   if (e.pingUntil > world.time) return 'ping';
   if (e.markedUntil > world.time && viewer.role === 'samurai') return 'mark';
   if (revealedTo(world, viewer, e)) return 'reveal'; // #83 hit, #111 too close; distinct from a Yell mark
+  if (knows(world, viewer, e) && canSee(world, viewer, e)) return 'reveal';
   if (noiseMarked(world, viewer, e)) return 'noise';
   return null;
 }

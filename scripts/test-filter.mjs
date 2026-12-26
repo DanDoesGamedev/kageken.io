@@ -10,12 +10,12 @@ const watch = (w, me, ids) => snapshot(w, me, me, 0, ids);
 
 // 1. Live bot rounds: change everything about someone who is out of reach; the data must not change by one byte.
 { let hidden = 0, leaks = 0, rows = 0, sensed = 0, badRole = 0, ninjaRows = 0, named = 0;
-  for (const seed of ['f1', 'f2', 'f3']) for (const role of ['ninja', 'samurai']) {
+  for (const seed of ['f1', 'f2', 'f3', 'f4', 'f5']) for (const role of ['ninja', 'samurai']) {
     const w = make(seed, 8, { ninja: 'hard', samurai: 'easy' }); w.player.bot = true; initBot(w, w.player); w.entities.forEach(e => { e.maxHp = e.hp = e.role === 'civilian' ? e.hp : 500; }); const me = viewerOf(w, role), ids = new Map();
     for (let i = 0; i < 20 * 70; i++) { tick(w); if (i % 20) continue;
       const s = watch(w, me, ids), back = new Map([...ids].map(([id, n]) => [n, w.entities[id]]));
       for (const o of s.e) { rows++; const e = back.get(o.i); if (e && sense(w, me, e)) sensed++;
-        if (e.role === 'ninja' && role === 'samurai') { ninjaRows++; if (o.n) named++; const known = e.markedUntil > w.time || Math.max(e.revealTo[me.id] ?? 0, e.nearTo[me.id] ?? 0) > w.time || w.time - (e.armedAt ?? -99) < 3.4; if (o.r === 1 && !known) badRole++; } }
+        if (e.role === 'ninja' && role === 'samurai') { ninjaRows++; if (o.n) named++; const known = e.markedUntil > w.time || e.knownUntil > w.time || Math.max(e.revealTo[me.id] ?? 0, e.nearTo[me.id] ?? 0) > w.time || w.time - (e.armedAt ?? -99) < 3.4; if (o.r === 1 && !known) badRole++; } }
       const base = JSON.stringify(s);
       for (const e of w.entities.filter(e => e.alive && e.role !== me.role && e.role !== 'target' && !sense(w, me, e)).slice(0, 25)) {
         const old = { x: e.x, y: e.y, hp: e.hp, look: e.look, name: e.name, channel: e.channel, dir: e.dir }; hidden++;

@@ -9,7 +9,7 @@ import { setupRound, checkWin, updateView, dealSides } from './round.js';
 import { initBot } from './bots.js';
 import { draw, freshBlow, shakeCam } from './render.js';
 import { createIsoView } from './iso-view.js';
-import { createChat, toggleDebugPanel, showMenu, showResult, updateFeed, showSettings, updateHud, updateRouteBar, showTeamBanner, showDeathBanner, updateTeamPanel, tipLines, setUnitData, unitCards, drawUnitCards } from './ui.js';
+import { createChat, toggleDebugPanel, showMenu, showResult, updateFeed, showSettings, updateHud, updateRouteBar, showTeamBanner, showDeathBanner, updateTeamPanel, tipLines, setUnitData, unitCards, isTouch, drawUnitCards } from './ui.js';
 import { loadSettings, saveSettings } from './settings.js';
 import { runDebug, debugAllowed } from './debug.js';
 import { createLobby } from './lobby.js';
@@ -67,7 +67,7 @@ function startRound(c, joined = null) {
   input.selected = null;
   // Bar: Attack, abilities, then consumables. All from data.
   const ab = world.watch ? [] : p.unit.abilities.map(id => data.abilities[id]).filter(a => a.enabled !== false).map(a => ({ id: a.id, label: a.name, key: a.key, aim: a.aim, needsTarget: a.effect === 'order_target', tip: () => tipLines(a, T) }));
-  input.setSlots(world.watch ? [] : [{ ...ATTACK_SLOT, tip: () => tipLines(ATTACK_ROW, T, { attack: true }) }, ...ab,
+  input.setSlots(world.watch ? [] : [...(isTouch() ? [] : [{ ...ATTACK_SLOT, tip: () => tipLines(ATTACK_ROW, T, { attack: true }) }]), ...ab, // on touch a swipe attacks
     ...(world.watch ? [] : p.loadout ?? []).map(l => ({ id: l.id, label: data.consumables[l.id].name, needsTarget: false, tip: () => tipLines(data.consumables[l.id], T, { charges: l.charges }) }))]);
   if (world.watch) world.debug = { ...(world.debug ?? {}) };
   showTeamBanner(world);

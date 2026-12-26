@@ -30,9 +30,10 @@ export function updateProbes(world, dt) {
   const T = world.T, now = world.time, sam = world.entities.filter(e => e.alive && e.role === 'samurai');
   for (const e of world.entities) {
     if (!e.alive || (e.role !== 'ninja' && e.role !== 'civilian')) continue;
-    const known = e.markedUntil > now || now < (e.probeRest ?? 0); e.probe ??= {};
+    const known = e.markedUntil > now || e.knownUntil > now || now < (e.probeRest ?? 0); e.probe ??= {};
     for (const s of sam) {
       let p = e.probe[s.id]; const near = !known && s.onRoof === e.onRoof && Math.hypot(e.x - s.x, e.y - s.y) <= T.probe_radius && !smokeHides(world, s, e) && lineClear(world.village, T, s.x, s.y, e.x, e.y);
+      if (near && !p && e.ai?.state === 'routine' && e.role === 'civilian' && world.rand() < T.probe_shy) Object.assign(e.ai, { state: 'scared', delay: world.rand() * T.civ_react_delay_s, from: { x: s.x, y: s.y } }); // some villagers would rather not be looked at
       if (near) p = e.probe[s.id] ??= { t: 0, need: T.probe_s[0] + world.rand() * (T.probe_s[1] - T.probe_s[0]), on: true };
       if (!p) continue;
       p.on = near; p.t += near ? dt : -dt; if (p.t <= 0) { delete e.probe[s.id]; continue; } // stepping away undoes it as fast as it built up

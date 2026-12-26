@@ -116,9 +116,12 @@ for (const [id, turns] of [['easy', false], ['normal', true], ['hard', true]]) {
   sm.x = 60 + Math.cos(a) * T.bot_escort_ring; sm.y = 60 + Math.sin(a) * T.bot_escort_ring; nj.x = 60 - Math.cos(a) * 5; nj.y = 60 - Math.sin(a) * 5; sm.dir = { x: Math.cos(a), y: Math.sin(a) };
   let faced = false; for (let i = 0; i < 20; i++) { nj.noise = { id: 'ninja_run', r: 20, t: w.time }; tick(w); const d = Math.hypot(nj.x - sm.x, nj.y - sm.y); if ((sm.dir.x * (nj.x - sm.x) + sm.dir.y * (nj.y - sm.y)) / d > 0.5) faced = true; }
   t(`${id} samurai bot ${turns ? 'turns to' : 'ignores'} noise behind it (#23)`, faced === turns); }
-for (const [id, knows] of [['normal', false], ['hard', true]]) { // the ninja was exposed, the mark ran out; only Hard still attacks it on sight
+for (const id of ['easy', 'normal', 'hard']) { // the mark ran out; every bot still knows the ninja it sees
   const w = level(id, samAndNinja), [sm, nj] = samAndNinja(w); nj.ai = null; nj.bot = false; sm.x = 60; sm.y = 64; nj.x = 63; nj.y = 64; sm.dir = { x: 1, y: 0 }; nj.markedUntil = w.time + 0.06; tick(w); nj.markedUntil = 0; sm.lead = null; const hp = nj.hp;
-  for (let i = 0; i < 60; i++) { nj.hp = Math.max(nj.hp, 1); tick(w); } t(`${id} samurai bot ${knows ? 'remembers' : 'forgets'} a ninja once the mark is gone (#23)`, (nj.hp < hp) === knows); }
+  for (let i = 0; i < 60; i++) { nj.hp = Math.max(nj.hp, 1); tick(w); } t(`${id} samurai bot still knows a ninja once the mark is gone (#23)`, nj.hp < hp); }
+for (const id of ['easy', 'normal', 'hard']) for (const [what, act] of [['sprints', n => { n.speed = n.unit.run_speed; }], ['has its sword out', (n, w) => { n.armedAt = w.time; }], ['only walks', n => { n.speed = n.unit.walk_speed; }]]) {
+  const w = level(id, samAndNinja), [sm, nj] = samAndNinja(w); nj.ai = null; nj.bot = false; sm.x = 60; sm.y = 64; nj.x = 69; nj.y = 64; sm.dir = { x: 1, y: 0 };
+  let chased = false; for (let i = 0; i < 20; i++) { act(nj, w); tick(w); chased ||= sm.aiState === 'aware'; } t(`${id} samurai bot ${what === 'only walks' ? 'lets a ninja be who' : 'goes for a ninja who'} ${what}`, chased === (what !== 'only walks')); }
 { const w = level('hard', samAndNinja), [sm, nj] = samAndNinja(w); nj.ai = null; nj.bot = false; sm.x = 60; sm.y = 64; nj.x = 63; nj.y = 64; sm.dir = { x: 1, y: 0 }; nj.markedUntil = w.time + 0.06; tick(w); const knew = !!sm.mem?.[nj.id];
   nj.markedUntil = 0; nj.look = nj.look + 1; sm.dir = { x: 1, y: 0 }; tick(w); t('a new look (Disguise) breaks a hard samurai\'s memory (#23)', knew && !sm.mem[nj.id]); }
 { const w = level('hard', samAndNinja), [, nj] = samAndNinja(w), tg = w.target, goal = pointAt(w, 40 + data.bots.hard.set.bot_ambush_lead); clear(w, [nj, tg]); nj.x = goal.x; nj.y = goal.y - 14; tg.x = goal.x; tg.y = goal.y + 60; tg.routeS = 40;
