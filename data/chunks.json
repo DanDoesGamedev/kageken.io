@@ -1254,5 +1254,1131 @@
    }
   ],
   "waypoints": []
+ },
+ {
+  "id": "city_row_house_n",
+  "kind": "building",
+  "biomes": [
+   "city"
+  ],
+  "side": "n",
+  "weight": 4,
+  "size": [
+   16,
+   16
+  ],
+  "roof": {
+   "height": 1,
+   "grapple": false
+  },
+  "walls": [
+   1,
+   6,
+   14,
+   9
+  ],
+  "doors": [
+   {
+    "x": 4,
+    "y": 14,
+    "open": false
+   },
+   {
+    "x": 11,
+    "y": 14,
+    "open": false
+   },
+   {
+    "x": 8,
+    "y": 6,
+    "open": false
+   }
+  ],
+  "interior": {
+   "rect": [
+    2,
+    7,
+    12,
+    7
+   ]
+  },
+  "ladders": [],
+  "waypoints": [
+   {
+    "x": 8,
+    "y": 15.5
+   },
+   {
+    "x": 4,
+    "y": 15.5
+   }
+  ],
+  "door_count": [
+   1,
+   3
+  ],
+  "windows": [
+   {
+    "x": 2,
+    "y": 6
+   },
+   {
+    "x": 6,
+    "y": 14
+   },
+   {
+    "x": 10,
+    "y": 6
+   },
+   {
+    "x": 13,
+    "y": 14
+   },
+   {
+    "x": 1,
+    "y": 8
+   },
+   {
+    "x": 1,
+    "y": 12
+   },
+   {
+    "x": 14,
+    "y": 8
+   },
+   {
+    "x": 14,
+    "y": 12
+   }
+  ]
+ },
+ {
+  "id": "city_tenement_n",
+  "kind": "building",
+  "biomes": [
+   "city"
+  ],
+  "side": "n",
+  "weight": 3,
+  "size": [
+   16,
+   16
+  ],
+  "roof": {
+   "height": 1,
+   "grapple": false
+  },
+  "walls": [
+   1,
+   8,
+   14,
+   7
+  ],
+  "doors": [
+   {
+    "x": 3,
+    "y": 14,
+    "open": false
+   },
+   {
+    "x": 8,
+    "y": 14,
+    "open": false
+   },
+   {
+    "x": 13,
+    "y": 14,
+    "open": false
+   },
+   {
+    "x": 5,
+    "y": 8,
+    "open": false
+   }
+  ],
+  "interior": {
+   "rect": [
+    2,
+    9,
+    12,
+    5
+   ]
+  },
+  "ladders": [],
+  "waypoints": [
+   {
+    "x": 8,
+    "y": 15.5
+   },
+   {
+    "x": 3,
+    "y": 15.5
+   }
+  ],
+  "door_count": [
+   2,
+   4
+  ],
+  "windows": [
+   {
+    "x": 2,
+    "y": 8
+   },
+   {
+    "x": 5,
+    "y": 14
+   },
+   {
+    "x": 7,
+    "y": 8
+   },
+   {
+    "x": 10,
+    "y": 14
+   },
+   {
+    "x": 11,
+    "y": 8
+   },
+   {
+    "x": 1,
+    "y": 10
+   },
+   {
+    "x": 1,
+    "y": 12
+   },
+   {
+    "x": 14,
+    "y": 10
+   }
+  ]
+ },
+ {
+  "id": "city_merchant_n",
+  "kind": "building",
+  "biomes": [
+   "city"
+  ],
+  "side": "n",
+  "weight": 3,
+  "size": [
+   16,
+   16
+  ],
+  "roof": {
+   "height": 1,
+   "grapple": false
+  },
+  "walls": [
+   2,
+   5,
+   12,
+   10
+  ],
+  "doors": [
+   {
+    "x": 5,
+    "y": 14,
+    "open": false
+   },
+   {
+    "x": 10,
+    "y": 14,
+    "open": false
+   },
+   {
+    "x": 8,
+    "y": 5,
+    "open": false
+   }
+  ],
+  "interior": {
+   "rect": [
+    3,
+    6,
+    10,
+    8
+   ]
+  },
+  "ladders": [],
+  "waypoints": [
+   {
+    "x": 8,
+    "y": 15.5
+   },
+   {
+    "x": 5,
+    "y": 15.5
+   }
+  ],
+  "door_count": [
+   1,
+   3
+  ],
+  "windows": [
+   {
+    "x": 3,
+    "y": 5
+   },
+   {
+    "x": 7,
+    "y": 14
+   },
+   {
+    "x": 10,
+    "y": 5
+   },
+   {
+    "x": 12,
+    "y": 14
+   },
+   {
+    "x": 2,
+    "y": 7
+   },
+   {
+    "x": 2,
+    "y": 12
+   },
+   {
+    "x": 13,
+    "y": 7
+   },
+   {
+    "x": 13,
+    "y": 12
+   }
+  ]
+ },
+ {
+  "id": "city_tea_house_n",
+  "kind": "building",
+  "biomes": [
+   "city"
+  ],
+  "side": "n",
+  "weight": 2,
+  "size": [
+   16,
+   16
+  ],
+  "roof": {
+   "height": 1,
+   "grapple": true
+  },
+  "walls": [
+   3,
+   7,
+   10,
+   8
+  ],
+  "doors": [
+   {
+    "x": 8,
+    "y": 14,
+    "open": false
+   },
+   {
+    "x": 6,
+    "y": 7,
+    "open": false
+   }
+  ],
+  "interior": {
+   "rect": [
+    4,
+    8,
+    8,
+    6
+   ]
+  },
+  "ladders": [
+   {
+    "x": 13,
+    "y": 12
+   }
+  ],
+  "waypoints": [
+   {
+    "x": 8,
+    "y": 15.5
+   },
+   {
+    "x": 8,
+    "y": 15.5
+   }
+  ],
+  "door_count": [
+   1,
+   2
+  ],
+  "windows": [
+   {
+    "x": 4,
+    "y": 14
+   },
+   {
+    "x": 8,
+    "y": 7
+   },
+   {
+    "x": 10,
+    "y": 14
+   },
+   {
+    "x": 3,
+    "y": 9
+   },
+   {
+    "x": 3,
+    "y": 12
+   },
+   {
+    "x": 12,
+    "y": 9
+   },
+   {
+    "x": 12,
+    "y": 12
+   }
+  ]
+ },
+ {
+  "id": "city_storehouse_n",
+  "kind": "building",
+  "biomes": [
+   "city"
+  ],
+  "side": "n",
+  "weight": 2,
+  "size": [
+   16,
+   16
+  ],
+  "roof": {
+   "height": 1,
+   "grapple": false
+  },
+  "walls": [
+   2,
+   7,
+   12,
+   8
+  ],
+  "doors": [
+   {
+    "x": 8,
+    "y": 14,
+    "open": false
+   },
+   {
+    "x": 5,
+    "y": 7,
+    "open": false
+   }
+  ],
+  "interior": {
+   "rect": [
+    3,
+    8,
+    10,
+    6
+   ]
+  },
+  "ladders": [],
+  "waypoints": [
+   {
+    "x": 8,
+    "y": 15.5
+   },
+   {
+    "x": 8,
+    "y": 15.5
+   }
+  ],
+  "door_count": [
+   1,
+   2
+  ],
+  "windows": [
+   {
+    "x": 3,
+    "y": 14
+   },
+   {
+    "x": 7,
+    "y": 7
+   },
+   {
+    "x": 10,
+    "y": 14
+   },
+   {
+    "x": 11,
+    "y": 7
+   },
+   {
+    "x": 2,
+    "y": 9
+   },
+   {
+    "x": 2,
+    "y": 12
+   },
+   {
+    "x": 13,
+    "y": 9
+   },
+   {
+    "x": 13,
+    "y": 12
+   }
+  ]
+ },
+ {
+  "id": "city_row_house_s",
+  "kind": "building",
+  "biomes": [
+   "city"
+  ],
+  "side": "s",
+  "weight": 4,
+  "size": [
+   16,
+   16
+  ],
+  "roof": {
+   "height": 1,
+   "grapple": false
+  },
+  "walls": [
+   1,
+   1,
+   14,
+   9
+  ],
+  "doors": [
+   {
+    "x": 4,
+    "y": 1,
+    "open": false
+   },
+   {
+    "x": 11,
+    "y": 1,
+    "open": false
+   },
+   {
+    "x": 8,
+    "y": 9,
+    "open": false
+   }
+  ],
+  "interior": {
+   "rect": [
+    2,
+    2,
+    12,
+    7
+   ]
+  },
+  "ladders": [],
+  "waypoints": [
+   {
+    "x": 8,
+    "y": 0.5
+   },
+   {
+    "x": 4,
+    "y": 0.5
+   }
+  ],
+  "door_count": [
+   1,
+   3
+  ],
+  "windows": [
+   {
+    "x": 2,
+    "y": 9
+   },
+   {
+    "x": 6,
+    "y": 1
+   },
+   {
+    "x": 10,
+    "y": 9
+   },
+   {
+    "x": 13,
+    "y": 1
+   },
+   {
+    "x": 1,
+    "y": 3
+   },
+   {
+    "x": 1,
+    "y": 7
+   },
+   {
+    "x": 14,
+    "y": 3
+   },
+   {
+    "x": 14,
+    "y": 7
+   }
+  ]
+ },
+ {
+  "id": "city_tenement_s",
+  "kind": "building",
+  "biomes": [
+   "city"
+  ],
+  "side": "s",
+  "weight": 3,
+  "size": [
+   16,
+   16
+  ],
+  "roof": {
+   "height": 1,
+   "grapple": false
+  },
+  "walls": [
+   1,
+   1,
+   14,
+   7
+  ],
+  "doors": [
+   {
+    "x": 3,
+    "y": 1,
+    "open": false
+   },
+   {
+    "x": 8,
+    "y": 1,
+    "open": false
+   },
+   {
+    "x": 13,
+    "y": 1,
+    "open": false
+   },
+   {
+    "x": 5,
+    "y": 7,
+    "open": false
+   }
+  ],
+  "interior": {
+   "rect": [
+    2,
+    2,
+    12,
+    5
+   ]
+  },
+  "ladders": [],
+  "waypoints": [
+   {
+    "x": 8,
+    "y": 0.5
+   },
+   {
+    "x": 3,
+    "y": 0.5
+   }
+  ],
+  "door_count": [
+   2,
+   4
+  ],
+  "windows": [
+   {
+    "x": 2,
+    "y": 7
+   },
+   {
+    "x": 5,
+    "y": 1
+   },
+   {
+    "x": 7,
+    "y": 7
+   },
+   {
+    "x": 10,
+    "y": 1
+   },
+   {
+    "x": 11,
+    "y": 7
+   },
+   {
+    "x": 1,
+    "y": 3
+   },
+   {
+    "x": 1,
+    "y": 5
+   },
+   {
+    "x": 14,
+    "y": 3
+   }
+  ]
+ },
+ {
+  "id": "city_merchant_s",
+  "kind": "building",
+  "biomes": [
+   "city"
+  ],
+  "side": "s",
+  "weight": 3,
+  "size": [
+   16,
+   16
+  ],
+  "roof": {
+   "height": 1,
+   "grapple": false
+  },
+  "walls": [
+   2,
+   1,
+   12,
+   10
+  ],
+  "doors": [
+   {
+    "x": 5,
+    "y": 1,
+    "open": false
+   },
+   {
+    "x": 10,
+    "y": 1,
+    "open": false
+   },
+   {
+    "x": 8,
+    "y": 10,
+    "open": false
+   }
+  ],
+  "interior": {
+   "rect": [
+    3,
+    2,
+    10,
+    8
+   ]
+  },
+  "ladders": [],
+  "waypoints": [
+   {
+    "x": 8,
+    "y": 0.5
+   },
+   {
+    "x": 5,
+    "y": 0.5
+   }
+  ],
+  "door_count": [
+   1,
+   3
+  ],
+  "windows": [
+   {
+    "x": 3,
+    "y": 10
+   },
+   {
+    "x": 7,
+    "y": 1
+   },
+   {
+    "x": 10,
+    "y": 10
+   },
+   {
+    "x": 12,
+    "y": 1
+   },
+   {
+    "x": 2,
+    "y": 3
+   },
+   {
+    "x": 2,
+    "y": 8
+   },
+   {
+    "x": 13,
+    "y": 3
+   },
+   {
+    "x": 13,
+    "y": 8
+   }
+  ]
+ },
+ {
+  "id": "city_tea_house_s",
+  "kind": "building",
+  "biomes": [
+   "city"
+  ],
+  "side": "s",
+  "weight": 2,
+  "size": [
+   16,
+   16
+  ],
+  "roof": {
+   "height": 1,
+   "grapple": true
+  },
+  "walls": [
+   3,
+   1,
+   10,
+   8
+  ],
+  "doors": [
+   {
+    "x": 8,
+    "y": 1,
+    "open": false
+   },
+   {
+    "x": 6,
+    "y": 8,
+    "open": false
+   }
+  ],
+  "interior": {
+   "rect": [
+    4,
+    2,
+    8,
+    6
+   ]
+  },
+  "ladders": [
+   {
+    "x": 13,
+    "y": 6
+   }
+  ],
+  "waypoints": [
+   {
+    "x": 8,
+    "y": 0.5
+   },
+   {
+    "x": 8,
+    "y": 0.5
+   }
+  ],
+  "door_count": [
+   1,
+   2
+  ],
+  "windows": [
+   {
+    "x": 4,
+    "y": 1
+   },
+   {
+    "x": 8,
+    "y": 8
+   },
+   {
+    "x": 10,
+    "y": 1
+   },
+   {
+    "x": 3,
+    "y": 3
+   },
+   {
+    "x": 3,
+    "y": 6
+   },
+   {
+    "x": 12,
+    "y": 3
+   },
+   {
+    "x": 12,
+    "y": 6
+   }
+  ]
+ },
+ {
+  "id": "city_storehouse_s",
+  "kind": "building",
+  "biomes": [
+   "city"
+  ],
+  "side": "s",
+  "weight": 2,
+  "size": [
+   16,
+   16
+  ],
+  "roof": {
+   "height": 1,
+   "grapple": false
+  },
+  "walls": [
+   2,
+   1,
+   12,
+   8
+  ],
+  "doors": [
+   {
+    "x": 8,
+    "y": 1,
+    "open": false
+   },
+   {
+    "x": 5,
+    "y": 8,
+    "open": false
+   }
+  ],
+  "interior": {
+   "rect": [
+    3,
+    2,
+    10,
+    6
+   ]
+  },
+  "ladders": [],
+  "waypoints": [
+   {
+    "x": 8,
+    "y": 0.5
+   },
+   {
+    "x": 8,
+    "y": 0.5
+   }
+  ],
+  "door_count": [
+   1,
+   2
+  ],
+  "windows": [
+   {
+    "x": 3,
+    "y": 1
+   },
+   {
+    "x": 7,
+    "y": 8
+   },
+   {
+    "x": 10,
+    "y": 1
+   },
+   {
+    "x": 11,
+    "y": 8
+   },
+   {
+    "x": 2,
+    "y": 3
+   },
+   {
+    "x": 2,
+    "y": 6
+   },
+   {
+    "x": 13,
+    "y": 3
+   },
+   {
+    "x": 13,
+    "y": 6
+   }
+  ]
+ },
+ {
+  "id": "city_market",
+  "kind": "filler",
+  "biomes": [
+   "city"
+  ],
+  "weight": 3,
+  "size": [
+   16,
+   16
+  ],
+  "props": [
+   {
+    "type": "stall",
+    "x": 4,
+    "y": 4
+   },
+   {
+    "type": "stall",
+    "x": 11,
+    "y": 4
+   },
+   {
+    "type": "stall",
+    "x": 4,
+    "y": 11
+   },
+   {
+    "type": "stall",
+    "x": 11,
+    "y": 11
+   },
+   {
+    "type": "lantern",
+    "x": 8,
+    "y": 8
+   },
+   {
+    "type": "crate",
+    "x": 2,
+    "y": 8
+   },
+   {
+    "type": "barrel",
+    "x": 14,
+    "y": 8
+   }
+  ],
+  "waypoints": [
+   {
+    "x": 8,
+    "y": 5
+   },
+   {
+    "x": 5,
+    "y": 8
+   },
+   {
+    "x": 11,
+    "y": 8
+   },
+   {
+    "x": 8,
+    "y": 12
+   }
+  ]
+ },
+ {
+  "id": "city_well_court",
+  "kind": "filler",
+  "biomes": [
+   "city"
+  ],
+  "weight": 2,
+  "size": [
+   16,
+   16
+  ],
+  "props": [
+   {
+    "type": "well",
+    "x": 8,
+    "y": 8
+   },
+   {
+    "type": "laundry",
+    "x": 4,
+    "y": 3
+   },
+   {
+    "type": "laundry",
+    "x": 12,
+    "y": 13
+   },
+   {
+    "type": "barrel",
+    "x": 3,
+    "y": 12
+   }
+  ],
+  "waypoints": [
+   {
+    "x": 5,
+    "y": 8
+   },
+   {
+    "x": 11,
+    "y": 8
+   },
+   {
+    "x": 8,
+    "y": 12
+   }
+  ]
+ },
+ {
+  "id": "city_garden",
+  "kind": "filler",
+  "biomes": [
+   "city"
+  ],
+  "weight": 1,
+  "size": [
+   16,
+   16
+  ],
+  "props": [
+   {
+    "type": "tree",
+    "x": 4,
+    "y": 4
+   },
+   {
+    "type": "tree",
+    "x": 12,
+    "y": 5
+   },
+   {
+    "type": "tree",
+    "x": 5,
+    "y": 12
+   },
+   {
+    "type": "lantern",
+    "x": 8,
+    "y": 8
+   },
+   {
+    "type": "lantern",
+    "x": 12,
+    "y": 12
+   }
+  ],
+  "waypoints": [
+   {
+    "x": 8,
+    "y": 5
+   },
+   {
+    "x": 10,
+    "y": 10
+   }
+  ]
  }
 ]
