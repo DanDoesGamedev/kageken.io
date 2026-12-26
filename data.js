@@ -1,6 +1,6 @@
 // Data layer: loads data/*.json, resolves tunable references, validates.
 // Pure functions (no DOM) so scripts/validate-data.mjs can import this file in Node.
-export const FILES = ['units', 'noise', 'abilities', 'consumables', 'chunks', 'props', 'debug', 'bots'];
+export const FILES = ['units', 'noise', 'abilities', 'consumables', 'chunks', 'props', 'debug', 'bots', 'biomes'];
 const DEBUG_EFFECTS = ['spawn', 'kill_nearest', 'heal', 'toggle', 'speed', 'route_jump', 'charges']; // keep in step with debug.js (#118)
 
 // Any string value that names a tunables key is replaced by that value.
@@ -55,6 +55,16 @@ export function validate(raw, tunables) {
     if (!(r.remembers_s >= 0)) errors.push(`bots.${r.id}: remembers_s must be 0 or more`);
     for (const [k, v] of Object.entries(r.set ?? {})) if (!(k in tunables) || typeof v !== typeof tunables[k]) errors.push(`bots.${r.id}.set.${k}: must be an existing tunable of the same type`);
   }
+  for (const b of raw.biomes ?? []) { // #30 map types: chunks name the biomes they belong to; `set` overrides tunables for building and filling the map
+    for (const k of ['name', 'desc', 'ground', 'road', 'roof']) if (typeof b[k] !== 'string' || !b[k]) errors.push(`biomes.${b.id}: needs a ${k} string`);
+    for (const k of ['house_chance', 'inner_houses']) if (k in b && !(b[k] >= 0 && b[k] <= 1)) errors.push(`biomes.${b.id}: ${k} must be 0 to 1`);
+    if (!(b.weight > 0)) errors.push(`biomes.${b.id}: weight must be above 0`);
+    for (const [k, v] of Object.entries(b.set ?? {})) if (!(k in tunables) || typeof v !== typeof tunables[k]) errors.push(`biomes.${b.id}.set.${k}: must be an existing tunable of the same type`);
+    for (const k of Object.keys(b.props ?? {})) if (!has('props', k)) errors.push(`biomes.${b.id}: unknown prop ${k}`);
+    const own = (raw.chunks ?? []).filter(c => (c.biomes ?? ['village']).includes(b.id)), sides = own.map(c => c.kind === 'building' ? c.side : c.kind);
+    for (const k of ['n', 's', 'filler']) if (!sides.includes(k)) errors.push(`biomes.${b.id}: needs at least one ${k === 'filler' ? 'filler chunk' : `house for side ${k}`}`);
+  }
+  for (const c of raw.chunks ?? []) for (const id of c.biomes ?? []) if (!has('biomes', id)) errors.push(`chunk ${c.id}: unknown biome ${id}`);
   for (const r of raw.props ?? []) { if (!(r.r > 0)) errors.push(`props.${r.id}: needs r > 0`); if (typeof r.style !== 'string') errors.push(`props.${r.id}: needs a style`); }
   for (const c of raw.chunks ?? []) {
     for (const p of c.props ?? []) if (!has('props', p.type)) errors.push(`chunk ${c.id}: unknown prop ${p.type}`);
@@ -78,7 +88,7 @@ export function validate(raw, tunables) {
 export function build(raw, tunables) {
   const byId = rows => Object.fromEntries(rows.map(r => [r.id, resolve(r, tunables)]));
   return { tunables, units: byId(raw.units), noise: byId(raw.noise), abilities: byId(raw.abilities),
-           consumables: byId(raw.consumables), chunks: byId(raw.chunks), props: byId(raw.props), debug: byId(raw.debug), bots: byId(raw.bots) };
+           consumables: byId(raw.consumables), chunks: byId(raw.chunks), props: byId(raw.props), debug: byId(raw.debug), bots: byId(raw.bots), biomes: byId(raw.biomes) };
 }
 
 export async function loadData(base = 'data/') {

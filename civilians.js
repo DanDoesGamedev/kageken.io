@@ -11,7 +11,7 @@ export function routeWaypoints(world) {
 
 export function spawnCivilians(world) {
   const T = world.T, wps = routeWaypoints(world);
-  for (let i = 0; i < T.civilian_count; i++) {
+  for (let i = 0; i < (world.village.civilians ?? T.civilian_count); i++) {
     const home = wps[Math.floor(world.rand() * wps.length)];
     const near = wps.filter(w => Math.hypot(w.x - home.x, w.y - home.y) < T.chunk_size * (1 + T.civ_roam_cells)).sort(() => world.rand() - 0.5).slice(0, 3 + Math.floor(world.rand() * 3));
     spawn(world, 'civilian', home.x, home.y, { look: Math.floor(world.rand() * T.civilian_looks),
