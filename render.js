@@ -3,6 +3,7 @@ import { noiseMarked } from './noise.js';
 import { windLeft } from './player.js';
 import { bodyR } from './world.js';
 import { revealedTo, knows } from './combat.js';
+import { riverX } from './village.js';
 // Drawing. Reads world state; never changes it.
 export function draw(ctx, canvas, world, cam, input) {
   const T = world.T, v = world.village, p = world.view, d = devicePixelRatio;
@@ -84,6 +85,14 @@ function stick(ctx, T, j, rest, hot, label, fill) {
   ctx.strokeStyle = T.background; ctx.lineWidth = 3 * d; ctx.strokeText(label, tx, ty); ctx.fillStyle = ink; ctx.fillText(label, tx, ty); ctx.restore();
 }
 
+// #31 the stream, with its bridges on top unless `planks` is null (the isometric view builds those).
+export function drawRiver(ctx, v, water, planks) {
+  const r = v.river; ctx.fillStyle = water; ctx.beginPath();
+  for (let y = 0; y <= v.height; y += 2) ctx.lineTo(riverX(r, y) - r.w / 2, y);
+  for (let y = v.height; y >= 0; y -= 2) ctx.lineTo(riverX(r, y) + r.w / 2, y);
+  ctx.fill();
+  if (planks) for (const b of r.bridges) { ctx.fillStyle = planks; ctx.fillRect(riverX(r, b.y) - r.w / 2 - 0.8, b.y - b.h / 2, r.w + 1.6, b.h); }
+}
 function drawMap(ctx, world) {
   const v = world.village, T = world.T, S = v.chunkSize, rw = T.road_width;
   ctx.fillStyle = v.biome?.ground ?? '#d9cfb4'; ctx.fillRect(0, 0, v.width, v.height);
@@ -93,6 +102,7 @@ function drawMap(ctx, world) {
     ctx.fillRect(c.c * S, c.r * S + S / 2 - rw / 2, S, rw);
     if (road.has(`${c.c},${c.r + 1}`)) ctx.fillRect(c.c * S + S / 2 - rw / 2, c.r * S + S / 2, rw, S);
   }
+  if (v.river) drawRiver(ctx, v, v.biome?.water ?? '#7f9fae', '#8a6a4a');
   for (const b of v.buildings) {
     ctx.fillStyle = T.ink; ctx.fillRect(...b.walls);
     ctx.fillStyle = '#6b5e4a'; ctx.fillRect(...b.interior);
@@ -120,6 +130,8 @@ function drawProps(ctx, world) {
   for (const p of world.village.props ?? []) {
     const st = rows[p.type]?.style, x = p.x, y = p.y, r = p.r;
     if (st === 'tree') { ctx.fillStyle = '#9aa17a'; ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fill(); ctx.stroke(); ctx.fillStyle = '#7d6f5a'; ctx.beginPath(); ctx.arc(x, y, 0.2, 0, 7); ctx.fill(); }
+    else if (st === 'bush') { ctx.fillStyle = '#6f8455'; for (const [a, b, k] of [[-0.4, 0, 0.62], [0.4, -0.1, 0.62], [0, 0.35, 0.6], [0, -0.35, 0.55]]) { ctx.beginPath(); ctx.arc(x + a * r, y + b * r, k * r, 0, 7); ctx.fill(); } ctx.globalAlpha = 0.5; ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.stroke(); ctx.globalAlpha = 1; }
+    else if (st === 'brush') { ctx.save(); ctx.strokeStyle = '#7d8a4e'; ctx.lineWidth = 0.14; ctx.beginPath(); for (let i = 0; i < 14; i++) { const a = i * 2.4, d = r * Math.sqrt((i + 0.5) / 14), gx = x + Math.cos(a) * d, gy = y + Math.sin(a) * d; ctx.moveTo(gx - 0.2, gy - 0.45); ctx.lineTo(gx, gy); ctx.lineTo(gx + 0.2, gy - 0.45); } ctx.stroke(); ctx.restore(); }
     else if (st === 'well') { ctx.fillStyle = '#b8ae94'; ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fill(); ctx.stroke(); ctx.fillStyle = '#6f8ea0'; ctx.beginPath(); ctx.arc(x, y, r * 0.55, 0, 7); ctx.fill(); }
     else if (st === 'crate') { ctx.fillStyle = '#a9895a'; ctx.fillRect(x - r, y - r, r * 2, r * 2); ctx.strokeRect(x - r, y - r, r * 2, r * 2); ctx.beginPath(); ctx.moveTo(x - r, y - r); ctx.lineTo(x + r, y + r); ctx.moveTo(x + r, y - r); ctx.lineTo(x - r, y + r); ctx.stroke(); }
     else if (st === 'barrel') { ctx.fillStyle = '#8a6a4a'; ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fill(); ctx.stroke(); ctx.beginPath(); ctx.arc(x, y, r * 0.6, 0, 7); ctx.stroke(); }

@@ -42,7 +42,7 @@ Everything the player meets is a row in `data/*.json`. Logic reads rows; it neve
 | `data/abilities.json` | a samurai ability | `cooldown_s`, `effect`, `duration` |
 | `data/consumables.json` | a ninja consumable | `effect`, `duration`, `damage` |
 | `data/chunks.json` | a placeable village chunk | `size`, `connects`, `roof`, `doors`, `ladders`, `waypoints` |
-| `data/biomes.json` | a kind of map (#30) | `weight`, `set` (tunables it overrides while the map is built and filled), `props`, `house_chance`, `inner_houses`, colours. Chunks name theirs in `biomes` (none = village) |
+| `data/biomes.json` | a kind of map (#30) | `weight`, `set` (tunables it overrides while the map is built and filled), `props`, `house_chance`, `inner_houses`, `river_width`, `keep_paths`, `target_hp_mult`, colours. Chunks name theirs in `biomes` (none = village) |
 | `data/tunables.json` | feel constants | flat key → value |
 
 Village: `village.js` `generateVillage(seed, data)` is pure and deterministic. A monotone west→east road staircase of 16-tile chunks (`village_cols` × `village_rows`); buildings sit N/S of road cells with doors facing it; `?seed=` in the URL picks the seed. Check: `node scripts/test-village.mjs` (determinism + route time over 200 seeds).

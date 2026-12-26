@@ -1,6 +1,7 @@
 // Noise: moving and fighting make noise; anyone within hearing range sees the source marked until 1 s after it stops.
 // Pure (no DOM).
 import { inCloud, smokeHides } from './vision.js';
+import { inRiver, propsAt } from './village.js';
 
 // Record a noise from entity e. Combat also pings the emitter to everyone.
 export function emitNoise(world, e, id) {
@@ -8,6 +9,8 @@ export function emitNoise(world, e, id) {
   e.noise = { id, r: n.radius, t: world.time };
   if (n.pings_all) e.pingUntil = Math.max(e.pingUntil, world.time + world.T.noise_mark_fade_s);
 }
+
+const groundNoise = (world, e) => e.onRoof ? null : inRiver(world.village, e.x, e.y) ? 'river' : propsAt(world.village, e.x, e.y).find(p => p.noise)?.noise ?? null;
 
 // Once per frame after movement: events (landing...) and ambient footstep noise.
 export function updateNoise(world) {
@@ -18,7 +21,9 @@ export function updateNoise(world) {
     if (e.speed > 0) {
       const running = e.speed > e.unit.walk_speed + 0.01 || e.sprinting;
       const id = running ? e.unit.run_noise : e.unit.walk_noise;
-      if (id) emitNoise(world, e, id);
+      const ground = groundNoise(world, e); // #31 the louder of the feet and what they walk through
+      const loud = ground && (!id || world.data.noise[ground]?.radius > world.data.noise[id]?.radius) ? ground : id;
+      if (loud) emitNoise(world, e, loud);
     }
   }
 }

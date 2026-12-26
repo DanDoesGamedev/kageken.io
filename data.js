@@ -60,12 +60,14 @@ export function validate(raw, tunables) {
     for (const k of ['house_chance', 'inner_houses']) if (k in b && !(b[k] >= 0 && b[k] <= 1)) errors.push(`biomes.${b.id}: ${k} must be 0 to 1`);
     if (!(b.weight > 0)) errors.push(`biomes.${b.id}: weight must be above 0`);
     for (const [k, v] of Object.entries(b.set ?? {})) if (!(k in tunables) || typeof v !== typeof tunables[k]) errors.push(`biomes.${b.id}.set.${k}: must be an existing tunable of the same type`);
+    if ('target_hp_mult' in b && !(b.target_hp_mult > 0)) errors.push(`biomes.${b.id}: target_hp_mult must be above 0`);
+    if ('river_width' in b && !(b.river_width > 0)) errors.push(`biomes.${b.id}: river_width must be above 0`);
     for (const k of Object.keys(b.props ?? {})) if (!has('props', k)) errors.push(`biomes.${b.id}: unknown prop ${k}`);
     const own = (raw.chunks ?? []).filter(c => (c.biomes ?? ['village']).includes(b.id)), sides = own.map(c => c.kind === 'building' ? c.side : c.kind);
     for (const k of ['n', 's', 'filler']) if (!sides.includes(k)) errors.push(`biomes.${b.id}: needs at least one ${k === 'filler' ? 'filler chunk' : `house for side ${k}`}`);
   }
   for (const c of raw.chunks ?? []) for (const id of c.biomes ?? []) if (!has('biomes', id)) errors.push(`chunk ${c.id}: unknown biome ${id}`);
-  for (const r of raw.props ?? []) { if (!(r.r > 0)) errors.push(`props.${r.id}: needs r > 0`); if (typeof r.style !== 'string') errors.push(`props.${r.id}: needs a style`); }
+  for (const r of raw.props ?? []) { if (!(r.r > 0)) errors.push(`props.${r.id}: needs r > 0`); if (typeof r.style !== 'string') errors.push(`props.${r.id}: needs a style`); if (r.noise && !has('noise', r.noise)) errors.push(`props.${r.id}: unknown noise ${r.noise}`); }
   for (const c of raw.chunks ?? []) {
     for (const p of c.props ?? []) if (!has('props', p.type)) errors.push(`chunk ${c.id}: unknown prop ${p.type}`);
     if (!Array.isArray(c.size) || c.size[0] !== tunables.chunk_size || c.size[1] !== tunables.chunk_size) errors.push(`chunk ${c.id}: size must be chunk_size square`);

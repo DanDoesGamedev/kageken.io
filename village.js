@@ -42,6 +42,7 @@ export function generateVillage(seed, data, players = null) {
   }
   const rowB = r;
   const onRoad = new Set(path.map(p => `${p.c},${p.r}`));
+  const river = biome?.river_width > 0 ? makeRiver(rng(seed + ':river'), path, T, biome.river_width, cols, rows) : null;
 
   // 2. Fill every other cell: a building if it sits N/S of a road cell, else filler.
   const cells = [], buildings = [], waypoints = [], props = [], propRows = Object.values(data.props ?? {}).map(p => ({ ...p, ...biome?.props?.[p.id] })); // a biome may change how often a prop turns up
@@ -73,6 +74,7 @@ export function generateVillage(seed, data, players = null) {
       const fill = chunks.filter(k => k.kind === 'filler');
       row = pick(rand, fits.length && rand() < (biome?.house_chance ?? 0.8) ? fits : fill);
       // #259: an alley (filler cell) replaces a house that sits too close to the one before it, or at random.
+      if (river?.c === c && row.kind === 'building') row = pick(rand, fill); // no houses in the river
       if (row.kind === 'building') {
         const prev = walls.get(`${c - 1},${rr}`), gap = prev ? ox + row.walls[0] - prev : Infinity;
         if (rand() < T.alley_chance || gap < T.house_gap_min) row = pick(rand, fill);
@@ -94,6 +96,10 @@ export function generateVillage(seed, data, players = null) {
     else streetProps(ox, oy, c, rr);
   }
 
+  // Nothing stands in the water, and people make for the banks, not the stream.
+  if (river) for (const list of [props, waypoints]) for (let i = list.length; i--;) if (Math.abs(list[i].x - riverX(river, list[i].y)) < river.w / 2 + 1.8) list.splice(i, 1);
+  if (biome?.keep_paths) for (let i = props.length; i--;) { const d = data.props[props[i].type]; if (d.solid && waypoints.some(w => Math.hypot(w.x - props[i].x, w.y - props[i].y) < d.r + 0.7)) props.splice(i, 1); } // no tree grows where people walk to
+
   // 3. Route: tile-space polyline through road cell centres, A at the west edge, B at the east edge.
   const mid = S / 2;
   const route = path.map(p => ({ x: p.c * S + mid, y: p.r * S + mid }));
@@ -102,11 +108,25 @@ export function generateVillage(seed, data, players = null) {
   const length = route.reduce((s, p, i) => i ? s + Math.hypot(p.x - route[i - 1].x, p.y - route[i - 1].y) : 0, 0);
 
   const propGrid = {}; // tile -> props overlapping it, so collision and sight checks stay O(1)
-  for (const p of props) { const r = data.props?.[p.type]?.r ?? 0.5; p.r = r; p.solid = !!data.props?.[p.type]?.solid; p.cover = !!data.props?.[p.type]?.cover;
+  for (const p of props) { const r = data.props?.[p.type]?.r ?? 0.5; p.r = r; p.solid = !!data.props?.[p.type]?.solid; p.cover = !!data.props?.[p.type]?.cover; if (data.props?.[p.type]?.hides) p.hides = true; if (data.props?.[p.type]?.noise) p.noise = data.props[p.type].noise; if (data.props?.[p.type]?.grapple) p.grapple = true;
     for (let tx = Math.floor(p.x - r); tx <= Math.floor(p.x + r); tx++) for (let ty = Math.floor(p.y - r); ty <= Math.floor(p.y + r); ty++) (propGrid[tx + ',' + ty] ??= []).push(p); }
   return { seed: String(seed), biome, civilians: T.civilian_count, players, share: cols * rows / (T.village_cols * T.village_rows), cols, rows, chunkSize: S, width: cols * S, height: rows * S,
-           cells, buildings, waypoints, props, propGrid, route, A: route[0], B: route[route.length - 1], routeLength: length };
+           cells, buildings, waypoints, props, propGrid, river, route, A: route[0], B: route[route.length - 1], routeLength: length };
 }
+
+// #31 a river from the north edge to the south, down a column the road crosses straight, so the road always has a bridge. One more narrow footbridge is somewhere off the road.
+function makeRiver(rand, path, T, w, cols, rows) {
+  const S = T.chunk_size, count = c => path.filter(p => p.c === c).length, ok = path.filter(p => p.c > 1 && p.c < cols - 2 && count(p.c) === 1);
+  if (!ok.length) return null;
+  const at = ok[Math.floor(rand() * ok.length)], others = [...Array(rows).keys()].filter(r => r !== at.r), foot = others[Math.floor(rand() * others.length)];
+  const river = { c: at.c, x: at.c * S + S / 2, w, bend: 1.5, phase: rand() * 6.28, bridges: [{ y: at.r * S + S / 2, h: T.road_width + T.bridge_side * 2 }] };
+  if (foot !== undefined) river.bridges.push({ y: foot * S + S / 2, h: T.footbridge_width });
+  return river;
+}
+export const riverX = (river, y) => river.x + Math.sin(y / 7 + river.phase) * river.bend; // the middle of the stream at height y
+export const inRiver = (village, x, y) => { const r = village?.river; return !!r && Math.abs(x - riverX(r, y)) < r.w / 2 && !r.bridges.some(b => Math.abs(y - b.y) < b.h / 2); };
+// The props whose circle covers (x, y).
+export const propsAt = (village, x, y) => (village?.propGrid?.[Math.floor(x) + "," + Math.floor(y)] ?? []).filter(p => Math.hypot(x - p.x, y - p.y) < p.r);
 
 // #93 entrances: a preset lists every possible door; `door_count` [min, max] says how many this house gets. The first (street) door is always kept.
 function pickDoors(rand, row) {

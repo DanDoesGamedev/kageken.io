@@ -399,5 +399,8 @@
   "samurai_sprint_turn_deg": 30,
   "known_s": 20,
   "probe_shy": 0.35,
-  "bot_react_s": 0.6
+  "bot_react_s": 0.6,
+  "bush_see_dist": 2.5,
+  "bridge_side": 0.6,
+  "footbridge_width": 2.4
 }

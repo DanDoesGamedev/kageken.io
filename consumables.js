@@ -47,11 +47,11 @@ export function useConsumable(world, user, id, tap = null) {
     case 'cloud': world.clouds.push({ x: user.x, y: user.y, r: c.radius, until: world.time + c.duration }); playFx(world, c, user.x, user.y); break;
     case 'climb': {
       if (user.onRoof || insideBuilding(world.village, user.x, user.y)) return false; // can't grapple under a roof
-      const b = world.village.buildings.filter(b => b.roof?.grapple).map(b => [b, Math.hypot(b.walls[0] + b.walls[2] / 2 - user.x, b.walls[1] + b.walls[3] / 2 - user.y)])
-        .filter(x => x[1] <= T.grapple_range).sort((p, q) => p[1] - q[1])[0];
+      const tops = [...world.village.buildings.filter(b => b.roof?.grapple).map(b => ({ x: b.walls[0] + b.walls[2] / 2, y: b.walls[1] + b.walls[3] / 2 })), ...(world.village.props ?? []).filter(p => p.grapple)]; // roofs, and tall trees (#31)
+      const b = tops.map(p => [p, Math.hypot(p.x - user.x, p.y - user.y)]).filter(x => x[1] <= T.grapple_range).sort((p, q) => p[1] - q[1])[0];
       if (!b) return false;
       const from = { fx: user.x, fy: user.y };
-      user.onRoof = true; user.x = b[0].walls[0] + b[0].walls[2] / 2; user.y = b[0].walls[1] + b[0].walls[3] / 2; playFx(world, c, user.x, user.y, from); break;
+      user.onRoof = true; user.x = b[0].x; user.y = b[0].y; playFx(world, c, user.x, user.y, from); break;
     }
     case 'lure': {
       const d = Math.hypot(spot.x - user.x, spot.y - user.y), k = d > T.throw_range ? T.throw_range / d : 1;

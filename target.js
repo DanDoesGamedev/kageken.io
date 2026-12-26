@@ -5,7 +5,7 @@ import { civAi, blockadeHolds } from './events.js';
 
 export function spawnTarget(world, ninjaCount) {
   const T = world.T, v = world.village;
-  const t = spawn(world, 'target', v.A.x, v.A.y, { hp: T.target_hp_base + T.target_hp_per_ninja * ninjaCount, look: 0 });
+  const t = spawn(world, 'target', v.A.x, v.A.y, { hp: (T.target_hp_base + T.target_hp_per_ninja * ninjaCount) * (v.biome?.target_hp_mult ?? 1), look: 0 });
   t.maxHp = t.hp;
   const cum = [0]; v.route.forEach((p, i) => { if (i) cum.push(cum[i - 1] + Math.hypot(p.x - v.route[i - 1].x, p.y - v.route[i - 1].y)); });
   Object.assign(t, { routeS: 0, route: { cum, total: cum[cum.length - 1] }, order: null, cowerUntil: 0, arrived: false });
