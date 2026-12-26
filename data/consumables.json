@@ -2,8 +2,8 @@
   {
     "id": "smoke",
     "enabled": true,
-    "desc": "Cloud for 5 s. Inside it everyone is an outline; marks, arrows and target sense don't work.",
-    "use": "Tap the slot. Drops at your feet.",
+    "desc": "A wall of smoke for 5 s. Samurai cannot see in, out or through. You stay invisible for 1 s after leaving it, then fade back in.",
+    "use": "One tap. Drops at your feet.",
     "name": "Smoke bomb",
     "effect": "cloud",
     "duration": "smoke_duration_s",
@@ -17,7 +17,7 @@
     "id": "grapple",
     "enabled": true,
     "desc": "Climb to the nearest roof or branch within 10 tiles.",
-    "use": "Tap the slot. Not under a roof.",
+    "use": "One tap. Not under a roof.",
     "name": "Grapple",
     "effect": "climb",
     "blocked_under_roof": true,
@@ -29,9 +29,8 @@
   {
     "id": "noisemaker",
     "enabled": true,
-    "aim": "where to place it",
-    "desc": "Civilians and the target gather around it for 15 s. Everyone can see it.",
-    "use": "Tap the slot, then tap where to throw (up to 12 tiles).",
+    "desc": "Villagers and the target gather around it for 15 s. Everyone can see it.",
+    "use": "One tap. Lands 9 tiles away, the way you point.",
     "name": "Noisemaker",
     "effect": "lure",
     "duration": "noisemaker_duration_s",
@@ -44,9 +43,8 @@
   {
     "id": "kunai",
     "enabled": true,
-    "aim": "the direction to throw",
-    "desc": "Thrown knife, 1 damage, straight line. Samurai can block or swipe it. Wasted from a roof.",
-    "use": "Tap the slot, then tap the direction.",
+    "desc": "Thrown knife, 1 damage, 2 to the target. Samurai can block or swipe it. Wasted from a roof.",
+    "use": "One tap. Flies the way you point, and bends to a samurai or the target if one is nearly ahead.",
     "name": "Kunai",
     "effect": "projectile",
     "damage": 1,
@@ -61,8 +59,8 @@
   {
     "id": "disguise",
     "enabled": true,
-    "desc": "Clothes change: switch to a new civilian look. Clears a mark, ping or hit reveal, but samurai who watch you change still know it is you for 6 s.",
-    "use": "Tap the slot. You can't move for 5 s and a bar shows over you.",
+    "desc": "Clothes change: a new look. Clears a mark, ping or reveal, but samurai who watch you change still know you for 6 s.",
+    "use": "One tap. Stand still for 5 s.",
     "name": "Disguise",
     "effect": "disguise",
     "channel_s": "disguise_channel_s",
@@ -79,30 +77,15 @@
     }
   },
   {
-    "id": "whistle",
-    "enabled": true,
-    "aim": "where to whistle",
-    "name": "Whistle",
-    "effect": "whistle",
-    "radius": 24,
-    "desc": "A sharp whistle at a spot: samurai who hear it go to look. Draws them away from you.",
-    "use": "Tap the slot, then tap where (up to 12 tiles).",
-    "charges": 1,
-    "anim": {
-      "kind": "ring",
-      "s": 0.7
-    }
-  },
-  {
     "id": "caltrops",
     "enabled": true,
     "name": "Caltrops",
     "effect": "trap",
     "trap": "slow",
-    "radius": 1.6,
-    "duration": 20,
-    "desc": "Spikes at your feet for 20 s. A samurai who steps on them is slowed for 3 s. Only ninja can see them.",
-    "use": "Tap the slot. Drops at your feet.",
+    "radius": 2.5,
+    "duration": 30,
+    "desc": "Spikes at your feet for 30 s. A samurai who steps on them is hurt (1) and slowed to a crawl for 4 s. Only ninja see them.",
+    "use": "One tap. Drops at your feet.",
     "charges": 2,
     "anim": {
       "kind": "puff",
@@ -115,14 +98,27 @@
     "name": "Rope trap",
     "effect": "trap",
     "trap": "root",
-    "radius": 1.2,
-    "duration": 25,
-    "desc": "A trip rope at your feet for 25 s. The first samurai through is rooted for a moment. One use. Only ninja can see it.",
-    "use": "Tap the slot. Drops at your feet.",
+    "radius": 1.8,
+    "duration": 40,
+    "desc": "A trip rope at your feet for 40 s. The first samurai through falls: hurt (1), and no moving or striking for 2.5 s. Only ninja see it.",
+    "use": "One tap. Drops at your feet.",
     "charges": 1,
     "anim": {
       "kind": "puff",
       "s": 0.3
+    }
+  },
+  {
+    "id": "chat",
+    "enabled": true,
+    "name": "Fake chat",
+    "effect": "chat",
+    "desc": "Pretend to chat like a villager. Small noise. Villagers nearby may answer.",
+    "use": "One tap.",
+    "charges": 5,
+    "anim": {
+      "kind": "puff",
+      "s": 0.5
     }
   }
 ]

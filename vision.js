@@ -48,11 +48,32 @@ export function inCone(viewer, x, y) {
   return (dx * viewer.dir.x + dy * viewer.dir.y) / d >= Math.cos((u.view_deg / 2) * Math.PI / 180);
 }
 
+// ---- Smoke. It is a wall to samurai: they see neither into, out of nor through it. Ninja see through it.
+export const inCloud = (world, e) => world.clouds.some(c => c.until > world.time && Math.hypot(c.x - e.x, c.y - e.y) <= c.r);
+// How visible smoke leaves someone to samurai, 0..1: nothing inside and for smoke_hide_s after leaving, then a fade over smoke_fade_s. Villagers too, so it never tells who is a ninja.
+export function smokeAlpha(world, e) {
+  if (e.role !== 'ninja' && e.role !== 'civilian') return 1;
+  if (inCloud(world, e)) return 0; if (e.smokedAt === undefined) return 1;
+  return Math.max(0, Math.min(1, (world.time - e.smokedAt - world.T.smoke_hide_s) / world.T.smoke_fade_s));
+}
+export const smokeHides = (world, viewer, e) => viewer.role === 'samurai' && smokeAlpha(world, e) === 0;
+// Distance a samurai's look along angle `a` gets before smoke stops it, up to `len`.
+export function smokeReach(world, viewer, a, len) {
+  if (viewer.role !== 'samurai') return len;
+  const c = Math.cos(a), s = Math.sin(a);
+  for (const k of world.clouds) { if (k.until <= world.time) continue;
+    const x = k.x - viewer.x, y = k.y - viewer.y, along = x * c + y * s, off2 = x * x + y * y - along * along, h2 = k.r * k.r - off2;
+    if (x * x + y * y <= k.r * k.r) len = Math.min(len, world.T.smoke_near); else if (h2 > 0 && along > 0) len = Math.min(len, Math.max(world.T.smoke_near, along - Math.sqrt(h2))); }
+  return len;
+}
+
 // Can `viewer` see entity `e`? Viewers on a roof look over walls.
 export function canSee(world, viewer, e) {
   if (viewer === e) return true;
   if (!viewer.unit.view_range || !inCone(viewer, e.x, e.y)) return false;
   if (e.onRoof && !viewer.onRoof && Math.hypot(e.x - viewer.x, e.y - viewer.y) > world.T.roof_see_dist) return false; // #257 street level cannot see up onto a roof from afar
+  if (viewer.role === 'samurai' && world.clouds.length) { const dx = e.x - viewer.x, dy = e.y - viewer.y, d = Math.hypot(dx, dy); if (smokeHides(world, viewer, e) || smokeReach(world, viewer, Math.atan2(dy, dx), d) < d) return false; }
+  else if (smokeHides(world, viewer, e)) return false;
   if (viewer.onRoof) return true;
   return lineClear(world.village, world.T, viewer.x, viewer.y, e.x, e.y);
 }

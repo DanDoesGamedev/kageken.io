@@ -34,7 +34,8 @@ export class HostPlay {
         if (!late && d > s.budget + 0.001) break;
         s.queue.shift(); left -= d; s.done = c.n; s.quiet = 0; if (c.v) s.next = true;
         if (!late) s.budget -= d;
-        if (s.e.alive) control(w, s.e, { x: c.x, y: c.y, run: c.r, interact: c.i, atk: c.a, tap: c.p, slots: c.s }, late ? 0.0001 : d, f => rewound(w, c.w, s.e, f));
+        if (s.e.alive) control(w, s.e, { x: c.x, y: c.y, look: c.look, run: c.r, interact: c.i, atk: c.a, tap: c.p, slots: c.s }, late ? 0.0001 : d, f => rewound(w, c.w, s.e, f));
+        if (s.e.windup && s.e.windup.lag === undefined) s.e.windup.lag = c.w === null ? 0 : Math.max(0, Math.min(T.net_rewind_max_s, w.time - c.w)); // the hit is judged that far back too
       }
       if (s.quiet > T.net_idle_s && s.e.alive) step(s.e, { x: 0, y: 0 }, dt, w.village, T); // nothing heard: stand still
     }
@@ -62,14 +63,14 @@ export class HostPlay {
 
 // ---- Joiner: builds the same village from the seed and fills it from snapshots.
 export class JoinPlay {
-  // start = { g, seed, role, name, match }
+  // start = { g, seed, size: players in the round (it sets the size of the village), role, name, kit }
   constructor(net, data, start, now) {
-    const T = data.tunables, w = this.world = makeWorld(data, generateVillage(start.seed, data), start.seed);
+    const T = data.tunables, w = this.world = makeWorld(data, generateVillage(start.seed, data, start.size), start.seed);
     this.net = net; this.game = start.g; this.buf = []; this.sent = []; this.n = 0; this.offset = null; this.delays = []; this.wait = 0; this.err = { x: 0, y: 0 }; this.hold = {}; this.now = now; this.heardAt = now;
     const r = w.village.route, cum = [0]; r.forEach((p, i) => { if (i) cum.push(cum[i - 1] + Math.hypot(p.x - r[i - 1].x, p.y - r[i - 1].y)); });
     w.target = { x: w.village.A.x, y: w.village.A.y, alive: true, routeS: 0, route: { cum, total: cum[cum.length - 1] }, order: null };
     w.player = { id: -1, role: start.role, unit: data.units[start.role], x: w.village.A.x, y: w.village.A.y, dir: { x: 1, y: 0 }, alive: true, hp: 1, maxHp: 1, cd: {}, speed: 0, events: [], name: start.name, strikes: 0 };
-    if (start.role === 'ninja') assignLoadout(w, w.player);
+    if (start.role === 'ninja') assignLoadout(w, w.player, start.kit); // the host says which items: charges arrive by position
     w.view = w.player; w.online = true; w.known = new Map(); this.T = T;
   }
   get ready() { return this.buf.length > 0; }
@@ -95,7 +96,7 @@ export class JoinPlay {
     if (!this.ready) return;
     this.offset += (this.best - this.offset) * Math.min(1, dt * 2); this.now = now; // ease the clock so it never jumps
     const w = this.world, p = w.player, T = this.T, last = this.buf[this.buf.length - 1], at = Math.max(w.time, Math.min(now + this.offset - T.net_interp_ms / 1000, last.t + 0.25));
-    const local = { swipeAt: p.swipeAt, armedAt: p.armedAt }, wasAlive = p.alive;
+    const local = { swipeAt: p.swipeAt, armedAt: p.armedAt, windup: p.windup }, wasAlive = p.alive;
     showAt(w, this.buf, at); while (this.buf.length > 2 && this.buf[1].t <= at) this.buf.shift();
     this.own(last, local, at);
     const c = makeCmd(++this.n, dt, p.alive ? inp : { x: 0, y: 0, next: inp.next }, at);
@@ -109,24 +110,20 @@ export class JoinPlay {
     const p = this.world.player, row = s.e.find(o => o.i === p.id); if (!row) return;
     if (row.h) [p.hp, p.maxHp] = row.h; p.alive = row.dd === undefined; p.strikes = row.st ?? 0; p.markedUntil = row.mk?.[0] ?? 0;
     p.cd = { ...s.me.cd }; for (const [id, h] of Object.entries(this.hold)) p.cd[id] = Math.max(p.cd[id] ?? 0, h.until);
-    p.loadout?.forEach((l, i) => { l.charges = s.me.lo?.[i] ?? 0; }); p.markFail = s.me.mf ? { at: s.me.mf[0], why: s.me.mf[1], x: s.me.mf[2], y: s.me.mf[3] } : null;
+    p.loadout?.forEach((l, i) => { l.charges = s.me.lo?.[i] ?? 0; });
     if (this.swung && at - this.swung < 1) Object.assign(p, local); // our own swing is already on screen
   }
   predict(c, inp, at) {
     const p = this.world.player, q = this.pred, T = this.T; q.unit = p.unit;
     moveCmd(q, c, this.world.village, T);
-    if (inp.atk && !q.roll && at >= (p.cd.attack ?? 0)) { // same rules as combat.attack: swing, stand still, cool down
-      const a = inp.atk.aim, d = a ? Math.hypot(a.x - q.x, a.y - q.y) : 0, dir = d > 0.01 ? { x: (a.x - q.x) / d, y: (a.y - q.y) / d } : { ...q.dir };
-      c.did = { dir, root: T.attack_root_s }; q.dir = { ...dir }; q.root = T.attack_root_s; this.hold.attack = { n: c.n, until: at + T.attack_cooldown_s + 0.05 }; p.cd.attack = at + T.attack_cooldown_s; p.swipeAt = p.armedAt = this.swung = at;
-    }
-    const a = this.world.data.abilities.dodge;
-    if (inp.slots?.includes('dodge') && p.unit.abilities.includes('dodge') && a.enabled !== false && !q.roll && at >= (p.cd.dodge ?? 0)) {
-      c.did = { ...(c.did ?? {}), roll: { t: 0, dur: a.duration_s, dist: a.distance } }; q.roll = { ...c.did.roll, dx: q.dir.x, dy: q.dir.y }; this.hold.dodge = { n: c.n, until: at + a.cooldown_s }; p.cd.dodge = at + a.cooldown_s;
+    if (inp.atk && at >= (p.cd.attack ?? 0)) { // same rules as combat.attack: swing, stand still, cool down
+      const a = inp.atk.aim ? { x: inp.atk.aim.x - q.x, y: inp.atk.aim.y - q.y } : inp.look, d = a ? Math.hypot(a.x, a.y) : 0, dir = d > 0.01 ? { x: a.x / d, y: a.y / d } : { ...q.dir }, root = T.sword_windup_s + T.attack_root_s, ready = T.sword_windup_s + T.attack_cooldown_s;
+      c.did = { dir, root }; q.dir = { ...dir }; q.root = root; q.vx = q.vy = 0; this.hold.attack = { n: c.n, until: at + ready + 0.05 }; p.cd.attack = at + ready; p.armedAt = this.swung = at; p.swipeAt = at + T.sword_windup_s; p.windup = { at, hit: p.swipeAt };
     }
   }
   // Put the drawn body on the predicted spot; what is left of an old error fades out over net_smooth_s.
   place(dt) {
     const p = this.world.player, q = this.pred, k = Math.exp(-dt / this.T.net_smooth_s); this.err.x *= k; this.err.y *= k;
-    Object.assign(p, { x: q.x + this.err.x, y: q.y + this.err.y, dir: { ...q.dir }, speed: q.speed, sprinting: q.sprinting, onRoof: q.onRoof, roll: q.roll ? { ...q.roll } : null });
+    Object.assign(p, { x: q.x + this.err.x, y: q.y + this.err.y, dir: { ...q.dir }, speed: q.speed, sprinting: q.sprinting, onRoof: q.onRoof, runT: q.runT, wind: q.wind, winded: q.winded, skid: q.skid, pointing: q.pointing });
   }
 }

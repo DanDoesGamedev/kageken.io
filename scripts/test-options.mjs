@@ -22,6 +22,6 @@ const base = data.units.ninja.walk_speed;
 t('apply changes tunables and re-resolves unit rows', applyOverrides(data, { tunables: { ninja_walk_speed: 6 } }).length === 0 && data.units.ninja.walk_speed === 6 && data.tunables === T);
 t('apply changes an ability row', applyOverrides(data, { abilities: { yell: { cooldown_s: 12 } } }).length === 0 && data.abilities.yell.cooldown_s === 12 && data.units.ninja.walk_speed === base);
 t('apply can disable an item', applyOverrides(data, { consumables: { smoke: { enabled: false } } }).length === 0 && data.consumables.smoke.enabled === false);
-t('reset restores defaults', applyOverrides(data, {}).length === 0 && data.units.ninja.walk_speed === base && data.abilities.yell.cooldown_s === 90 && data.consumables.smoke.enabled === true);
+t('reset restores defaults', applyOverrides(data, {}).length === 0 && data.units.ninja.walk_speed === base && data.abilities.yell.cooldown_s === 45 && data.consumables.smoke.enabled === true);
 for (const [n, r] of res) console.log(r ? 'PASS' : 'FAIL', n);
 process.exit(res.every(x => x[1]) ? 0 : 1);

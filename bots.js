@@ -1,9 +1,8 @@
 // Bots. Pure (no DOM). Levels are rows in data/bots.json (#23): Easy knows only what its own vision cone shows; Normal also hears noise; Hard also remembers ninja it has identified, ambushes the route and uses abilities well.
 // Ninja bot: blends in as a civilian on routine loops; if it sees the target it hunts it.
 // Samurai bot: escorts the target in a ring around it, scans left and right, and attacks only visible, obviously hostile people.
-import { canSee as coneSees } from './vision.js';
-import { inCloud } from './consumables.js';
-import { attack, revealedTo, isRevealed } from './combat.js';
+import { inCloud, smokeAlpha, smokeHides, smokeReach, canSee as coneSees } from './vision.js';
+import { attack, revealedTo, isRevealed, knows } from './combat.js';
 import { useAbility, cooldownLeft } from './abilities.js';
 import { useConsumable } from './consumables.js';
 import { pointAt } from './target.js';
@@ -23,17 +22,20 @@ function tuning(world, b) {
 // People this bot hears right now but may not see. Hearing gives a place, never an identity: civilians sound like ninja.
 const heardBy = (world, b, pred) => tierOf(world, b).hears ? world.entities.filter(e => pred(e) && noiseMarked(world, b, e)).sort((p, q) => dist(p, b) - dist(q, b)) : [];
 
-// Hard samurai memory: a ninja it has seen exposed stays known (position and look) for remembers_s. A new look (Disguise) breaks it.
+// What no villager ever does: running, or having a sword out.
+const givesAway = (world, e) => e.role === 'ninja' && (e.speed > e.unit.walk_speed * 1.05 || !!e.windup || world.time - (e.armedAt ?? -99) < world.T.ninja_sword_show_s);
+// Samurai memory: a ninja it has seen exposed stays known to it (position and look) for remembers_s; it acts on it after bot_react_s. A new look (Disguise) breaks it.
 function remember(world, b) {
   const keep = tierOf(world, b).remembers_s; if (!keep) return;
-  b.mem ??= {};
-  for (const e of world.entities) if (e.alive && e.role === 'ninja' && canSee(world, b, e) && (e.pingUntil > world.time || e.markedUntil > world.time || revealedTo(world, b, e) || e.attackUntil > world.time || b.mem[e.id])) {
+  b.mem ??= {}; const react = tuning(world, b).bot_react_s;
+  for (const e of world.entities) if (e.alive && e.role === 'ninja' && canSee(world, b, e) && (e.pingUntil > world.time || e.markedUntil > world.time || revealedTo(world, b, e) || knows(world, b, e) || givesAway(world, e) || b.mem[e.id])) {
     const m = b.mem[e.id]; if (m && m.look !== e.look && !revealedTo(world, b, e)) { delete b.mem[e.id]; continue; }
-    b.mem[e.id] = { x: e.x, y: e.y, look: e.look, t: world.time };
+    if (!m) b.lead = { x: e.x, y: e.y, t: world.time }; // look up and go and see at once; it takes bot_react_s to be sure
+    b.mem[e.id] = { x: e.x, y: e.y, look: e.look, t: m && !givesAway(world, e) ? m.t : world.time, at: m?.at ?? world.time + react };
   }
   for (const [id, m] of Object.entries(b.mem)) if (world.time - m.t > keep || !world.entities[id].alive) delete b.mem[id];
 }
-const remembers = (b, e) => b.mem?.[e.id]?.look === e.look;
+const remembers = (world, b, e) => b.mem?.[e.id]?.look === e.look && world.time >= b.mem[e.id].at;
 
 export function initBot(world, b) {
   if (b.role !== 'ninja') return;
@@ -43,7 +45,7 @@ export function initBot(world, b) {
 
 const toward = (b, p) => ({ x: p.x - b.x, y: p.y - b.y });
 // Obviously hostile: pinged, marked, mid-swing, or (while the target is under attack) anyone close to the target.
-const hostile = (world, b, e) => e.role !== 'samurai' && e.role !== 'target' && (e.pingUntil > world.time || e.markedUntil > world.time || revealedTo(world, b, e) || e.attackUntil > world.time || remembers(b, e)
+const hostile = (world, b, e) => e.role !== 'samurai' && e.role !== 'target' && (e.pingUntil > world.time || e.markedUntil > world.time || revealedTo(world, b, e) || knows(world, b, e) || remembers(world, b, e)
   || (world.time - (world.target.hurtAt ?? -99) < world.T.bot_alarm_s && Math.hypot(e.x - world.target.x, e.y - world.target.y) < world.T.bot_alarm_radius));
 
 // #225 hunt rule: a samurai bot leaves the escort to patrol when another living samurai is already on the target and is a human or a bot with a lower id (the lowest-id bot always stays).
@@ -70,7 +72,7 @@ function patrol(world, b, dt) {
   hunt(world, b, dt, true);
 }
 const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
-const exposed = (world, b) => b.markedUntil > world.time || b.pingUntil > world.time || isRevealed(world, b); // a ninja knows when it is marked (HUD) or has been seen
+const exposed = (world, b) => b.markedUntil > world.time || b.knownUntil > world.time || b.pingUntil > world.time || isRevealed(world, b); // a ninja knows when it is marked (HUD) or has been seen
 const seenSamurai = (world, b) => world.entities.filter(e => e.alive && e.role === 'samurai' && canSee(world, b, e));
 const has = (b, id) => b.loadout?.find(s => s.id === id && s.charges > 0);
 
@@ -93,22 +95,20 @@ function useKit(world, b, t) {
   if (world.time - b.ai.lastKit > T.bot_kit_idle_s && has(b, 'noisemaker')) return useConsumable(world, b, 'noisemaker', { x: b.x + b.dir.x * 6, y: b.y + b.dir.y * 6 }); // idle: draw a crowd
   return false;
 }
-// #189 dodge: roll away from a visible samurai that is swinging, or is on top of an exposed ninja. Only senses what the bot sees.
-function tryDodge(world, b) {
-  const T = tuning(world, b); if (b.roll || cooldownLeft(world, b, 'dodge') > 0) return false;
-  const s = seenSamurai(world, b).filter(s => dist(s, b) < T.bot_dodge_dist && (s.swingUntil > world.time || (exposed(world, b) && dist(s, b) < s.unit.sword_range + 1)))[0];
-  if (!s || world.rand() > T.bot_dodge_chance) return false;
-  const d = dist(s, b) || 1; b.dir = { x: (b.x - s.x) / d, y: (b.y - s.y) / d };
-  return !!useAbility(world, b, 'dodge');
+// #189 evade: a samurai drawing back for a swing within reach is a moment to step out of it. Decided once per wind-up, from what the bot sees.
+function tryEvade(world, b) {
+  const T = tuning(world, b), s = seenSamurai(world, b).find(s => s.windup && s.windup !== b.ai.dodged && dist(s, b) < T.bot_evade_dist); if (!s) return;
+  b.ai.dodged = s.windup; if (world.rand() < T.bot_evade_chance) b.ai.retreatUntil = Math.max(b.ai.retreatUntil ?? 0, world.time + T.bot_evade_s);
 }
 
-// #71 samurai ability rules, checked every bot_kit_check_s. Yell: a pinged or highly suspicious unit (a civilian yelled at does nothing, so the bar is high). Clear area: a crowd round the target. Direct target: stop it while a threat is near, resume when clear.
+// #71 samurai ability rules, checked every bot_kit_check_s. Yell: someone suspicious in earshot of it, or a crowd round the target. Direct target: stop it while a threat is near, resume when clear.
 function useSamuraiKit(world, b, t) {
-  const T = tuning(world, b), cands = world.entities.filter(e => e.alive && e !== b && e.role !== 'samurai' && e.role !== 'target' && e.markedUntil <= world.time && canSee(world, b, e) && dist(e, b) <= T.yell_range
-    && ((T.bot_yell_on_ping && e.pingUntil > world.time) || remembers(b, e) || (e.sus?.[b.id] ?? 0) >= T.bot_yell_sus)).sort((p, q) => dist(p, b) - dist(q, b));
-  if (cands[0] && useAbility(world, b, 'yell', { x: cands[0].x, y: cands[0].y })) return true;
+  const T = tuning(world, b), odd = world.entities.some(e => e.alive && e !== b && e.role !== 'samurai' && e.role !== 'target' && e.markedUntil <= world.time && dist(e, b) <= T.yell_range * 0.9 && canSee(world, b, e)
+    && ((T.bot_yell_on_ping && e.pingUntil > world.time) || remembers(world, b, e) || (e.sus?.[b.id] ?? 0) >= T.bot_yell_sus));
+  const crowd = t.alive && dist(b, t) <= T.yell_range * 0.5 && world.entities.filter(e => e.alive && e.role === 'civilian' && dist(e, t) <= T.bot_clear_radius).length > T.bot_clear_count;
+  const struck = world.time - (t.hurtAt ?? -99) < T.bot_yell_hurt_s && dist(b, t) <= T.yell_range * 0.7; // someone just cut the target: whoever it was is close by
+  if ((odd || crowd || struck) && useAbility(world, b, 'yell')) return true;
   if (!t.alive) return false;
-  if (world.entities.filter(e => e.alive && e.role === 'civilian' && dist(e, t) <= T.bot_clear_radius).length > T.bot_clear_count && useAbility(world, b, 'clear_area')) return true;
   const heldTooLong = t.botStop && world.time - (t.botStopAt ?? 0) > T.bot_stop_max_s; if (heldTooLong) t.botStopRest = world.time + T.bot_stop_rest_s; // a villager loitering by the target must not hold it for ever
   const threat = world.time >= (t.botStopRest ?? 0) && world.entities.some(e => e.alive && e.role !== 'samurai' && e.role !== 'target' && dist(e, t) <= T.bot_stop_radius && canSee(world, b, e) && (hostile(world, b, e) || (e.sus?.[b.id] ?? 0) >= T.suspicion_investigate));
   if (threat) { t.threatAt = world.time; if (t.order?.type !== 'stop' && dist(b, t) <= T.direct_range && useAbility(world, b, 'direct_target', { x: t.x, y: t.y })) { t.botStop = true; t.botStopAt = world.time; return true; } }
@@ -139,9 +139,9 @@ export function updateBot(world, b, dt) {
   const T = tuning(world, b), t = world.target;
   if (world.time < (b.swingUntil ?? 0)) { step(b, { x: 0, y: 0 }, dt, world.village, T); return; } // rooted while swinging (#54)
   if (b.role === 'ninja') {
-    if (b.channel || b.roll) { step(b, { x: 0, y: 0 }, dt, world.village, T); return; } // changing clothes / rolling
+    if (b.channel) { step(b, { x: 0, y: 0 }, dt, world.village, T); return; } // changing clothes
     if (b.onRoof) { b.ai.roofT = (b.ai.roofT ?? 0) + dt; step(b, { x: 0, y: 0, interact: b.ai.roofT > T.bot_roof_s }, dt, world.village, T); if (!b.onRoof) b.ai.roofT = 0; return; } // grappled to a roof: wait a moment, then climb down
-    if (tryDodge(world, b)) return;
+    tryEvade(world, b);
     b.ai.kitT -= dt; if (b.ai.kitT <= 0) { b.ai.kitT = T.bot_kit_check_s; if (useKit(world, b, t)) { b.ai.lastKit = world.time; b.ai.kitT = T.bot_kit_gap_s; } }
     if (b.ai.retreatUntil > world.time) { // #251 hurt after a strike: break away from the nearest samurai (or the target) and blend back in
       const s = seenSamurai(world, b).sort((p, q) => dist(p, b) - dist(q, b))[0] ?? t, d = toward(s, b); step(b, { ...d, run: true }, dt, world.village, T); return;
@@ -180,7 +180,7 @@ export function updateBot(world, b, dt) {
     else step(b, { ...d, run: true }, dt, world.village, T);
     return;
   }
-  const call = world.calls.find(k => world.time - k.t < 1.5 && !(k.heard ??= new Set()).has(b.id) && dist(k, b) <= k.r && k.src !== b); // #254/#260 a whistle or a dog bark: go and look
+  const call = world.calls.find(k => world.time - k.t < 1.5 && !(k.heard ??= new Set()).has(b.id) && dist(k, b) <= k.r && k.src !== b); // #260 a dog bark: go and look
   if (call) { call.heard.add(b.id); b.lead = { x: call.x, y: call.y, t: world.time + T.bot_call_s - T.bot_lead_s, call: true }; }
   if (!t.alive) return;
   // #92 lead: a pinged ninja we cannot see is a lead too; after losing sight, go to where it was last known for bot_lead_s, then return to the target.
@@ -191,13 +191,12 @@ export function updateBot(world, b, dt) {
     if (dist2 > T.civ_arrive) { b.dir = { x: d.x / dist2, y: d.y / dist2 }; step(b, { ...d, run: dist2 > 6 }, dt, world.village, T); return; }
     const ang = Math.atan2(b.dir.y, b.dir.x) + Math.sin(world.time * T.bot_scan_speed * 2 + b.id) * T.bot_scan_rad * dt * 3; b.dir = { x: Math.cos(ang), y: Math.sin(ang) }; step(b, { x: 0, y: 0 }, dt, world.village, T); return; // searching on the spot
   }
-  // #203 investigate: a visible person this samurai is suspicious of (>= bot suspicion threshold) gets a look: turn to them and close to inspecting range, no attack.
+  // #203 investigate: a visible person this samurai is suspicious of (>= bot suspicion threshold) gets a look: turn to them and stay close until the check is done (updateProbes), no attack.
   const sus = world.entities.filter(e => e.alive && e !== b && e.sus && (e.sus[b.id] ?? 0) >= T.suspicion_investigate && canSee(world, b, e))
     .sort((p, q) => q.sus[b.id] - p.sus[b.id])[0];
   if (sus && Math.hypot(sus.x - t.x, sus.y - t.y) <= T.bot_escort_leash * 1.5) {
     b.aiState = 'lost';
     const d = toward(b, sus), dist2 = Math.hypot(d.x, d.y); b.dir = { x: d.x / (dist2 || 1), y: d.y / (dist2 || 1) };
-    if (dist2 <= T.bot_inspect_dist && T.bot_inspect_use) useAbility(world, b, 'inspect', { x: sus.x, y: sus.y }); // #253 a close look: a disguised ninja is revealed to this samurai
     step(b, dist2 > T.bot_inspect_dist ? { ...d, run: false } : { x: 0, y: 0 }, dt, world.village, T); return;
   }
   if (world.time - (t.hurtAt ?? -99) < T.bot_alarm_s) { // target under attack: turn towards it and look for the attacker

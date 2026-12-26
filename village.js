@@ -10,8 +10,12 @@ function pick(rand, rows) {
   return rows[rows.length - 1];
 }
 
-export function generateVillage(seed, data) {
-  const T = data.tunables, S = T.chunk_size, cols = T.village_cols, rows = T.village_rows;
+// How much of the full map (village_cols x village_rows, by floor area) a round gets: village_share_min at 2 players up to village_share_max at 8, evenly in between.
+export const villageShare = (T, players) => T.village_share_min + (T.village_share_max - T.village_share_min) * Math.max(0, Math.min(1, (players - 2) / 6));
+
+// players: null = the full map.
+export function generateVillage(seed, data, players = null) {
+  const T = data.tunables, S = T.chunk_size, want = players ? villageShare(T, players) : 1, cols = Math.round(T.village_cols * Math.sqrt(want)), rows = Math.round(T.village_rows * Math.sqrt(want));
   const rand = rng(seed), houseRand = rng(seed + ':houses'); // houses draw from their own stream so door counts never shift the layout
   const chunks = Object.values(data.chunks);
 
@@ -92,7 +96,7 @@ export function generateVillage(seed, data) {
   const propGrid = {}; // tile -> props overlapping it, so collision and sight checks stay O(1)
   for (const p of props) { const r = data.props?.[p.type]?.r ?? 0.5; p.r = r; p.solid = !!data.props?.[p.type]?.solid; p.cover = !!data.props?.[p.type]?.cover;
     for (let tx = Math.floor(p.x - r); tx <= Math.floor(p.x + r); tx++) for (let ty = Math.floor(p.y - r); ty <= Math.floor(p.y + r); ty++) (propGrid[tx + ',' + ty] ??= []).push(p); }
-  return { seed: String(seed), cols, rows, chunkSize: S, width: cols * S, height: rows * S,
+  return { seed: String(seed), players, share: cols * rows / (T.village_cols * T.village_rows), cols, rows, chunkSize: S, width: cols * S, height: rows * S,
            cells, buildings, waypoints, props, propGrid, route, A: route[0], B: route[route.length - 1], routeLength: length };
 }
 

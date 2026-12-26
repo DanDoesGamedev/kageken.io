@@ -1,4 +1,4 @@
-// Usage: node scripts/balance.mjs [--rounds 60] [--set key=value,key=value | key=json;key=json] [--seeds a,b,c] [--players 4,6,8] [--tier easy | --ninja-tier hard --samurai-tier easy] [--jobs N]
+// Usage: node scripts/balance.mjs [--rounds 60] [--set key=value,key=value | key=json;key=json] [--seeds a,b,c] [--players 4,6,8] [--tier easy | --ninja-tier hard --samurai-tier easy] [--round 2 (ninja bring random kits, not the fixed one)] [--jobs N]
 // Headless bot-only rounds; prints win % with a 95 % interval, round length, win causes and a PASS/FAIL balance gate (thresholds: tunables gate_*).
 // #174: every round has its own seed (size + round index) so one change in a round's random draws never shifts the rest; rounds run in parallel worker threads; the gate uses the interval, not one number.
 import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads';
@@ -6,10 +6,10 @@ import { cpus } from 'node:os';
 import { T, data, runRound } from './sim.mjs';
 // --set key=value,key=value overrides tunables for this run only (read at runtime by the sim; unit rows resolved at import keep their values).
 const setArg = process.argv.indexOf('--set'); if (setArg > 0) for (const kv of process.argv[setArg + 1].split(process.argv[setArg + 1].includes(';') ? ';' : ',')) { const [k, v] = kv.split('='); T[k] = JSON.parse(v); }
-// --tier-set hard.bot_fight_min=1,normal.bot_dodge_chance=0.3 overrides a bot level's own settings for this run (#23).
+// --tier-set hard.bot_fight_min=1,normal.bot_evade_chance=0.3 overrides a bot level's own settings for this run (#23).
 const tierArg = process.argv.indexOf('--tier-set'); if (tierArg > 0) for (const kv of process.argv[tierArg + 1].split(',')) { const [k, v] = kv.split('='), [id, key] = k.split('.'); data.bots[id].set[key] = JSON.parse(v); }
 if (!isMainThread) { // worker: run one chunk of rounds
-  parentPort.postMessage(workerData.jobs.map(j => ({ n: j.n, ...runRound(j.seed, j.n, 600, workerData.tiers) })));
+  parentPort.postMessage(workerData.jobs.map(j => ({ n: j.n, ...runRound(j.seed, j.n, 600, workerData.tiers, workerData.round) })));
 } else {
 const arg = (k, d) => { const i = process.argv.indexOf('--' + k); return i > 0 ? process.argv[i + 1] : d; };
 const rounds = +arg('rounds', 60), players = arg('players', '4,6,8').split(',').map(Number), tier = arg('tier', 'easy');
@@ -22,7 +22,7 @@ const wilson = (k, n) => { if (!n) return [0, 1]; const z = 1.96, p = k / n, d =
 const t0 = Date.now(), list = [];
 for (const n of players) for (let i = 0; i < (seeds ? seeds.length : rounds); i++) list.push({ n, seed: seeds ? seeds[i] : `bal${n}-${i}` });
 const chunks = Array.from({ length: jobsN }, (_, k) => list.filter((_, i) => i % jobsN === k)).filter(c => c.length);
-const parts = await Promise.all(chunks.map(jobs => new Promise((res, rej) => { const w = new Worker(new URL(import.meta.url), { workerData: { jobs, tiers }, argv: process.argv.slice(2) }); w.on('message', res); w.on('error', rej); })));
+const parts = await Promise.all(chunks.map(jobs => new Promise((res, rej) => { const w = new Worker(new URL(import.meta.url), { workerData: { jobs, tiers, round: +arg('round', 1) }, argv: process.argv.slice(2) }); w.on('message', res); w.on('error', rej); })));
 const all = parts.flat(), simS = all.reduce((s, r) => s + r.time, 0);
 const rows = players.map(n => ({ n, rs: all.filter(r => r.n === n) }));
 const stat = rs => { const times = rs.map(r => r.time).sort((a, b) => a - b), nj = rs.filter(r => r.team === 'ninja').length, sm = rs.filter(r => r.team === 'samurai').length;

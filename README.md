@@ -6,14 +6,14 @@ Inspired by *Hidden in Plain Sight* and *Splinter Cell: Pandora Tomorrow* (Spies
 
 | Status | Players | Round | Stack | Platforms |
 |---|---|---|---|---|
-| wip · design | 4–8, bots fill gaps | 5–10 min | Vanilla JS + canvas, WebRTC | Desktop + mobile browser (landscape) |
+| wip · design | 2–8, bots fill gaps | 1–2 min | Vanilla JS + canvas, WebRTC | Desktop + mobile browser (landscape) |
 
 ---
 
 ## The pitch
 
-- **Ninja** look like civilians. They see all round but not far (360°, 14 tiles) and move silently when walking. Each ninja starts with the same kit: kunai ×3 plus one each of disguise, smoke, grapple and noisemaker.
-- **Samurai** are strong and see further, but only in a narrow cone (110°, 20 tiles), and sprint only in straight lines. A samurai who kills 3 innocents commits **seppuku**.
+- **Ninja** look like civilians. They see all round but not far (360°, 14 tiles) and move silently when walking. Their sprint (8 tiles/s) is an escape: it lasts 1 s. Round 1 gives every ninja the same three items: kunai ×3, smoke and disguise. From round 2 each ninja picks three.
+- **Samurai** are strong and see further, but only in a narrow cone (110°, 20 tiles) and outrun anyone in a straight line. Their body turns to the mouse or the right thumb. A samurai who kills 3 innocents commits **seppuku**.
 - **Target** walks a set route at 0.5× ninja walking speed. Both teams always know where it is.
 - **Vision and fog of war** are the core of the asymmetry.
 
@@ -24,18 +24,18 @@ Inspired by *Hidden in Plain Sight* and *Splinter Cell: Pandora Tomorrow* (Spies
 | Ninja | The target dies, or every samurai is dead |
 | Samurai | The target reaches B, or every ninja is dead |
 
-- No hard timer. An uninterrupted target reaches B in **3–6 min**, depending on level size.
+- No hard timer. An uninterrupted target reaches B in about **1 min** with 2 players and **1¾ min** with 8.
 - The target **stops and cowers** while combat is happening nearby.
 - When a player dies they **spectate**, and everyone sees "X killed Y".
 
 ## Teams (cap 8)
 
-Default ratio is **two ninja per samurai** (`ninja_per_samurai` 2 in `data/tunables.json`, #221), each team at least 2. The target's HP always scales with the ninja count.
+Default ratio is **two ninja per samurai** (`ninja_per_samurai` 2 in `data/tunables.json`, #221), each team at least 2 (1 with two or three players). The target's HP always scales with the ninja count.
 
-| Players | 4 | 5 | 6 | 7 | 8 |
-|---|---|---|---|---|---|
-| Ninja | 2 | 3 | 4 | 5 | 5 |
-| Samurai | 2 | 2 | 2 | 2 | 3 |
+| Players | 2 | 3 | 4 | 5 | 6 | 7 | 8 |
+|---|---|---|---|---|---|---|---|
+| Ninja | 1 | 2 | 2 | 3 | 4 | 5 | 5 |
+| Samurai | 1 | 1 | 2 | 2 | 2 | 2 | 3 |
 
 **Bots** fill empty slots at 3 difficulty levels:
 
@@ -49,11 +49,12 @@ Default ratio is **two ninja per samurai** (`ninja_per_samurai` 2 in `data/tunab
 
 | | HP | Regen | Sword dmg | Notes |
 |---|---|---|---|---|
-| Ninja | 4 | none | 2 (short sweep) | Kunai 1 dmg |
+| Ninja | 4 | none | 2 (short sweep) | Kunai 1 dmg. Sword and kunai count **double on the target** (`ninja_target_mult`) |
 | Samurai | 8 | slow | 3 (wide sweep) | **+1 vs marked ninja** (one-hit kill). Auto-blocks when standing still and facing the attack |
-| Target | 3 + 1×ninja (`target_hp_base`, `target_hp_per_ninja`) | 1 HP / 30 s | — | — |
+| Target | 5 + 1.5×ninja (`target_hp_base`, `target_hp_per_ninja`) | 1 HP / 30 s | — | — |
 | Civilian | 1 | — | — | — |
 
+- **Wind-up:** a swing starts with 0.2 s of drawing back (`sword_windup_s`). Feet planted, direction fixed, and a red wedge on the ground shows where it will land, to everyone who sees the fighter.
 - **Backstab:** +1 damage, for everyone.
 - **Friendly fire:** on, for everyone.
 - **Balance intent:** a samurai beats a ninja 1v1, and two ninja working together beat a samurai.
@@ -62,10 +63,11 @@ Default ratio is **two ninja per samurai** (`ninja_per_samurai` 2 in `data/tunab
 
 | | Walk | Run |
 |---|---|---|
-| Ninja | Silent | Soft footsteps. No speed lost when turning |
-| Samurai | Soft footsteps | Loud footsteps. Sprints after a moment of straight-line movement; turning stops the sprint |
+| Ninja | Silent | Soft footsteps. 8 tiles/s for 1 s (`ninja_sprint_s`), back in 4 s of not running. Out of breath: walking only until a quarter is back |
+| Samurai | Soft footsteps | Loud footsteps. After a short run-up they sprint (9 tiles/s) for as long as they go straight. Turns under 30° (`samurai_sprint_turn_deg`) are ignored; on a bigger one they skid to a stop, then set off the new way |
 
 - Anyone who makes noise shows as an off-screen indicator or highlight to players within hearing range. The mark fades 1 s after the noise stops.
+- **Villagers never run.** They step out of a samurai's way whatever they were doing, and walk away when scared.
 - **Civilians** make the same noise as ninja and can be noise-marked too.
 - **Fog:** outside your cone you see the map, but not units.
 
@@ -83,37 +85,45 @@ Default ratio is **two ninja per samurai** (`ninja_per_samurai` 2 in `data/tunab
 
 | # | Ability | Cooldown | Effect |
 |---|---|---|---|
-| 1 | **Yell (mark)** | 90 s, used on a hit or a miss | Marked ninja is visible to all samurai for 30 s. Marking a civilian does nothing |
+| 1 | **Yell** | 45 s | One tap. Everyone within 10 tiles: villagers walk away, ninja are marked for all samurai for 4 s |
 | 2 | **Direct target** | none | Order the target to stop or move. Off-route, it must return to the route before continuing. Ignored while it cowers |
-| 3 | **Clear area** | 75 s | Nearby civilians flee (each reacts after a random delay of up to 2 s). Ninja who stay are exposed |
+
+**Close-up check:** no button. Stay within 2.5 tiles of someone (`probe_radius`) and "inspecting ..." shows over them. After 1 to 1.7 s, different every time (`probe_s`), a ninja is marked for 4 s; a villager walks away, unmarked. The ninja sees the words over itself too. Stepping away undoes it. About one villager in three (`probe_shy`) walks off as soon as it starts.
+
+**Known ninja:** whoever was marked, by a check or a Yell, stays known. Any samurai who has it in sight sees the orange ring, until it has been out of their sight for 20 s (`known_s`) or has changed clothes. It does not show through walls. The ninja reads KNOWN beside its HP.
 
 **Seppuku:** killing a civilian or another samurai counts as 1 strike; the 3rd strike triggers seppuku (`samurai_strike_limit`). Seppuku is permanent: that samurai never respawns.
 
 ### Ninja
 
-| Key | Ability | Cooldown | Effect |
-|---|---|---|---|
-| Q | **Dodge roll** | 5 s | First slot. A quick roll of 4 tiles along your facing: slow, fast, slow. No invulnerability and no attacking mid-roll. Samurai who see it know you're a ninja for 5 s |
+No abilities: a sword and three items.
 
-### Ninja consumables (fixed loadout, the `loadout` row on the ninja in `data/units.json`): kunai ×3, disguise, smoke bomb, grapple, noisemaker ×1 each. More via the shop later (#95)
+### Ninja items
+
+A ninja carries `kit_size` (3) of the items in the ninja's `loadout` row in `data/units.json`. Round 1 is fixed (`first_kit`). From round 2 you pick on the result card, and your last pick is remembered. Bots draw a random three from `bot_kit`. Every item is one tap; thrown ones go the way you point.
 
 Every ability and consumable row in `data/abilities.json` and `data/consumables.json` has `"enabled": true` (#172). Set `false` to remove it from the bar, the loadout and bot use. Cooldown, duration, radius, damage and `charges` (a loadout slot without its own `charges` uses the row's, default 1) are all on the row.
 
 | Item | Effect |
 |---|---|
-| **Smoke bomb** | Stationary cloud for 5 s. Inside it, everyone sees outlines only. Off-screen indicators and target sense don't work on anyone in the cloud |
+| **Smoke bomb** | Stationary cloud for 5 s. A wall to samurai: they see neither in, out nor through. Ninja and villagers who leave it stay invisible to them for 1 s, then fade in over 1 s (drawing a sword ends that). Ninja see through it |
 | **Grapple** | Climb to the nearest roof or tree branch. Can't be used while under a roof |
 | **Noisemaker** | Civilians (not the target) gather around it. Everyone can see it. Lasts 15 s |
-| **Kunai** | Thrown in a straight horizontal line at slow-to-medium speed, 1 dmg. Samurai can swipe it out of the air or block it. Thrown from a roof, it is wasted. Hits civilians |
+| **Kunai** | Thrown the way you point, in a straight line at slow-to-medium speed, 1 dmg, 2 to the target. It bends to a samurai or the target within 23° of that line (`kunai_assist_deg`), never to a villager. Samurai can swipe it out of the air or block it. Thrown from a roof, it is wasted. Hits civilians |
+| **Caltrops** ×2 | A patch of spikes for 30 s. A samurai who steps in takes 1 damage and is slowed to 35% for 4 s |
+| **Rope trap** | For 40 s. The first samurai through takes 1 damage and lies stunned for 2.5 s; a swing in progress is lost. Only ninja see traps |
+| **Fake chat** | Look like a villager having a chat. Small noise; villagers nearby may answer. ×5 |
 | **Disguise** | Clothes change: switch to another random civilian look. Takes 5 s, during which the ninja can't move and a progress bar is visible to everyone. Clears an active mark, ping or hit reveal |
 
 **Killing a civilian** pings that ninja to everyone for 10 s and makes nearby civilians flee.
 
-**Hitting a samurai** reveals that ninja for 10 s, but only to samurai who see it (any distance) or are within combat noise range (24 tiles). Each one keeps it while it watches. **Standing within 1 tile** of a samurai reveals the ninja to that samurai only.
+**Hitting a samurai** reveals that ninja for 10 s, but only to samurai who see it (any distance) or are within combat noise range (24 tiles). Each one keeps it while it watches.
 
 ## Levels (procedural)
 
 Seeded JSON chunks are placed along a generated road. The seed picks A and B, and everyone sees the route.
+
+**Size** follows the number of players: 25% of the full 14×8 grid's floor area with 2, 75% with 8, in even steps between (`village_share_min`, `village_share_max`). Villagers scale with it, 80 on a full map.
 
 **Interiors:** from outside you see the roof, and can't see in unless a door is open. From inside you see the room, plus outside through doors and windows. Windows are one way: they never let anyone see in (#93).
 
@@ -127,9 +137,10 @@ Seeded JSON chunks are placed along a generated road. The seed picks A and B, an
 
 | | Desktop | Mobile (landscape) |
 |---|---|---|
-| Move | Keyboard (walk by default, hold to run) | Drag (a slow drag walks) |
-| Attack | Hotkey or mouse | Double-tap |
-| Abilities | Hotkeys | Tap the icon in the bottom bar, then tap the target |
+| Move | WASD or arrows. Shift: run | Left half of the screen. Past the ring: run |
+| Look and aim | Mouse | Right half of the screen. A ninja's body keeps facing the way it walks, like a villager's; only its aim turns |
+| Attack | Click, Space or F | Quick swipe on the right half (no button) |
+| Abilities and items | Hotkeys, one press | One tap on the button. Only *Direct target* needs a second tap, for the place |
 | Leave roof or branch | Drop anywhere (makes landing noise) | Same |
 | Chat | Text chat | Proximity voice |
 
@@ -139,7 +150,7 @@ Seeded JSON chunks are placed along a generated road. The seed picks A and B, an
 - **Text chat (#22):** Enter to type (keyboard only; phones see the lines). Proximity-based, same ranges as voice. Sending a message counts as speech-noise for 2 s; typing itself is silent.
 - **Lobby (#17):** *Play online* > *Create a room* gives a five-letter code and an invite link (`?room=ABCDE`). The host sets players, bots and match length. The game runs peer to peer with the host in the middle; the Cloudflare Worker in `worker/` only introduces browsers to each other (setup: [`worker/README.md`](worker/README.md)). The button is hidden until `signal_url` is set in `data/tunables.json`.
 
-**How a round runs online (#18):** the host's browser runs the only real simulation. Joiners send their controls 30 times a second and get a picture of the world back 15 times a second. Your own movement, swings and dodge roll show at once; everyone else is drawn 0.12 s in the past so they move smoothly. The host judges a joiner's strike against what that joiner's screen showed, up to 0.4 s back. An online match plays all its rounds and each player counts the rounds their own side won; the round goes on behind menus and while the host's tab is in the background. All values: `net_*` in `data/tunables.json`.
+**How a round runs online (#18):** the host's browser runs the only real simulation. Joiners send their controls 30 times a second and get a picture of the world back 15 times a second. Your own movement, sprint and wind-up show at once; everyone else is drawn 0.12 s in the past so they move smoothly. The host judges a joiner's strike against what that joiner's screen showed, up to 0.4 s back. An online match plays all its rounds and each player counts the rounds their own side won; the round goes on behind menus and while the host's tab is in the background. All values: `net_*` in `data/tunables.json`.
 
 **Seats (#20):** two or more people are always spread over both sides, and everyone takes turns as samurai. Bots fill the empty seats. Join while a round is running and you take over a bot; leave and a bot takes over from you.
 
@@ -149,7 +160,7 @@ Seeded JSON chunks are placed along a generated road. The seed picks A and B, an
 
 ## Menus
 
-- **Tutorial** slides
+- **How to play:** on the title screen: ninja, samurai, target and the basic controls. The text is each unit's `explainer` in `data/units.json`
 - **Bible:** samurai stats and abilities, ninja stats and consumables
 - **Settings:** SFX volume, music volume, controls
 
@@ -187,6 +198,13 @@ npx serve .
 
 Built from the [DDGD.io](https://github.com/DanDoesGamedev/DDGD.io) template. The template README explains how hub listing, versions and screenshots work.
 
+## Views
+
+- **Isometric 3D** is the default (`iso-view.js`, `isokit.js`; numbers and colours in `data/iso.json`).
+- **Zoom:** pinch, mouse wheel, or PgUp / PgDn (50% to 200%, kept between visits; `zoom_*` in `data/tunables.json`).
+- **Flat:** add `?flat=1`. Also used by itself when WebGL 2 is missing or the graphics context is lost.
+- **Light:** each map is day or dusk, picked from its seed (`duskChance`). `?time=day` or `?time=dusk` forces it.
+
 ## Match, watch mode and debug
 
 - **Match (#96):** best of 3 by default (`rounds_to_win` 2 in `data/tunables.json`; the menu offers best of 1, 3 or 5). Your side flips after every round (`match_flip_sides`), bots fill the other seats, and the kit refreshes each round. The HUD shows `Round n/N · you–them`; the result card shows the score and a match-end card offers a new match. `?role=ninja&wins=2` in the URL starts a match.
@@ -198,13 +216,13 @@ Built from the [DDGD.io](https://github.com/DanDoesGamedev/DDGD.io) template. Th
   | Normal | Also hears noise (a place, never who made it) | Samurai turn to noise; ninja join a fight they hear |
   | Hard | Also remembers an exposed ninja for 25 s, until it changes clothes | Ninja ambush the route and strike from smoke; samurai mark on sight |
 
-- **Watch mode (#119):** pick *Watch (bots only)* in the menu or use `?role=watch`. Every slot is a bot; Tab (or double-tap) cycles the camera through living ninja and samurai.
+- **Watch mode (#119):** pick *Watch (bots only)* in the menu or use `?role=watch`. Every slot is a bot; Tab (or a tap) cycles the camera through living ninja and samurai.
 - **Debug (off by default, never online):** Settings has two switches. *Show AI samurai state* puts a `!` (aware of a ninja) or `?` (lost one or suspects someone) over each bot samurai (#91). *Commands panel* adds a `DBG` button (and the backtick key) that lists the rows of `data/debug.json`: spawn civilians, kill nearest, full HP, reveal everyone, speed, route jump, +1 charge (#118).
 - **Advanced options (#173):** the menu's *Advanced options* card edits tunables and ability / item rows as JSON (`{"tunables":{"samurai_walk_speed":3.5},"abilities":{"yell":{"cooldown_s":60}}}`), with Apply, Export, Import and Reset. Only existing keys with the same type are accepted (numbers within ±10000) and the whole data set is re-validated before it applies. Saved in the browser and used for every round.
 
 ## v1.3 additions (#251-#273)
-- **Ninja kit**: all eight tools by default (kunai, disguise, smoke, grapple, noisemaker, whistle, caltrops, rope trap) plus Dodge and Fake chat (C). Charges show as pips. The bar wraps to two rows above 8 slots.
-- **Samurai**: new Check ability (reveals a disguised ninja within 3.5 tiles for 10 s).
+- **Ninja kit**: attack and three items out of eight (kunai, disguise, smoke, grapple, noisemaker, caltrops, rope trap, fake chat). Charges show as pips.
+- **Samurai**: a close-up check without a button (see Abilities).
 - **World**: smaller village (20x6 cells), 100 civilians, house variety with back doors and gaps, props from `data/props.json` (solid and cover flags), rare dogs that bark at ninja.
 - **Events** (all tunables, 0 disables): civilian chat and shouts, a one-time civilian blockade, target stops at houses, noisemakers that also draw the target. Code: `events.js`.
 - **Balance**: see `specs/decisions.md` (2026-12-21); harness gate passes (ninja 53 %, median 233 s).
