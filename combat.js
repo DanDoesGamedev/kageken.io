@@ -65,6 +65,8 @@ export function damage(world, v, dmg, by) {
 // #178 reveals are per samurai (`revealTo` / `nearTo`: samurai id -> until). A samurai knows only what it could sense.
 export const revealedTo = (world, viewer, e) => viewer.role === 'samurai' && ((e.revealTo?.[viewer.id] ?? 0) > world.time || (e.nearTo?.[viewer.id] ?? 0) > world.time);
 export const isRevealed = (world, e) => [...Object.values(e.revealTo ?? {}), ...Object.values(e.nearTo ?? {})].some(u => u > world.time);
+// A ninja who was marked (inspected or yelled at) stays known: every samurai who has it in sight can tell who it is, until it has been out of their sight for known_s or has changed clothes. Unlike a mark it does not show through walls.
+export const knows = (world, viewer, e) => viewer.role === 'samurai' && e.knownUntil > world.time;
 // Hit reveal reaches samurai who see the ninja (any distance) or are inside the melee combat noise radius.
 function hitReveal(world, n) {
   const T = world.T, r = world.data.noise.combat?.radius ?? 0;
@@ -75,6 +77,7 @@ export function updateReveals(world) {
   const T = world.T, sam = world.entities.filter(e => e.alive && e.role === 'samurai');
   for (const n of world.entities) {
     if (!n.alive || n.role !== 'ninja') continue;
+    if (n.markedUntil > world.time || (n.knownUntil > world.time && sam.some(s => canSee(world, s, n)))) n.knownUntil = world.time + T.known_s;
     for (const s of sam) {
       if ((n.revealTo[s.id] ?? 0) > world.time && canSee(world, s, n)) n.revealTo[s.id] = world.time + T.hit_reveal_s; // each samurai refreshes its own while it watches
     }

@@ -33,14 +33,19 @@ function breathe(p, wants, dt) {
 // input.look = where the player points (kept as p.pointing; p.look is the colour of the clothes) (unit vector) or null. Units with `faces_look` turn to it at once. A ninja does not: a body that walks one way and faces another would give it away in the crowd, so its look only aims.
 export function step(p, input, dt, village, T) {
   const len = Math.hypot(input.x, input.y);
-  const moving = len > 0;
   const u = p.unit; p.pointing = input.look ?? null;
+  // A samurai sprints in a straight line: small changes of direction are ignored, a bigger one is a skid to a stop before they can set off the new way.
+  const v0 = Math.hypot(p.vx ?? 0, p.vy ?? 0), sprint = !!u.sprint_speed && (p.runT ?? 0) >= T.samurai_sprint_delay_s && v0 > 0, fast = sprint && !!input.run;
+  const ahead = len > 0 && v0 > 0 && (p.vx * input.x + p.vy * input.y) / (v0 * len) >= Math.cos(T.samurai_sprint_turn_deg * Math.PI / 180);
+  if (ahead) p.skid = false; else if (sprint) p.skid = true; // letting go for a moment between two keys is no way round it
+  if (p.skid && !v0) p.skid = false;
+  const moving = len > 0 && !p.skid;
   const run = breathe(p, moving && !!input.run, dt);
   if (moving) {
-    const dx = input.x / len, dy = input.y / len;
+    const dx = fast ? p.vx / v0 : input.x / len, dy = fast ? p.vy / v0 : input.y / len;
     p.dir = { x: dx, y: dy };
     p.runT = run ? (p.runT ?? 0) + dt : 0;
-    p.sprinting = !!(run && (u.sprint_speed ? p.runT >= T.samurai_sprint_delay_s : u.sprint_s)); // samurai: after a short run-up, for as long as they keep running
+    p.sprinting = !!(run && (u.sprint_speed ? p.runT >= T.samurai_sprint_delay_s : u.sprint_s)); // samurai: after a short run-up, for as long as they keep running straight on
     p.speed = (run && u.sprint_speed && p.sprinting ? u.sprint_speed : run ? u.run_speed : u.walk_speed) * (p.speedMult ?? u.speed_mult ?? 1) * (p.slowMult ?? 1); // speedMult: debug command (#118)
     const nx = p.x + dx * p.speed * dt, ny = p.y + dy * p.speed * dt;
     const free = (x, y) => p.onRoof || !solidAt(x, y, village, T);
@@ -52,6 +57,7 @@ export function step(p, input, dt, village, T) {
     p.runT = 0; p.sprinting = false; p.speed = 0;
     // #197: stopping (no input, rooted for a swing, channelling) is a sharp slide, not a freeze: the last velocity bleeds off at `slide_decel` tiles/s². Speed stays 0 so a slide makes no footstep noise.
     const s = Math.hypot(p.vx ?? 0, p.vy ?? 0);
+    if (p.skid) p.speed = s; // a skid is heard, and nobody blocks during one
     if (s > 0) {
       const k = Math.max(0, s - T.slide_decel * dt) / s; p.vx *= k; p.vy *= k;
       const nx = p.x + p.vx * dt, ny = p.y + p.vy * dt, free = (x, y) => p.onRoof || !solidAt(x, y, village, T);

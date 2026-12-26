@@ -75,7 +75,7 @@ export function showResult(world, cfg, onAgain, onMenu, match = null, online = n
 
 // #212: show only the controls for the device in use (coarse pointer = touch). Rows are [keys, what, device] with device 'k' (keyboard) or 't' (touch).
 export const isTouch = () => typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
-export const CONTROLS = [['W A S D / arrows', 'Move (walk)', 'k'], ['Shift', 'Run. Samurai sprint for as long as they run; a ninja has a short, fast burst', 'k'], ['Mouse wheel, PgUp / PgDn', 'Zoom', 'k'], ['Mouse', 'Look and aim. A ninja\'s body keeps facing the way it walks', 'k'], ['Click, Space or F', 'Attack: the sword goes back, then swings', 'k'], ['1 – 9', 'Use that button. Direct target: then click where', 'k'],
+export const CONTROLS = [['W A S D / arrows', 'Move (walk)', 'k'], ['Shift', 'Run. Samurai pick up speed in a straight line and skid on a sharp turn; a ninja has a short burst', 'k'], ['Mouse wheel, PgUp / PgDn', 'Zoom', 'k'], ['Mouse', 'Look and aim. A ninja\'s body keeps facing the way it walks', 'k'], ['Click, Space or F', 'Attack: the sword goes back, then swings', 'k'], ['1 – 9', 'Use that button. Direct target: then click where', 'k'],
   ['E', 'Interact (context action): climb a ladder, jump down from a roof (landing is noisy)', 'k'], ['Tab', 'Spectate: next player', 'k'], ['Enter', 'Online: type a message to people in earshot', 'k'], ['V or mic button', 'Online: mic on or off', 'k'], ['Mic button', 'Online: mic on or off. People nearby hear you', 't'], ['Esc', 'Cancel selection', 'k'],
   ['Left half', 'Move. Past the ring: run', 't'], ['Right half', 'Look and aim', 't'], ['Pinch', 'Zoom', 't'], ['Quick swipe, right half', 'Attack that way', 't'], ['Buttons', 'One tap each. Direct target: then tap where', 't'], ['Hold a button', 'Read what it does', 't'], ['Climb / Jump down button', 'Interact (shown when available)', 't']];
 export const HOTKEYS = (touch = isTouch()) => CONTROLS.filter(r => r[2] === (touch ? 't' : 'k'));
@@ -101,7 +101,7 @@ export function updateHud(world) {
   const frac = Math.max(0, v.hp / v.maxHp);
   el.firstElementChild.style.width = (frac * 100) + '%';
   el.lastElementChild.textContent = `${v === world.player ? '' : v.name + ' · '}HP ${Math.ceil(v.hp)}/${v.maxHp}` + (v.role === 'samurai' ? ` · strikes ${v.strikes}/${world.T.samurai_strike_limit}` : '')
-    + (v.role === 'ninja' && v.markedUntil > world.time ? ` · MARKED ${Math.ceil(v.markedUntil - world.time)}s` : ''); // #59
+    + (v.role === 'ninja' && v.markedUntil > world.time ? ` · MARKED ${Math.ceil(v.markedUntil - world.time)}s` : v.role === 'ninja' && v.knownUntil > world.time ? ` · KNOWN ${Math.ceil(v.knownUntil - world.time)}s` : ''); // #59
 }
 
 // Route progress bar (#109): how far the target is from A to B, shown to both teams.

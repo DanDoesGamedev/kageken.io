@@ -10,7 +10,7 @@
     3
   ],
   "ninja_walk_speed": 4.5,
-  "ninja_run_speed": 12,
+  "ninja_run_speed": 8,
   "samurai_walk_speed": 4,
   "samurai_run_speed": 6,
   "samurai_sprint_speed": 9,
@@ -81,8 +81,8 @@
   "civ_part_turn": 5,
   "target_follow_dist": 3.5,
   "civ_react_delay_s": 0.8,
-  "target_hp_base": 8,
-  "target_hp_per_ninja": 1,
+  "target_hp_base": 5,
+  "target_hp_per_ninja": 1.5,
   "target_regen_per_s": 0.0333,
   "disguise_channel_s": 5,
   "smoke_duration_s": 5,
@@ -199,7 +199,7 @@
   "bot_escort_ring": 4,
   "bot_escort_leash": 7,
   "bot_hold_enter": 2.5,
-  "bot_commit_dist": 10,
+  "bot_commit_dist": 4,
   "bot_stalk_offset": 3,
   "bot_hunt_radius": 6,
   "bot_hunt_wait_s": [
@@ -366,8 +366,8 @@
   "art_fx": true,
   "art_max_particles": 150,
   "art_shadow_alpha": 0.18,
-  "ninja_sprint_s": 2,
-  "ninja_sprint_refill_s": 8,
+  "ninja_sprint_s": 1,
+  "ninja_sprint_refill_s": 4,
   "target_run_speed": 8,
   "sword_windup_s": 0.2,
   "ninja_target_mult": 2,
@@ -376,8 +376,8 @@
   "smoke_near": 1.2,
   "probe_radius": 2.5,
   "probe_s": [
-    1.5,
-    2.5
+    1,
+    1.7
   ],
   "probe_rest_s": 8,
   "caltrop_dmg": 1,
@@ -395,5 +395,9 @@
   "bot_inspect_dist": 1.6,
   "look_dead_tiles": 0.4,
   "probe_dots_hz": 3,
-  "bot_yell_hurt_s": 1.5
+  "bot_yell_hurt_s": 1.5,
+  "samurai_sprint_turn_deg": 30,
+  "known_s": 20,
+  "probe_shy": 0.35,
+  "bot_react_s": 0.6
 }

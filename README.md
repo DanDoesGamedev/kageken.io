@@ -12,8 +12,8 @@ Inspired by *Hidden in Plain Sight* and *Splinter Cell: Pandora Tomorrow* (Spies
 
 ## The pitch
 
-- **Ninja** look like civilians. They see all round but not far (360°, 14 tiles) and move silently when walking. Their sprint is very fast (12 tiles/s) but lasts 2 s. Round 1 gives every ninja the same three items: kunai ×3, smoke and disguise. From round 2 each ninja picks three.
-- **Samurai** are strong and see further, but only in a narrow cone (110°, 20 tiles) and sprint for as long as they like. Their body turns to the mouse or the right thumb. A samurai who kills 3 innocents commits **seppuku**.
+- **Ninja** look like civilians. They see all round but not far (360°, 14 tiles) and move silently when walking. Their sprint (8 tiles/s) is an escape: it lasts 1 s. Round 1 gives every ninja the same three items: kunai ×3, smoke and disguise. From round 2 each ninja picks three.
+- **Samurai** are strong and see further, but only in a narrow cone (110°, 20 tiles) and outrun anyone in a straight line. Their body turns to the mouse or the right thumb. A samurai who kills 3 innocents commits **seppuku**.
 - **Target** walks a set route at 0.5× ninja walking speed. Both teams always know where it is.
 - **Vision and fog of war** are the core of the asymmetry.
 
@@ -51,7 +51,7 @@ Default ratio is **two ninja per samurai** (`ninja_per_samurai` 2 in `data/tunab
 |---|---|---|---|---|
 | Ninja | 4 | none | 2 (short sweep) | Kunai 1 dmg. Sword and kunai count **double on the target** (`ninja_target_mult`) |
 | Samurai | 8 | slow | 3 (wide sweep) | **+1 vs marked ninja** (one-hit kill). Auto-blocks when standing still and facing the attack |
-| Target | 8 + 1×ninja (`target_hp_base`, `target_hp_per_ninja`) | 1 HP / 30 s | — | — |
+| Target | 5 + 1.5×ninja (`target_hp_base`, `target_hp_per_ninja`) | 1 HP / 30 s | — | — |
 | Civilian | 1 | — | — | — |
 
 - **Wind-up:** a swing starts with 0.2 s of drawing back (`sword_windup_s`). Feet planted, direction fixed, and a red wedge on the ground shows where it will land, to everyone who sees the fighter.
@@ -63,8 +63,8 @@ Default ratio is **two ninja per samurai** (`ninja_per_samurai` 2 in `data/tunab
 
 | | Walk | Run |
 |---|---|---|
-| Ninja | Silent | Soft footsteps. 12 tiles/s for 2 s (`ninja_sprint_s`), back in 8 s of not running. Out of breath: walking only until a quarter is back |
-| Samurai | Soft footsteps | Loud footsteps. After a short run-up they sprint (9 tiles/s) without end, round corners too |
+| Ninja | Silent | Soft footsteps. 8 tiles/s for 1 s (`ninja_sprint_s`), back in 4 s of not running. Out of breath: walking only until a quarter is back |
+| Samurai | Soft footsteps | Loud footsteps. After a short run-up they sprint (9 tiles/s) for as long as they go straight. Turns under 30° (`samurai_sprint_turn_deg`) are ignored; on a bigger one they skid to a stop, then set off the new way |
 
 - Anyone who makes noise shows as an off-screen indicator or highlight to players within hearing range. The mark fades 1 s after the noise stops.
 - **Villagers never run.** They step out of a samurai's way whatever they were doing, and walk away when scared.
@@ -88,7 +88,9 @@ Default ratio is **two ninja per samurai** (`ninja_per_samurai` 2 in `data/tunab
 | 1 | **Yell** | 45 s | One tap. Everyone within 10 tiles: villagers walk away, ninja are marked for all samurai for 4 s |
 | 2 | **Direct target** | none | Order the target to stop or move. Off-route, it must return to the route before continuing. Ignored while it cowers |
 
-**Close-up check:** no button. Stay within 2.5 tiles of someone (`probe_radius`) and "inspecting ..." shows over them. After 1.5 to 2.5 s, different every time (`probe_s`), a ninja is marked for 4 s; a villager walks away, unmarked. The ninja sees the words over itself too. Stepping away undoes it.
+**Close-up check:** no button. Stay within 2.5 tiles of someone (`probe_radius`) and "inspecting ..." shows over them. After 1 to 1.7 s, different every time (`probe_s`), a ninja is marked for 4 s; a villager walks away, unmarked. The ninja sees the words over itself too. Stepping away undoes it. About one villager in three (`probe_shy`) walks off as soon as it starts.
+
+**Known ninja:** whoever was marked, by a check or a Yell, stays known. Any samurai who has it in sight sees the orange ring, until it has been out of their sight for 20 s (`known_s`) or has changed clothes. It does not show through walls. The ninja reads KNOWN beside its HP.
 
 **Seppuku:** killing a civilian or another samurai counts as 1 strike; the 3rd strike triggers seppuku (`samurai_strike_limit`). Seppuku is permanent: that samurai never respawns.
 
@@ -137,7 +139,7 @@ Seeded JSON chunks are placed along a generated road. The seed picks A and B, an
 |---|---|---|
 | Move | WASD or arrows. Shift: run | Left half of the screen. Past the ring: run |
 | Look and aim | Mouse | Right half of the screen. A ninja's body keeps facing the way it walks, like a villager's; only its aim turns |
-| Attack | Click, Space or F | Quick swipe on the right half, or the button |
+| Attack | Click, Space or F | Quick swipe on the right half (no button) |
 | Abilities and items | Hotkeys, one press | One tap on the button. Only *Direct target* needs a second tap, for the place |
 | Leave roof or branch | Drop anywhere (makes landing noise) | Same |
 | Chat | Text chat | Proximity voice |

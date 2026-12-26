@@ -124,6 +124,6 @@ export class JoinPlay {
   // Put the drawn body on the predicted spot; what is left of an old error fades out over net_smooth_s.
   place(dt) {
     const p = this.world.player, q = this.pred, k = Math.exp(-dt / this.T.net_smooth_s); this.err.x *= k; this.err.y *= k;
-    Object.assign(p, { x: q.x + this.err.x, y: q.y + this.err.y, dir: { ...q.dir }, speed: q.speed, sprinting: q.sprinting, onRoof: q.onRoof, runT: q.runT, wind: q.wind, winded: q.winded, pointing: q.pointing });
+    Object.assign(p, { x: q.x + this.err.x, y: q.y + this.err.y, dir: { ...q.dir }, speed: q.speed, sprinting: q.sprinting, onRoof: q.onRoof, runT: q.runT, wind: q.wind, winded: q.winded, skid: q.skid, pointing: q.pointing });
   }
 }

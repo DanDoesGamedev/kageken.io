@@ -73,7 +73,7 @@ export async function createIsoView(canvas, data) {
   }
   function spriteOf(world, e, viewer, dt) {
     const T = world.T, sheet = sheetOf(e), age = world.time - (e.swipeAt ?? -99), dead = !e.alive, g = gaitOf(e, dt, world.time), wind = R.windupOf(world, e);
-    const anim = dead ? 'fall' : wind !== null || age >= 0 && age < T.swipe_vis_s && sheet !== 'dog' ? 'attack' : (e.speed ?? 0) > .2 ? 'walk' : 'idle', a = kit.sheets[sheet].anims[anim] ?? {}, f = dead ? (world.time - e.diedAt) / R.deathDur(T, e) : 0;
+    const anim = dead ? 'fall' : wind !== null || age >= 0 && age < T.swipe_vis_s && sheet !== 'dog' ? 'attack' : (e.speed ?? 0) > .2 && !e.skid ? 'walk' : 'idle', a = kit.sheets[sheet].anims[anim] ?? {}, f = dead ? (world.time - e.diedAt) / R.deathDur(T, e) : 0;
     const t = dead ? world.time - e.diedAt : anim === 'attack' ? (wind !== null ? 0 : 1 + age / T.swipe_vis_s * (a.frames - 1)) / a.fps : anim === 'walk' ? g.steps * a.frames / a.fps : world.time + e.id * .7;
     const solid = R.bodyAlpha(world, viewer, e), hit = 1 - (world.time - (e.hitAt ?? -99)) / T.hit_flash_s;
     return { sheet, anim, t, x: e.x, y: e.y, z: headZ(world, e), face: anim === 'attack' ? Math.atan2(e.dir.y, e.dir.x) : g.face, scale: C.unitScale[sheet], sy: wind === null ? 1 : 1 - .06 * wind,

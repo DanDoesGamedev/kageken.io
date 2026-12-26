@@ -3,7 +3,7 @@
 import { step } from './player.js';
 import { inCloud, smokeAlpha, smokeHides, smokeReach, canSee, insideBuilding } from './vision.js';
 import { heardNoise, noiseMarked } from './noise.js';
-import { revealedTo } from './combat.js';
+import { revealedTo, knows } from './combat.js';
 const r1 = v => Math.round(v * 10) / 10, r2 = v => Math.round(v * 100) / 100, r3 = v => Math.round(v * 1000) / 1000;
 const ROLES = ['civilian', 'ninja', 'samurai', 'target', 'dog'], LONG_AGO = -99;
 
@@ -42,9 +42,9 @@ export function rewound(world, t, me, fn) {
 
 // ---- Prediction: the parts of a player that movement needs. The host sends them, the joiner replays its unanswered commands on top.
 const packMove = (world, p) => [r3(p.x), r3(p.y), r3(p.dir.x), r3(p.dir.y), r3(p.runT ?? 0), p.wind === undefined ? 0 : [r3(p.wind), p.winded ? 1 : 0], r3(p.vx ?? 0), r3(p.vy ?? 0), p.onRoof ? 1 : 0,
-  r3(Math.max(0, (p.swingUntil ?? 0) - world.time)), p.channel ? 1 : 0, r2(p.slowMult ?? 1)];
+  r3(Math.max(0, (p.swingUntil ?? 0) - world.time)), p.channel ? 1 : 0, r2(p.slowMult ?? 1), p.skid ? 1 : 0];
 export function unpackMove(m, unit) {
-  return { unit, x: m[0], y: m[1], dir: { x: m[2], y: m[3] }, runT: m[4], wind: m[5] ? m[5][0] : undefined, winded: !!(m[5] && m[5][1]), vx: m[6], vy: m[7], onRoof: !!m[8], root: m[9], channel: !!m[10], slowMult: m[11], speed: 0, sprinting: false, events: [] };
+  return { unit, x: m[0], y: m[1], dir: { x: m[2], y: m[3] }, runT: m[4], wind: m[5] ? m[5][0] : undefined, winded: !!(m[5] && m[5][1]), vx: m[6], vy: m[7], onRoof: !!m[8], root: m[9], channel: !!m[10], slowMult: m[11], skid: !!m[12], speed: 0, sprinting: false, events: [] };
 }
 // Play one command on a predicted player. `c.did` = what the joiner already started locally: { root, dir }.
 export function moveCmd(p, c, village, T) {
@@ -66,7 +66,7 @@ export function sense(world, view, e) {
   return null;
 }
 // A ninja in the crowd goes out as a civilian unless the viewer is a teammate or can tell: marked, revealed, or sword out.
-const exposed = (world, view, e) => view.role === 'ninja' || e.markedUntil > world.time || revealedTo(world, view, e) || world.time - (e.armedAt ?? LONG_AGO) < world.T.ninja_sword_show_s + world.T.swipe_sheathe_s;
+const exposed = (world, view, e) => view.role === 'ninja' || e.markedUntil > world.time || revealedTo(world, view, e) || knows(world, view, e) || world.time - (e.armedAt ?? LONG_AGO) < world.T.ninja_sword_show_s + world.T.swipe_sheathe_s;
 
 const fresh = (t, now, s = 4) => t !== undefined && t > now - s;
 // One entity as one viewer senses it. `id` is that viewer's own number for it.
@@ -82,6 +82,7 @@ function packEntity(world, view, e, how, id) {
   else if (e.hp < e.maxHp && e.role !== 'civilian') o.h = [r2(Math.max(0, e.hp) / e.maxHp), 1]; // the bar over a hurt player or the target, as on screen
   if (mate) o.n = e.name;
   if (e.markedUntil > now && (view.role === 'samurai' || e === view)) o.mk = [r2(e.markedUntil), r2(e.markedAt ?? LONG_AGO)];
+  if (e.knownUntil > now && (view.role === 'samurai' || e === view)) o.kn = r2(e.knownUntil);
   const rv = Math.max(e.revealTo?.[view.id] ?? 0, e.nearTo?.[view.id] ?? 0); if (rv > now) o.rv = r2(rv);
   if (fresh(e.swipeAt, now)) o.sw = r2(e.swipeAt); if (fresh(e.armedAt, now)) o.ar = r2(e.armedAt); if (fresh(e.hitAt, now)) { o.ht = r2(e.hitAt); o.hd = r2(e.hitDir ?? 0); }
   if (fresh(e.blockedAt, now)) o.bl = [r2(e.blockedAt), r2(e.blockFrom)]; if (fresh(e.yellAt, now)) o.yl = [r2(e.yellAt), r2(e.yellDir)];
@@ -122,7 +123,7 @@ export function snapshot(world, me, view, ack, ids = new Map()) {
 function unpackEntity(world, e, o, viewId) {
   const role = ROLES[o.r] ?? 'civilian', at = v => v ?? LONG_AGO;
   return Object.assign(e, { id: o.i, role, unit: world.data.units[role], unseen: !!o.u, x: o.x, y: o.y, dir: { x: Math.cos(o.d ?? 0), y: Math.sin(o.d ?? 0) }, speed: o.s ?? 0, look: o.k ?? 0, sprinting: !!(o.f & 1), onRoof: !!(o.f & 2), shout: !!(o.f & 4), permanentDeath: !!(o.f & 8),
-    hp: o.h?.[0] ?? 1, maxHp: o.h?.[1] ?? 1, bar: !!o.h, name: o.n ?? '', strikes: o.st ?? 0, markedUntil: o.mk?.[0] ?? 0, markedAt: at(o.mk?.[1]), pingUntil: o.pg ?? 0, revealTo: {}, nearTo: o.rv ? { [viewId]: o.rv } : {},
+    hp: o.h?.[0] ?? 1, maxHp: o.h?.[1] ?? 1, bar: !!o.h, name: o.n ?? '', strikes: o.st ?? 0, markedUntil: o.mk?.[0] ?? 0, markedAt: at(o.mk?.[1]), knownUntil: o.kn ?? 0, pingUntil: o.pg ?? 0, revealTo: {}, nearTo: o.rv ? { [viewId]: o.rv } : {},
     swipeAt: at(o.sw), armedAt: at(o.ar), hitAt: at(o.ht), hitDir: o.hd ?? 0, blockedAt: at(o.bl?.[0]), blockFrom: o.bl?.[1] ?? 0, yellAt: at(o.yl?.[0]), yellDir: o.yl?.[1] ?? 0, barkAt: o.bk, channel: o.ch ? { start: o.ch[0], until: o.ch[1] } : null,
     windup: o.wu ? { at: o.wu[0], hit: o.wu[1] } : null, smokedAt: o.sm, probe: o.pb ? { [viewId]: { on: true } } : {}, chatUntil: o.ct ?? 0, noise: o.nz ? { r: o.nz[0], t: o.nz[1] } : null, sus: o.su ? { [viewId]: o.su } : {}, ai: { state: ['', 'scared', 'flee'][o.pn ?? 0] },
     alive: o.dd === undefined, diedAt: o.dd, cd: e.cd ?? {} });
